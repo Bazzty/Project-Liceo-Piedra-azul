@@ -28,6 +28,7 @@ class EstudianteController extends Controller
             'estado' => ['sometimes', 'in:activos,bajas'],
         ]);
         $estudiantes = $this->visibles($request->user())
+            ->with('curso:id,unidades_abiertas')
             ->where('activo', ($filtros['estado'] ?? 'activos') === 'activos')
             ->when(isset($filtros['curso_id']), fn (Builder $q) => $q->where('curso_id', $filtros['curso_id']))
             ->orderBy('nombre')
@@ -51,7 +52,7 @@ class EstudianteController extends Controller
             return $estudiante;
         });
 
-        return response()->json($this->presentar($estudiante->refresh()), 201);
+        return response()->json($this->presentar($estudiante->refresh()->load('curso:id,unidades_abiertas')), 201);
     }
 
     public function update(Request $request, string $estudiante): JsonResponse
@@ -76,7 +77,7 @@ class EstudianteController extends Controller
             $this->registrar($request, $accion, $modelo);
         });
 
-        return response()->json($this->presentar($modelo));
+        return response()->json($this->presentar($modelo->load('curso:id,unidades_abiertas')));
     }
 
     /** La docente solo alcanza a los estudiantes de sus cursos; el admin, a todos. */
@@ -84,7 +85,8 @@ class EstudianteController extends Controller
     {
         $consulta = Estudiante::query();
         if ($usuario->rol === 'docente') {
-            $consulta->whereHas('curso', fn (Builder $c) => $c->where('docente_id', $usuario->getKey()));
+            // Cursos asignados (curso_docente), no solo los que creó.
+            $consulta->whereIn('curso_id', Curso::visiblesPara($usuario)->select('id'));
         }
 
         return $consulta;
@@ -145,6 +147,7 @@ class EstudianteController extends Controller
             'tema_visual' => $e->tema_visual,
             'personaje' => $e->personaje,
             'activo' => $e->activo,
+            'unidades_abiertas' => $e->curso?->unidades_abiertas ?? ['u1'],
             'creado' => $e->created_at?->toIso8601String(),
         ];
     }

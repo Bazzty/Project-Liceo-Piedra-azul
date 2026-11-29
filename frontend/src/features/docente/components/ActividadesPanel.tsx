@@ -9,6 +9,7 @@ import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { palabrasDificiles, resultadosDeRegistros } from '@/features/docente/components/resultados';
 import { destinatarios, estadoTarea, formatearLimite, resultadoDeTarea } from '@/features/tareas/estadoTarea';
 import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
+import { UnidadesDeLeer } from '@/features/docente/components/UnidadesDeLeer';
 import { Button } from '@/shared/ui';
 import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { Cuento } from '@/types';
@@ -98,6 +99,8 @@ export const ActividadesPanel: React.FC = () => {
         titulo="Actividades"
         descripcion="Deja un cuento con sus juegos como tarea para todo el curso o para algunos niños, y mira quién la hizo y cómo le fue."
       />
+
+      <UnidadesDeLeer />
 
       {plan && plan.length > 0 && (
         <Hoja aria-label="Plan sugerido para la semana">

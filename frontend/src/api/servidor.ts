@@ -434,6 +434,8 @@ export interface EstudianteDelServidor {
   tema_visual: 'suave' | 'alto-contraste' | 'calida' | 'monocromatica';
   personaje: string | null;
   activo: boolean;
+  /** Unidades de «Leer» abiertas en el curso del estudiante. */
+  unidades_abiertas?: string[];
   /** Fecha de alta (ISO). */
   creado: string | null;
 }
@@ -481,6 +483,8 @@ export interface CursoDelServidor {
   /** Docentes asignadas al curso. */
   docentes?: { id: string; nombre: string }[];
   estudiantes_activos: number;
+  /** Unidades de «Leer» abiertas para el curso (ids 'u1'…'u5'). */
+  unidades_abiertas?: string[];
 }
 
 export interface PeriodoDelServidor {
@@ -518,6 +522,17 @@ export const listarCursos = (): Promise<CursoDelServidor[]> =>
 
 export const crearCurso = (datos: { nombre: string; anio: number }): Promise<CursoDelServidor> =>
   pedirConSesion<CursoDelServidor>('/cursos', datos, accionDeCursos('crear cursos', 'No se pudo crear el curso.'), (c) => Boolean(c.id));
+
+/** Abre o cierra unidades de «Leer» para todo el curso (siempre queda al menos una abierta). */
+export const cambiarUnidadesAbiertas = (cursoId: string, unidades: string[]): Promise<CursoDelServidor> =>
+  pedirConSesion<CursoDelServidor>(
+    `/cursos/${encodeURIComponent(cursoId)}/unidades`,
+    { unidades },
+    accionDeCursos('cambiar las unidades', 'No se pudieron guardar las unidades.'),
+    (c) => Boolean(c.id),
+    undefined,
+    'PATCH',
+  );
 
 export const obtenerCalendario = (cursoId: string): Promise<CalendarioDelServidor> =>
   pedirConSesion<CalendarioDelServidor>(

@@ -21,7 +21,7 @@ import { useCalmaStore } from '@/shared/store/useCalmaStore';
 import { usePlayerStore } from '@/shared/store/usePlayerStore';
 import { useGuideStore } from '@/shared/store/useGuideStore';
 import { Button } from '@/shared/ui';
-import type { CuentoPalabra } from '@/types';
+import type { CuentoPalabra, Silaba } from '@/types';
 import { generarRondas, reducirRonda, type CartaMemoria, type Ronda } from './generarRondas';
 
 const FALLOS_PARA_AYUDA = 2;
@@ -421,6 +421,191 @@ const RondaOrdenar: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'orden
 	);
 };
 
+/** Arma la palabra: se oye y se ve la palabra y se tocan sus sílabas, mezcladas, en el orden en que suenan. */
+export const RondaArmar: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'arma' }> }> = ({ ronda, alTerminar }) => {
+	const hablar = useHablar();
+	const decir = useDecirPalabra();
+	const [colocadas, setColocadas] = useState<Silaba[]>([]);
+	const [fallos, setFallos] = useState(0);
+	const [huboError, setHuboError] = useState(false);
+	const completaRef = useRef(false);
+	const siguiente = ronda.silabas[colocadas.length];
+	const terminada = colocadas.length === ronda.silabas.length;
+	const ayuda = fallos >= FALLOS_PARA_AYUDA && !terminada;
+	const disponibles = ronda.mezcla.filter((s) => !colocadas.includes(s));
+	// Con sílabas repetidas («ma-ma») se resalta solo la primera que sirve
+	const sugerida = ayuda ? disponibles.find((s) => s.texto === siguiente.texto) : undefined;
+
+	useEffect(() => {
+		const id = setTimeout(() => decir(ronda.meta), 500);
+		return () => clearTimeout(id);
+	}, [decir, ronda.meta]);
+
+	const decirSilaba = (s: Silaba) => {
+		if (s.audioUrl) usePlayerStore.getState().playAudio(s.audioUrl, { alFallar: () => hablar(s.texto) });
+		else hablar(s.texto);
+	};
+
+	const tocar = (s: Silaba) => {
+		if (terminada) return;
+		decirSilaba(s);
+		if (s.texto === siguiente.texto) {
+			sonarToque();
+			setFallos(0);
+			const nuevas = [...colocadas, s];
+			setColocadas(nuevas);
+			if (nuevas.length === ronda.silabas.length && !completaRef.current) {
+				completaRef.current = true;
+				useGuideStore.getState().reaccionar('feliz');
+				setTimeout(() => {
+					sonarAcierto();
+					decir(ronda.meta);
+				}, 700);
+				setTimeout(() => alTerminar(huboError, ronda.meta.texto), PAUSA_TRAS_ACIERTO + 1200);
+			}
+		} else {
+			sonarToque();
+			useGuideStore.getState().reaccionar('animo');
+			setFallos((f) => f + 1);
+			setHuboError(true);
+		}
+	};
+
+	return (
+		<div className="flex-1 w-full flex flex-col items-center justify-center gap-6 sm:gap-8">
+			<PreguntaVoz texto="Arma la palabra." retraso={1800} />
+			<button
+				type="button"
+				onClick={() => decir(ronda.meta)}
+				aria-label="Escuchar la palabra"
+				className="relative w-40 h-40 sm:w-52 sm:h-52 rounded-card border-4 border-borderStrong bg-surface p-3 shadow-card cursor-pointer active:scale-95 transition-transform"
+			>
+				<img src={ronda.meta.pictogramaUrl} alt="" className="w-full h-full object-contain" />
+				<Volume2 className="absolute bottom-2 right-2 w-9 h-9 p-1.5 rounded-full bg-accent text-onAccent border-2 border-borderStrong" aria-hidden />
+			</button>
+			<div className="flex items-center justify-center gap-3 sm:gap-4" role="group" aria-label="La palabra que armas">
+				{ronda.silabas.map((_, i) => {
+					const s = colocadas[i];
+					return (
+						<div key={i} className={`min-w-24 sm:min-w-36 h-24 sm:h-32 px-3 rounded-control border-4 flex items-center justify-center ${s ? 'border-statusOk bg-statusOk/15 animate-pop' : 'border-dashed border-borderStrong bg-app'}`}>
+							{s ? <span className="text-4xl sm:text-6xl font-black text-primary">{s.texto}</span> : <span className="sr-only">Hueco {i + 1}</span>}
+						</div>
+					);
+				})}
+			</div>
+			{!terminada && (
+				<div className="flex flex-wrap items-stretch justify-center gap-4 sm:gap-6">
+					{disponibles.map((s, i) => (
+						<button key={`${s.texto}-${i}`} type="button" onClick={() => tocar(s)} aria-label={s.texto} className={`${claseOpcion(s === sugerida ? 'ayuda' : 'normal')} min-w-28 sm:min-w-40 min-h-24 sm:min-h-32`}>
+							<span className="text-4xl sm:text-6xl font-black text-primary">{s.texto}</span>
+						</button>
+					))}
+				</div>
+			)}
+		</div>
+	);
+};
+
+const PAUSA_ENTRE_PALABRAS = 800;
+
+/** ¿Cuántas palabras escuchaste? Se oye la frase y se elige el número, con fichas para quien no lee números. */
+export const RondaCuenta: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'cuenta' }> }> = ({ ronda, alTerminar }) => {
+	const hablar = useHablar();
+	const decir = useDecirPalabra();
+	const [fallos, setFallos] = useState<number[]>([]);
+	const [acertada, setAcertada] = useState(false);
+	const [reveladas, setReveladas] = useState(0);
+	const ayuda = fallos.length >= FALLOS_PARA_AYUDA;
+	// Las últimas versiones de alTerminar y ayuda, sin reiniciar los temporizadores de la revelación
+	const terminarRef = useRef(alTerminar);
+	const ayudaRef = useRef(ayuda);
+	useEffect(() => {
+		terminarRef.current = alTerminar;
+		ayudaRef.current = ayuda;
+	});
+
+	const decirFrase = useCallback(() => {
+		if (ronda.audioUrl) usePlayerStore.getState().playAudio(ronda.audioUrl, { alFallar: () => hablar(ronda.frase) });
+		else hablar(ronda.frase);
+	}, [hablar, ronda.audioUrl, ronda.frase]);
+
+	// Primero la pregunta y después la frase, para que quien no lee sepa qué hacer
+	useEffect(() => {
+		const id = setTimeout(decirFrase, 3200);
+		return () => clearTimeout(id);
+	}, [decirFrase]);
+
+	// Tras acertar, las palabras aparecen una por una mientras se dicen
+	useEffect(() => {
+		if (!acertada) return;
+		const ids: ReturnType<typeof setTimeout>[] = [];
+		ronda.palabras.forEach((p, i) => {
+			ids.push(
+				setTimeout(() => {
+					setReveladas(i + 1);
+					decir(p);
+				}, 600 + i * PAUSA_ENTRE_PALABRAS)
+			);
+		});
+		ids.push(setTimeout(() => terminarRef.current(ayudaRef.current, ronda.frase), 600 + ronda.palabras.length * PAUSA_ENTRE_PALABRAS + PAUSA_TRAS_ACIERTO));
+		return () => ids.forEach(clearTimeout);
+	}, [acertada, decir, ronda.palabras, ronda.frase]);
+
+	const elegir = (n: number) => {
+		if (acertada) return;
+		if (n === ronda.correcta) {
+			setAcertada(true);
+			sonarAcierto();
+			useGuideStore.getState().reaccionar('feliz');
+		} else {
+			sonarToque();
+			useGuideStore.getState().reaccionar('animo');
+			setFallos((f) => [...f, n]);
+		}
+	};
+
+	return (
+		<div className="flex-1 w-full flex flex-col items-center justify-center gap-6 sm:gap-8">
+			<PreguntaVoz texto="¿Cuántas palabras escuchaste?" />
+			<button
+				type="button"
+				onClick={decirFrase}
+				aria-label="Escuchar"
+				className="min-h-20 sm:min-h-24 px-8 sm:px-12 rounded-full bg-accent text-onAccent border-4 border-borderStrong flex items-center gap-4 text-3xl sm:text-4xl font-black cursor-pointer hover:bg-accent-hover active:scale-95 transition-all shadow-card"
+			>
+				<Volume2 className="w-10 h-10 sm:w-12 sm:h-12" aria-hidden />
+				<Volume2 className="w-7 h-7 sm:w-9 sm:h-9 opacity-60" aria-hidden />
+			</button>
+
+			<div className="flex flex-wrap items-stretch justify-center gap-4 sm:gap-6 w-full">
+				{ronda.opciones.map((n) => {
+					const estado = acertada && n === ronda.correcta ? 'acierto' : ayuda && !acertada && n === ronda.correcta ? 'ayuda' : fallos.includes(n) ? 'error' : 'normal';
+					return (
+						<button key={n} type="button" onClick={() => elegir(n)} aria-label={`${n} ${n === 1 ? 'palabra' : 'palabras'}`} className={`${claseOpcion(estado)} min-w-28 sm:min-w-40 min-h-32 sm:min-h-44`}>
+							<span className="text-5xl sm:text-7xl font-black text-primary" aria-hidden>{n}</span>
+							<span className="flex flex-wrap items-center justify-center gap-1.5 max-w-28 sm:max-w-40" aria-hidden>
+								{Array.from({ length: n }, (_, i) => (
+									<span key={i} className="block w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-brand border-2 border-borderStrong" />
+								))}
+							</span>
+						</button>
+					);
+				})}
+			</div>
+
+			{acertada && (
+				<div className="flex flex-wrap items-center justify-center gap-3 bg-surface/90 rounded-card p-3 min-h-24 sm:min-h-32" aria-label={ronda.frase}>
+					{ronda.palabras.slice(0, reveladas).map((p, i) => (
+						<div key={i} className="w-20 h-20 sm:w-28 sm:h-28 rounded-control border-4 border-statusOk bg-statusOk/15 flex items-center justify-center animate-pop">
+							<FichaPalabra p={p} className="p-1" />
+						</div>
+					))}
+				</div>
+			)}
+		</div>
+	);
+};
+
 /** El osito nota que el niño se está frustrando y le ofrece descansar o seguir, con dos botones de ícono. */
 const OfertaDescanso: React.FC<{ alElegir: (descansar: boolean) => void }> = ({ alElegir }) => {
 	const hablar = useHablar();
@@ -643,7 +828,11 @@ export const ActividadesView: React.FC = () => {
 						<li key={i} aria-hidden className={`rounded-full border-2 border-borderStrong transition-all ${i === indice ? 'w-6 h-6 bg-accent border-brand' : i < indice ? 'w-4 h-4 bg-brand' : 'w-4 h-4 bg-surface'}`} />
 					))}
 				</ol>
-				{ronda.tipo === 'ordena' ? (
+				{ronda.tipo === 'arma' ? (
+					<RondaArmar key={`${vuelta}-${indice}`} ronda={ronda} alTerminar={alTerminarRonda} />
+				) : ronda.tipo === 'cuenta' ? (
+					<RondaCuenta key={`${vuelta}-${indice}`} ronda={ronda} alTerminar={alTerminarRonda} />
+				) : ronda.tipo === 'ordena' ? (
 					<RondaOrdenar key={`${vuelta}-${indice}`} ronda={ronda} alTerminar={alTerminarRonda} />
 				) : ronda.tipo === 'sonido' ? (
 					<RondaSonido key={`${vuelta}-${indice}`} ronda={ronda} alTerminar={alTerminarRonda} />

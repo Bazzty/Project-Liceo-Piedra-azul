@@ -17,6 +17,7 @@ const nuevoAlumnoLocal = (e: EstudianteDelServidor): Alumno => ({
   temaId: e.tema_visual,
   personajeId: e.personaje ?? 'oso',
   fechaCreacion: e.creado ?? new Date().toISOString(),
+  ...(e.unidades_abiertas ? { unidadesAbiertas: e.unidades_abiertas } : {}),
 });
 
 async function copiarAlNavegador(estudiantes: EstudianteDelServidor[], quitarLosQueNoEstan: boolean) {
@@ -28,6 +29,7 @@ async function copiarAlNavegador(estudiantes: EstudianteDelServidor[], quitarLos
           nombre: e.nombre,
           apellido: e.inicial_apellido ?? '',
           ...(e.creado ? { fechaCreacion: e.creado } : {}),
+          ...(e.unidades_abiertas ? { unidadesAbiertas: e.unidades_abiertas } : {}),
         });
       } else await db.alumnos.add(nuevoAlumnoLocal(e));
     }

@@ -1,4 +1,4 @@
-import type { Cuento, CuentoPalabra } from '@/types';
+import type { Cuento, CuentoPalabra, Silaba } from '@/types';
 
 /** Carta de la memoria: la imagen y la palabra de una misma pareja comparten `clave`. */
 export interface CartaMemoria {
@@ -9,14 +9,17 @@ export interface CartaMemoria {
 
 /**
  * Tipos de actividad: elegir la imagen que suena, elegir la palabra de una imagen, ¿con qué sonido
- * empieza?, memoria de parejas, completar la frase y ordenar la oración.
+ * empieza?, armar la palabra con sus sílabas, memoria de parejas, completar la frase, contar las palabras
+ * de una frase y ordenar la oración.
  */
 export type Ronda =
 	| { tipo: 'escucha'; meta: CuentoPalabra; opciones: CuentoPalabra[] }
 	| { tipo: 'lee'; meta: CuentoPalabra; opciones: CuentoPalabra[] }
 	| { tipo: 'sonido'; meta: CuentoPalabra; correcta: string; opciones: string[] }
+	| { tipo: 'arma'; meta: CuentoPalabra; silabas: Silaba[]; mezcla: Silaba[] }
 	| { tipo: 'memoria'; cartas: CartaMemoria[] }
 	| { tipo: 'completa'; frase: string; palabras: CuentoPalabra[]; hueco: number; opciones: CuentoPalabra[] }
+	| { tipo: 'cuenta'; frase: string; palabras: CuentoPalabra[]; correcta: number; opciones: number[]; audioUrl?: string }
 	| { tipo: 'ordena'; frase: string; orden: CuentoPalabra[]; mezcla: CuentoPalabra[] };
 
 const MAXIMO_RONDAS = 5;
@@ -91,8 +94,10 @@ export function generarRondas(cuento: Cuento, otros: Cuento[], vuelta: number, d
 		escucha: { tipo: 'escucha', meta: metas[0], opciones: opcionesPara(metas[0]) },
 		lee: { tipo: 'lee', meta: metas[1 % metas.length], opciones: opcionesPara(metas[1 % metas.length]) },
 		sonido: null,
+		arma: null,
 		memoria: null,
 		completa: null,
+		cuenta: null,
 		ordena: null,
 	};
 
@@ -104,6 +109,17 @@ export function generarRondas(cuento: Cuento, otros: Cuento[], vuelta: number, d
 		? VOCALES.filter((v) => v !== correcta)
 		: [...new Set([...pool.map((p) => primeraSilaba(p.texto)), ...SILABAS_DE_RESERVA])].filter((sil) => sil[0] !== correcta[0]);
 	disponibles.sonido = { tipo: 'sonido', meta: metaSonido, correcta, opciones: mezclar([correcta, ...mezclar(otras, azar).slice(0, 2)], azar) };
+
+	// Arma la palabra: una palabra con 2 o más sílabas, de preferencia de las que le cuestan
+	const conSilabas = metas.filter((p) => (p.silabas?.length ?? 0) >= 2);
+	if (conSilabas.length > 0) {
+		const metaArma = conSilabas[0];
+		const silabas = metaArma.silabas as Silaba[];
+		let mezcla = mezclar(silabas, azar);
+		// Si quedó en el mismo orden, se rota una posición para que haya algo que armar
+		if (mezcla.every((s, i) => s === silabas[i])) mezcla = [...mezcla.slice(1), mezcla[0]];
+		disponibles.arma = { tipo: 'arma', meta: metaArma, silabas, mezcla };
+	}
 
 	// Memoria: tres parejas imagen–palabra
 	if (pool.length >= 3) {
@@ -140,11 +156,22 @@ export function generarRondas(cuento: Cuento, otros: Cuento[], vuelta: number, d
 		}
 	}
 
+	// ¿Cuántas palabras escuchaste? Una página con 2 a 5 palabras
+	const contables = cuento.paginas.filter((p) => p.palabras.length >= 2 && p.palabras.length <= 5);
+	if (contables.length > 0) {
+		const paginaContar = contables[vuelta % contables.length];
+		const correcta = paginaContar.palabras.length;
+		// La correcta y vecinos dentro de 1..6, de menor a mayor
+		const vecinos = [correcta - 1, correcta + 1, correcta + 2, correcta - 2].filter((n) => n >= 1 && n <= 6);
+		const opciones = [correcta, ...vecinos.slice(0, 2)].sort((a, b) => a - b);
+		disponibles.cuenta = { tipo: 'cuenta', frase: paginaContar.textoCompleto, palabras: paginaContar.palabras, correcta, opciones, ...(paginaContar.audioPaginaUrl ? { audioUrl: paginaContar.audioPaginaUrl } : {}) };
+	}
+
 	// Siempre empieza con la más fácil (escuchar); el resto rota según la vuelta para que no se repita igual
-	const resto = (['sonido', 'memoria', 'lee', 'completa', 'ordena'] as const).map((t) => disponibles[t]).filter((r): r is Ronda => r !== null);
+	const resto = (['sonido', 'arma', 'memoria', 'lee', 'completa', 'cuenta', 'ordena'] as const).map((t) => disponibles[t]).filter((r): r is Ronda => r !== null);
 	const inicio = vuelta % Math.max(resto.length, 1);
 	const elegidas = [...resto.slice(inicio), ...resto.slice(0, inicio)].slice(0, MAXIMO_RONDAS - 1);
-	const orden: Ronda['tipo'][] = ['lee', 'sonido', 'memoria', 'completa', 'ordena'];
+	const orden: Ronda['tipo'][] = ['lee', 'sonido', 'arma', 'memoria', 'completa', 'cuenta', 'ordena'];
 	elegidas.sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo));
 	return [disponibles.escucha as Ronda, ...elegidas];
 }
@@ -166,6 +193,10 @@ export const reducirRonda = (ronda: Ronda): Ronda => {
 			return { ...ronda, opciones: ronda.opciones.filter((o) => o.texto === correcta || o === otra) };
 		}
 		case 'sonido': {
+			const otra = ronda.opciones.find((o) => o !== ronda.correcta);
+			return { ...ronda, opciones: ronda.opciones.filter((o) => o === ronda.correcta || o === otra) };
+		}
+		case 'cuenta': {
 			const otra = ronda.opciones.find((o) => o !== ronda.correcta);
 			return { ...ronda, opciones: ronda.opciones.filter((o) => o === ronda.correcta || o === otra) };
 		}

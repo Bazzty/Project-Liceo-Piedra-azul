@@ -1,5 +1,6 @@
 import { db } from '@/db/db';
 import type { Cuento, CuentoPagina, CuentoPalabra } from '@/types';
+import { AUDIO_PICTOGRAMAS, PNG_ARASAAC } from '@/mocks/recursosExistentes';
 
 /* ============================================================
    Nivel C · Palabras: colecciones por tema con pictogramas y audios que ya existen
@@ -14,8 +15,13 @@ const ahora = () => new Date().toISOString();
 const palabra = (texto: string, archivo: string): CuentoPalabra => ({
 	texto,
 	pictogramaUrl: `/pictogramas/arasaac/${archivo}.png`,
-	audioUrl: `/audio/pictogramas/${archivo}.mp3`,
+	// Sin png, la app lo busca en ARASAAC con `clave`; sin mp3, lee la voz del dispositivo
+	...(PNG_ARASAAC.has(archivo) ? {} : { clave: archivo }),
+	...(AUDIO_PICTOGRAMAS.has(archivo) ? { audioUrl: `/audio/pictogramas/${archivo}.mp3` } : {}),
 });
+
+/** Palabra de la frase: sin archivo (p. ej. «y») va sola, sin dibujo. */
+const palabraDeFrase = ([texto, archivo]: [string, string?]): CuentoPalabra => (archivo ? palabra(texto, archivo) : { texto });
 
 const soloUna = (n: number, p: CuentoPalabra): CuentoPagina => ({
 	numeroPagina: n,
@@ -36,7 +42,7 @@ interface Coleccion {
 	descripcion: string;
 	portada: string;
 	palabras: [string, string][];
-	frase: { texto: string; palabras: [string, string][] };
+	frase: { texto: string; palabras: [string, string?][] };
 }
 
 const COLECCIONES: Coleccion[] = [
@@ -72,6 +78,30 @@ const COLECCIONES: Coleccion[] = [
 		palabras: [['feliz', 'feliz'], ['triste', 'triste'], ['enojado', 'enojado'], ['asustado', 'asustado'], ['cansado', 'cansado'], ['bien', 'bien']],
 		frase: { texto: 'Yo quiero ayuda.', palabras: [['yo', 'yo'], ['quiero', 'quiero'], ['ayuda', 'ayuda']] },
 	},
+	{
+		id: 'palabras-comida',
+		titulo: 'La Comida',
+		descripcion: 'Lo que comemos y tomamos',
+		portada: 'pan',
+		palabras: [['pan', 'pan'], ['agua', 'agua'], ['leche', 'leche'], ['manzana', 'manzana'], ['galleta', 'galleta'], ['plátano', 'platano']],
+		frase: { texto: 'Yo quiero pan.', palabras: [['yo', 'yo'], ['quiero', 'quiero'], ['pan', 'pan']] },
+	},
+	{
+		id: 'palabras-cuerpo',
+		titulo: 'Mi Cuerpo',
+		descripcion: 'Las partes de mi cuerpo',
+		portada: 'ojo',
+		palabras: [['ojo', 'ojo'], ['oreja', 'oreja'], ['mano', 'mano'], ['boca', 'boca'], ['pie', 'pie'], ['nariz', 'nariz']],
+		frase: { texto: 'Mano y pie.', palabras: [['mano', 'mano'], ['y'], ['pie', 'pie']] },
+	},
+	{
+		id: 'palabras-animales',
+		titulo: 'Los Animales',
+		descripcion: 'Animales que conocemos',
+		portada: 'gato',
+		palabras: [['gato', 'gato'], ['perro', 'perro'], ['pájaro', 'pajaro'], ['pez', 'pez'], ['vaca', 'vaca'], ['caballo', 'caballo']],
+		frase: { texto: 'Gato y perro.', palabras: [['gato', 'gato'], ['y'], ['perro', 'perro']] },
+	},
 ];
 
 export const CUENTOS_PALABRAS: Cuento[] = COLECCIONES.map((c) => ({
@@ -84,7 +114,7 @@ export const CUENTOS_PALABRAS: Cuento[] = COLECCIONES.map((c) => ({
 	fechaCreacion: ahora(),
 	paginas: [
 		...c.palabras.map(([texto, archivo], i) => soloUna(i + 1, palabra(texto, archivo))),
-		frase(c.palabras.length + 1, c.frase.texto, c.frase.palabras.map(([t, a]) => palabra(t, a))),
+		frase(c.palabras.length + 1, c.frase.texto, c.frase.palabras.map(palabraDeFrase)),
 	],
 }));
 

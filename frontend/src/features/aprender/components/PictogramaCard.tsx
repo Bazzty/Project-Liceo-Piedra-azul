@@ -63,9 +63,10 @@ export const PictogramaCard: React.FC<PictogramaCardProps> = ({
 		}
 	};
 
-	const handleSilabaClick = (e: React.MouseEvent, audioUrl: string) => {
+	const handleSilabaClick = (e: React.MouseEvent, silaba: { texto: string; audioUrl?: string }) => {
 		e.stopPropagation();
-		playAudio(audioUrl);
+		if (silaba.audioUrl) playAudio(silaba.audioUrl);
+		else hablar(silaba.texto.toLowerCase());
 	};
 
 	return (
@@ -115,7 +116,7 @@ export const PictogramaCard: React.FC<PictogramaCardProps> = ({
 					{palabra.silabas.map((silaba, idx) => (
 						<button
 							key={idx}
-							onClick={(e) => handleSilabaClick(e, silaba.audioUrl)}
+							onClick={(e) => handleSilabaClick(e, silaba)}
 							className={`${grande ? 'px-6 py-3 text-2xl min-h-14' : 'px-3 py-1.5 text-sm'} bg-brand text-onBrand font-black rounded-control shadow border-2 border-brand-hover hover:scale-110 active:scale-95 transition-all cursor-pointer`}
 						>
 							{silaba.texto}
