@@ -37,16 +37,15 @@ it('la docente no crea cursos a nombre de otra; el admin sí', function () {
         ->assertCreated()->assertJsonPath('docente.id', $otra->id);
 });
 
-it('cada docente ve solo sus cursos; el revisor ve todos pero no crea', function () {
+it('cada docente ve solo sus cursos; el admin ve todos', function () {
     $otra = User::factory()->create(['rol' => 'docente']);
     Curso::create(['nombre' => 'Ajeno', 'anio' => 2026, 'docente_id' => $otra->id]);
     docenteConCurso();
 
     $this->getJson('/api/v1/cursos')->assertOk()->assertJsonCount(1)->assertJsonPath('0.nombre', 'Kínder A');
 
-    Sanctum::actingAs(User::factory()->create(['rol' => 'revisor']));
+    Sanctum::actingAs(User::factory()->create(['rol' => 'admin']));
     $this->getJson('/api/v1/cursos')->assertOk()->assertJsonCount(2);
-    $this->postJson('/api/v1/cursos', ['nombre' => 'Y', 'anio' => 2026])->assertForbidden();
 });
 
 it('agrega estudiantes a un curso elegido y filtra por curso y por bajas', function () {
@@ -183,4 +182,19 @@ it('agrega y quita fechas importantes del curso', function () {
 
     $this->deleteJson("/api/v1/fechas/{$id}")->assertNoContent();
     $this->getJson("/api/v1/cursos/{$curso->id}/calendario")->assertJsonCount(0, 'fechas');
+});
+
+it('las fechas aceptan una hora opcional y se ordenan por fecha y hora', function () {
+    [, $curso] = docenteConCurso();
+
+    $this->postJson("/api/v1/cursos/{$curso->id}/fechas", ['fecha' => '2026-12-05', 'hora' => '18:30', 'titulo' => 'Reunión de apoderados'])
+        ->assertCreated()->assertJson(['hora' => '18:30']);
+    $this->postJson("/api/v1/cursos/{$curso->id}/fechas", ['fecha' => '2026-12-05', 'hora' => '09:00', 'titulo' => 'Acto'])->assertCreated();
+    $this->postJson("/api/v1/cursos/{$curso->id}/fechas", ['fecha' => '2026-12-05', 'titulo' => 'Día del libro'])
+        ->assertCreated()->assertJson(['hora' => null]);
+    $this->postJson("/api/v1/cursos/{$curso->id}/fechas", ['fecha' => '2026-12-05', 'hora' => '25:00', 'titulo' => 'x'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['hora' => 'La hora no es válida.']);
+
+    $titulos = collect($this->getJson("/api/v1/cursos/{$curso->id}/calendario")->json('fechas'))->pluck('titulo')->all();
+    expect($titulos)->toBe(['Día del libro', 'Acto', 'Reunión de apoderados']);
 });

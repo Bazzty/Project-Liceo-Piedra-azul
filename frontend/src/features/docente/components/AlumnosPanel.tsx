@@ -65,7 +65,6 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
     }
   };
 
-  const puedeGestionar = useAuthStore.getState().user?.role !== 'revisor';
   const darDeBaja = async () => {
     if (!window.confirm(`${alumno.nombre} dejará de aparecer en el curso. Su historial queda guardado y puedes reactivarlo después. ¿Dar de baja?`)) return;
     try {
@@ -244,7 +243,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
             <h2 className="font-display text-2xl font-semibold text-primary">
               <label htmlFor="nota-docente">Observaciones de la docente</label>
             </h2>
-            <p className="text-xs text-secondary">Visible solo para docentes y revisores.</p>
+            <p className="text-xs text-secondary">Visible solo para el personal del liceo.</p>
             <textarea
               id="nota-docente"
               value={nota ?? notaGuardada}
@@ -303,20 +302,18 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
         </div>
       </Hoja>
 
-      {puedeGestionar && (
-        <Hoja aria-labelledby="titulo-baja" className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 id="titulo-baja" className="font-display text-xl text-primary">Dar de baja</h2>
-            <p className="text-sm text-secondary">
-              Si deja el curso: no se borra nada, solo deja de aparecer. Puedes reactivarlo desde «Ver estudiantes dados de baja».
-            </p>
-            {errorBaja && <p role="alert" className="mt-2 text-sm font-semibold text-statusDanger">{errorBaja}</p>}
-          </div>
-          <Button variant="danger" onClick={() => void darDeBaja()}>
-            Dar de baja a {alumno.nombre}
-          </Button>
-        </Hoja>
-      )}
+      <Hoja aria-labelledby="titulo-baja" className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="titulo-baja" className="font-display text-xl text-primary">Dar de baja</h2>
+          <p className="text-sm text-secondary">
+            Si deja el curso: no se borra nada, solo deja de aparecer. Puedes reactivarlo desde «Ver estudiantes dados de baja».
+          </p>
+          {errorBaja && <p role="alert" className="mt-2 text-sm font-semibold text-statusDanger">{errorBaja}</p>}
+        </div>
+        <Button variant="danger" onClick={() => void darDeBaja()}>
+          Dar de baja a {alumno.nombre}
+        </Button>
+      </Hoja>
     </>
   );
 };

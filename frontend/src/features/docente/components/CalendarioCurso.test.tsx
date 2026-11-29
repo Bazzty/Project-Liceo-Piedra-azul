@@ -24,13 +24,21 @@ const enDias = (n: number) => aClave(new Date(Date.now() + n * 86_400_000));
 describe('CalendarioCurso', () => {
   beforeEach(() => {
     Object.values(api).forEach((f) => f.mockReset());
-    useCursoStore.setState({ cursoId: 'c1' });
+    useCursoStore.setState({ cursoId: 'c1', cursos: [{ id: 'c1', nombre: 'Kínder A', anio: 2026 } as never] });
     useAuthStore.setState({ user: { id: 'u1', nombre: 'Ana', role: 'docente' } as never });
     api.listarEstudiantes.mockResolvedValue([
       { id: 'a1', nombre: 'Luz', inicial_apellido: 'R' },
       { id: 'a2', nombre: 'Tomás', inicial_apellido: null },
     ]);
     api.sincronizarEstudiantes.mockResolvedValue(undefined);
+  });
+
+  it('si el curso guardado no es de esta cuenta, no pide su calendario', async () => {
+    useCursoStore.setState({ cursoId: 'de-otra-cuenta' });
+    render(<CalendarioCurso />);
+
+    await new Promise((r) => setTimeout(r, 0));
+    expect(api.obtenerCalendario).not.toHaveBeenCalled();
   });
 
   it('sin semestre definido, ofrece definirlo', async () => {
@@ -43,7 +51,7 @@ describe('CalendarioCurso', () => {
   it('cerca del fin avisa, y cierra solo tras revisar el resumen y escribir la contraseña', async () => {
     api.obtenerCalendario.mockResolvedValue({
       periodos: [{ id: 'p1', curso_id: 'c1', nombre: 'Segundo semestre', inicio: enDias(-90), fin: enDias(5), cerrado: false }],
-      fechas: [{ id: 'f1', curso_id: 'c1', fecha: enDias(2), titulo: 'Reunión de apoderados' }],
+      fechas: [{ id: 'f1', curso_id: 'c1', fecha: enDias(2), hora: null, titulo: 'Reunión de apoderados' }],
     });
     api.cerrarPeriodo.mockResolvedValue({ periodo: {}, bajas: 1 });
     render(<CalendarioCurso />);
@@ -111,8 +119,25 @@ describe('CalendarioCurso', () => {
     await waitFor(() => expect(api.obtenerCalendario.mock.calls.length).toBeGreaterThan(antes));
   });
 
-  it('el revisor ve el calendario pero no puede cerrar ni agregar', async () => {
-    useAuthStore.setState({ user: { id: 'u2', nombre: 'Rev', role: 'revisor' } as never });
+  it('una fecha puede llevar hora: se muestra junto a la fecha y se envía al guardar', async () => {
+    api.obtenerCalendario.mockResolvedValue({
+      periodos: [{ id: 'p1', curso_id: 'c1', nombre: 'Segundo semestre', inicio: enDias(-90), fin: enDias(60), cerrado: false }],
+      fechas: [{ id: 'f1', curso_id: 'c1', fecha: enDias(2), hora: '18:30', titulo: 'Reunión de apoderados' }],
+    });
+    api.crearFecha.mockResolvedValue({ id: 'f2' });
+    render(<CalendarioCurso />);
+
+    expect(await screen.findByText('18:30')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Agregar fecha/ }));
+    await userEvent.type(screen.getByLabelText(/Hora/), '09:15');
+    await userEvent.type(screen.getByLabelText('Qué pasa ese día'), 'Acto');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(api.crearFecha).toHaveBeenCalledWith('c1', expect.objectContaining({ hora: '09:15', titulo: 'Acto' }));
+  });
+
+  it('sin sesión de personal ve el calendario pero no puede cerrar ni agregar', async () => {
+    useAuthStore.setState({ user: null });
     api.obtenerCalendario.mockResolvedValue({
       periodos: [{ id: 'p1', curso_id: 'c1', nombre: 'Segundo semestre', inicio: enDias(-90), fin: enDias(3), cerrado: false }],
       fechas: [],

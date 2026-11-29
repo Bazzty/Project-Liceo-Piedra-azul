@@ -6,7 +6,7 @@ import { useAuthStore } from '@/shared/store/useAuthStore';
 import { BotonHablar } from '@/shared/components/BotonHablar';
 import { MarcaPiedra } from '@/features/docente/components/MarcaPiedra';
 import { useThemeStore } from '@/shared/store/useThemeStore';
-import { sincronizarEstudiantesSiHaceFalta } from '@/api';
+import { sincronizarCuentosSiHaceFalta, sincronizarEstudiantesSiHaceFalta } from '@/api';
 import { etiquetaDeCurso, useCursoStore } from '@/features/docente/useCursoStore';
 
 export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero' | 'usuarios';
@@ -55,6 +55,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
   useEffect(() => {
     if (user && cargado) void sincronizarEstudiantesSiHaceFalta(cursoId);
   }, [user, cargado, cursoId]);
+
+  // Los cuentos de las docentes también viven en el servidor.
+  useEffect(() => {
+    if (user) void sincronizarCuentosSiHaceFalta();
+  }, [user]);
 
   const cerrarSesion = () => {
     // Otra cuenta en este equipo debe ver sus propios cursos.
@@ -157,7 +162,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
           <div className="pt-4 border-t border-rail-line">
             <p className="text-xs text-rail-muted">Sesión</p>
             <p className="mt-1 text-base font-medium text-primary truncate">{user?.nombre}</p>
-            <p className="text-xs text-rail-muted">{user?.role === 'admin' ? 'Administración' : user?.role === 'revisor' ? 'Revisor' : 'Docente'}</p>
+            <p className="text-xs text-rail-muted">{user?.role === 'admin' ? 'Administración' : user?.revisaCuentos ? 'Docente · revisa cuentos' : 'Docente'}</p>
           </div>
           <button
             type="button"

@@ -36,7 +36,7 @@ class Curso extends Model
         return $this->hasMany(FechaCurso::class);
     }
 
-    /** La docente alcanza solo sus cursos; admin y revisor, todos. */
+    /** La docente alcanza solo sus cursos; el admin, todos. */
     public static function visiblesPara(User $usuario): Builder
     {
         $consulta = static::query();

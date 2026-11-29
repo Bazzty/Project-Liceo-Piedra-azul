@@ -33,6 +33,7 @@ class User extends Authenticatable
         'rol',
         'activo',
         'debe_cambiar_clave',
+        'revisa_cuentos',
     ];
 
     /**
@@ -61,6 +62,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'activo' => 'boolean',
             'debe_cambiar_clave' => 'boolean',
+            'revisa_cuentos' => 'boolean',
         ];
     }
 }

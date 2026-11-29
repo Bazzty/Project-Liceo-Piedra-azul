@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Cursos (nombre y año), sus periodos (semestres) y sus fechas importantes.
- * La docente gestiona sus cursos; el admin, todos; el revisor solo mira.
+ * La docente gestiona sus cursos; el admin, todos.
  */
 class CursoController extends Controller
 {
@@ -66,7 +66,7 @@ class CursoController extends Controller
 
         return response()->json([
             'periodos' => $modelo->periodos()->orderBy('inicio')->get()->map(fn (Periodo $p) => $this->presentarPeriodo($p))->all(),
-            'fechas' => $modelo->fechas()->orderBy('fecha')->get()->map(fn (FechaCurso $f) => $this->presentarFecha($f))->all(),
+            'fechas' => $modelo->fechas()->orderBy('fecha')->orderByRaw('hora NULLS FIRST')->get()->map(fn (FechaCurso $f) => $this->presentarFecha($f))->all(),
         ]);
     }
 
@@ -172,10 +172,12 @@ class CursoController extends Controller
         $request->merge(['titulo' => is_string($request->input('titulo')) ? trim($request->input('titulo')) : $request->input('titulo')]);
         $datos = $request->validate([
             'fecha' => ['required', 'date_format:Y-m-d'],
+            'hora' => ['nullable', 'date_format:H:i'],
             'titulo' => ['required', 'string', 'max:80'],
         ], [
             'fecha.required' => 'Elige la fecha.',
             'fecha.date_format' => 'La fecha no es válida.',
+            'hora.date_format' => 'La hora no es válida.',
             'titulo.required' => 'Escribe qué pasa ese día.',
             'titulo.max' => 'El texto no puede pasar de 80 caracteres.',
         ]);
@@ -274,7 +276,7 @@ class CursoController extends Controller
     /** @return array<string, mixed> */
     private function presentarFecha(FechaCurso $f): array
     {
-        return ['id' => $f->id, 'curso_id' => $f->curso_id, 'fecha' => $f->fecha->format('Y-m-d'), 'titulo' => $f->titulo];
+        return ['id' => $f->id, 'curso_id' => $f->curso_id, 'fecha' => $f->fecha->format('Y-m-d'), 'hora' => $f->hora ? substr((string) $f->hora, 0, 5) : null, 'titulo' => $f->titulo];
     }
 
     /** @param array<string, mixed> $detalle */

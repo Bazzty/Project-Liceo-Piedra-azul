@@ -5,7 +5,7 @@ import { RequireAdmin, RequireAlumno, RequirePersonal, RequireSesionAula } from 
 import { ROUTES } from '@/app/routes';
 import { useAuthStore, type User } from '@/shared/store/useAuthStore';
 
-const usuario = (role: User['role'], debeCambiarClave = false): User => ({ id: 'u', nombre: 'N', email: 'n@l.cl', role, debeCambiarClave });
+const usuario = (role: User['role'], debeCambiarClave = false): User => ({ id: 'u', nombre: 'N', email: 'n@l.cl', role, debeCambiarClave, revisaCuentos: false });
 
 const renderEn = (ruta: string) =>
   render(
@@ -35,13 +35,20 @@ const iniciar = (u: User) => useAuthStore.setState({ user: u, role: u.role });
 
 describe('guardas de ruta', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, isClassroomSessionActive: false });
+    useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, isClassroomSessionActive: false, retomandoSesion: false });
   });
 
-  it.each(['admin', 'docente', 'revisor'] as const)('RequirePersonal deja pasar a %s', (rol) => {
+  it.each(['admin', 'docente'] as const)('RequirePersonal deja pasar a %s', (rol) => {
     iniciar(usuario(rol));
     renderEn(ROUTES.profesorPanel);
     expect(screen.getByText('Panel')).toBeInTheDocument();
+  });
+
+  it('RequirePersonal espera mientras se retoma la sesión tras recargar', () => {
+    useAuthStore.setState({ retomandoSesion: true });
+    renderEn(ROUTES.profesorPanel);
+    expect(screen.getByRole('status')).toHaveTextContent('Recuperando tu sesión');
+    expect(screen.queryByText('Login')).not.toBeInTheDocument();
   });
 
   it('RequirePersonal rechaza sin sesión', () => {

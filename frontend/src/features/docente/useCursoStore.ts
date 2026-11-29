@@ -53,5 +53,7 @@ export const useCursoActual = () => useCursoStore((s) => s.cursos.find((c) => c.
 /** Etiqueta del curso para los encabezados: el elegido; si no hay, el nombre configurado (o nada). */
 export const useEtiquetaCurso = () => {
   const actual = useCursoActual();
-  return actual ? etiquetaDeCurso(actual) : NOMBRE_CURSO;
+  const sinCursos = useCursoStore((s) => s.cargado && s.cursos.length === 0);
+  // Una docente sin cursos no ve el nombre del curso por defecto como si fuera suyo.
+  return actual ? etiquetaDeCurso(actual) : sinCursos ? '' : NOMBRE_CURSO;
 };

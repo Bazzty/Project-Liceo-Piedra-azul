@@ -1,0 +1,313 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Cuento;
+use App\Models\Nivel;
+use App\Models\User;
+use App\Models\Validacion;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Cuentos y actividades guardados en el servidor, con su flujo de revisión:
+ * borrador -> en revisión -> publicado. Cada cambio de estado es una fila en `validaciones`;
+ * el estado del cuento lo actualiza la base de datos, nunca este código.
+ */
+class CuentoGestionController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $cuentos = $this->visiblesPara($request->user())
+            ->select('cuentos.*')
+            ->join('niveles', 'niveles.id', '=', 'cuentos.nivel_id')
+            ->with(['autor:id,nombre', 'nivel:id,codigo', 'ultimaValidacion'])
+            ->orderBy('niveles.orden')
+            ->orderByRaw('cuentos.orden asc nulls last')
+            ->orderBy('cuentos.created_at')
+            ->get();
+
+        return response()->json($cuentos->map(fn (Cuento $c) => $this->presentar($c))->all());
+    }
+
+    /** Catálogo de las tablets de los niños: sin sesión, solo lo publicado y sin datos de la autora. */
+    public function publicados(): JsonResponse
+    {
+        $cuentos = Cuento::query()
+            ->select('cuentos.*')
+            ->join('niveles', 'niveles.id', '=', 'cuentos.nivel_id')
+            ->where('cuentos.estado', 'publicado')
+            ->with('nivel:id,codigo')
+            ->orderBy('niveles.orden')
+            ->orderByRaw('cuentos.orden asc nulls last')
+            ->orderBy('cuentos.created_at')
+            ->get();
+
+        return response()->json($cuentos->map(fn (Cuento $c) => $this->presentar($c, false))->all());
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $datos = $this->validar($request, true);
+        $nivel = Nivel::where('codigo', $datos['nivel_codigo'])->firstOrFail();
+
+        $cuento = DB::transaction(function () use ($datos, $nivel, $request) {
+            $cuento = Cuento::create(Arr::except($datos, 'nivel_codigo') + [
+                'nivel_id' => $nivel->id,
+                'autor_id' => $request->user()->getKey(),
+            ]);
+            $this->registrar($request, 'cuento.crear', $cuento);
+
+            return $cuento;
+        });
+
+        return response()->json($this->presentar($this->cargar($cuento->id)), 201);
+    }
+
+    public function update(Request $request, string $cuento): JsonResponse
+    {
+        $usuario = $request->user();
+        $this->visible($usuario, $cuento);
+        $datos = $this->validar($request, false);
+        $this->exigirAutoraOAdmin($usuario, $cuento);
+
+        DB::transaction(function () use ($cuento, $datos, $request) {
+            $modelo = Cuento::lockForUpdate()->findOrFail($cuento);
+            $this->exigirEstado($modelo, 'borrador', 'Solo se puede editar un cuento en borrador.');
+            if (isset($datos['nivel_codigo'])) {
+                $datos['nivel_id'] = Nivel::where('codigo', $datos['nivel_codigo'])->firstOrFail()->id;
+            }
+            $modelo->update(Arr::except($datos, 'nivel_codigo'));
+            $this->registrar($request, 'cuento.editar', $modelo);
+        });
+
+        return response()->json($this->presentar($this->cargar($cuento)));
+    }
+
+    public function destroy(Request $request, string $cuento): Response
+    {
+        $usuario = $request->user();
+        $this->visible($usuario, $cuento);
+        $this->exigirAutoraOAdmin($usuario, $cuento);
+
+        DB::transaction(function () use ($cuento, $request) {
+            $modelo = Cuento::lockForUpdate()->findOrFail($cuento);
+            $this->exigirEstado($modelo, 'borrador', 'Solo se puede borrar un cuento en borrador.');
+            $modelo->delete();
+            $this->registrar($request, 'cuento.borrar', $modelo);
+        });
+
+        return response()->noContent();
+    }
+
+    public function enviar(Request $request, string $cuento): JsonResponse
+    {
+        $usuario = $request->user();
+        $this->visible($usuario, $cuento);
+        $this->exigirAutoraOAdmin($usuario, $cuento);
+
+        $this->cambiarEstado($request, $cuento, 'borrador', 'en_revision', 'cuento.enviar', 'Este cuento ya no está en borrador. Actualiza la lista.');
+
+        return response()->json($this->presentar($this->cargar($cuento)));
+    }
+
+    public function aprobar(Request $request, string $cuento): JsonResponse
+    {
+        $usuario = $request->user();
+        $this->visible($usuario, $cuento);
+        $this->exigirRevisora($usuario, $cuento);
+
+        $this->cambiarEstado($request, $cuento, 'en_revision', 'publicado', 'cuento.aprobar', 'Este cuento ya no está en revisión. Actualiza la lista.');
+
+        return response()->json($this->presentar($this->cargar($cuento)));
+    }
+
+    public function devolver(Request $request, string $cuento): JsonResponse
+    {
+        $usuario = $request->user();
+        $this->visible($usuario, $cuento);
+        $request->merge(['observacion' => is_string($request->input('observacion')) ? trim($request->input('observacion')) : $request->input('observacion')]);
+        $datos = $request->validate(['observacion' => ['required', 'string', 'max:1000']], [
+            'observacion.required' => 'Escribe qué hay que corregir.',
+            'observacion.string' => 'Escribe qué hay que corregir.',
+            'observacion.max' => 'La observación no puede pasar de 1000 caracteres.',
+        ]);
+        $this->exigirRevisora($usuario, $cuento);
+
+        $this->cambiarEstado($request, $cuento, 'en_revision', 'borrador', 'cuento.devolver', 'Este cuento ya no está en revisión. Actualiza la lista.', $datos['observacion']);
+
+        return response()->json($this->presentar($this->cargar($cuento)));
+    }
+
+    /** Un cuento publicado vuelve a borrador para poder editarlo (y se revisa de nuevo). */
+    public function editar(Request $request, string $cuento): JsonResponse
+    {
+        $usuario = $request->user();
+        $this->visible($usuario, $cuento);
+        $this->exigirAutoraOAdmin($usuario, $cuento);
+
+        $this->cambiarEstado($request, $cuento, 'publicado', 'borrador', 'cuento.reabrir_edicion', 'Este cuento ya no está publicado. Actualiza la lista.');
+
+        return response()->json($this->presentar($this->cargar($cuento)));
+    }
+
+    /**
+     * Registra la validación dentro de una transacción con el cuento bloqueado. El trigger de la base
+     * de datos es quien cambia `cuentos.estado`.
+     */
+    private function cambiarEstado(Request $request, string $cuento, string $desde, string $hacia, string $accion, string $mensaje, ?string $observacion = null): void
+    {
+        DB::transaction(function () use ($request, $cuento, $desde, $hacia, $accion, $mensaje, $observacion) {
+            $modelo = Cuento::lockForUpdate()->findOrFail($cuento);
+            $this->exigirEstado($modelo, $desde, $mensaje);
+            Validacion::create([
+                'cuento_id' => $modelo->id,
+                'usuario_id' => $request->user()->getKey(),
+                'estado_anterior' => $desde,
+                'estado_nuevo' => $hacia,
+                'observacion' => $observacion,
+            ]);
+            $this->registrar($request, $accion, $modelo);
+        });
+    }
+
+    private function exigirEstado(Cuento $cuento, string $estado, string $mensaje): void
+    {
+        if ($cuento->estado !== $estado) {
+            throw ValidationException::withMessages(['estado' => $mensaje]);
+        }
+    }
+
+    /** Lo que la usuaria alcanza a ver: el admin todo; la docente lo suyo, lo publicado y, si revisa, lo que está en revisión. */
+    private function visiblesPara(User $usuario): Builder
+    {
+        $consulta = Cuento::query();
+        if ($usuario->rol === 'admin') {
+            return $consulta;
+        }
+
+        return $consulta->where(function (Builder $q) use ($usuario) {
+            $q->where('cuentos.autor_id', $usuario->getKey())->orWhere('cuentos.estado', 'publicado');
+            if ($usuario->revisa_cuentos) {
+                $q->orWhere('cuentos.estado', 'en_revision');
+            }
+        });
+    }
+
+    /** Un cuento que no se puede ver responde 404, como si no existiera. */
+    private function visible(User $usuario, string $id): Cuento
+    {
+        return $this->visiblesPara($usuario)->where('cuentos.id', $id)->firstOrFail();
+    }
+
+    private function exigirAutoraOAdmin(User $usuario, string $id): void
+    {
+        $autorId = Cuento::where('id', $id)->value('autor_id');
+        if ($usuario->rol !== 'admin' && $autorId !== $usuario->getKey()) {
+            abort(403, 'Solo la autora del cuento o el admin pueden hacerlo.');
+        }
+    }
+
+    private function exigirRevisora(User $usuario, string $id): void
+    {
+        if (Cuento::where('id', $id)->value('autor_id') === $usuario->getKey()) {
+            abort(403, 'No puedes aprobar tu propio cuento: lo revisa otra docente o el admin.');
+        }
+        if ($usuario->rol !== 'admin' && ! $usuario->revisa_cuentos) {
+            abort(403, 'No tienes permiso para revisar cuentos.');
+        }
+    }
+
+    private function cargar(string $id): Cuento
+    {
+        return Cuento::with(['autor:id,nombre', 'nivel:id,codigo', 'ultimaValidacion'])->findOrFail($id);
+    }
+
+    /** @return array<string, mixed> */
+    private function validar(Request $request, bool $creando): array
+    {
+        $obligatorio = $creando ? 'required' : 'sometimes';
+        if (is_string($request->input('titulo'))) {
+            $request->merge(['titulo' => trim($request->input('titulo'))]);
+        }
+
+        $datos = $request->validate([
+            'nivel_codigo' => [$obligatorio, 'string', Rule::exists('niveles', 'codigo')],
+            'tipo' => ['sometimes', Rule::in(['cuento', 'actividad'])],
+            'titulo' => [$obligatorio, 'string', 'max:120'],
+            'descripcion' => ['nullable', 'string'],
+            'orden' => ['nullable', 'integer', 'min:1', 'max:32767'],
+            'contenido' => [$obligatorio, 'array'],
+            'contenido.paginas' => ['required_with:contenido', 'array'],
+            'contenido.portadaUrl' => ['nullable', 'string', 'max:2048'],
+        ], [
+            'nivel_codigo.required' => 'Elige el nivel.',
+            'nivel_codigo.exists' => 'El nivel elegido no existe.',
+            'tipo.in' => 'El tipo debe ser cuento o actividad.',
+            'titulo.required' => 'Escribe el título.',
+            'titulo.max' => 'El título no puede pasar de 120 caracteres.',
+            'orden.integer' => 'El orden debe ser un número.',
+            'orden.min' => 'El orden debe ser 1 o más.',
+            'contenido.required' => 'El cuento necesita su contenido.',
+            'contenido.array' => 'El contenido del cuento no es válido.',
+            'contenido.paginas.required_with' => 'El cuento necesita sus páginas.',
+            'contenido.paginas.array' => 'Las páginas del cuento no son válidas.',
+            'contenido.portadaUrl.max' => 'La dirección de la portada es demasiado larga.',
+        ]);
+
+        if (isset($datos['titulo']) && $datos['titulo'] === '') {
+            throw ValidationException::withMessages(['titulo' => 'Escribe el título.']);
+        }
+        if (isset($datos['contenido'])) {
+            $datos['contenido'] = Arr::only($datos['contenido'], ['paginas', 'portadaUrl']);
+        }
+
+        return $datos;
+    }
+
+    /** @return array<string, mixed> */
+    private function presentar(Cuento $c, bool $privado = true): array
+    {
+        $datos = [
+            'id' => $c->id,
+            'nivel_codigo' => $c->nivel->codigo,
+            'tipo' => $c->tipo,
+            'titulo' => $c->titulo,
+            'descripcion' => $c->descripcion,
+            'orden' => $c->orden,
+            'estado' => $c->estado,
+            'contenido' => $c->contenido,
+        ];
+        if ($privado) {
+            $ultima = $c->ultimaValidacion;
+            $datos['autor'] = ['id' => $c->autor->id, 'nombre' => $c->autor->nombre];
+            $datos['comentario_revision'] = $c->estado === 'borrador' && $ultima
+                && $ultima->estado_anterior === 'en_revision' && $ultima->estado_nuevo === 'borrador'
+                ? $ultima->observacion : null;
+        }
+
+        return $datos + [
+            'creado' => $c->created_at?->toIso8601String(),
+            'actualizado' => $c->updated_at?->toIso8601String(),
+        ];
+    }
+
+    private function registrar(Request $request, string $accion, Cuento $cuento): void
+    {
+        DB::table('audit_logs')->insert([
+            'id' => (string) Str::ulid(),
+            'usuario_id' => $request->user()->getKey(),
+            'accion' => $accion,
+            'ip' => $request->ip(),
+            'detalle' => json_encode(['cuento_id' => $cuento->id]),
+        ]);
+    }
+}

@@ -29,22 +29,23 @@ class UsuarioController extends Controller
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:usuarios,email'],
-            'rol' => ['required', 'in:docente,revisor'],
+            'rol' => ['sometimes', 'in:docente'],
+            'revisa_cuentos' => ['sometimes', 'boolean'],
         ], [
             'nombre.required' => 'Escribe el nombre.',
             'nombre.max' => 'El nombre no puede pasar de 120 caracteres.',
             'email.required' => 'Escribe el correo.',
             'email.email' => 'Escribe un correo válido.',
             'email.unique' => 'Ya existe una cuenta con ese correo.',
-            'rol.required' => 'Elige un rol.',
-            'rol.in' => 'El rol debe ser docente o revisor.',
+            'rol.in' => 'Solo se pueden crear cuentas de docente.',
+            'revisa_cuentos.boolean' => 'El permiso de revisar cuentos no es válido.',
         ]);
 
         $clave = Str::password(14, symbols: false);
 
         $usuario = DB::transaction(function () use ($datos, $clave, $request) {
-            $usuario = User::create([...$datos, 'password' => $clave, 'activo' => true, 'debe_cambiar_clave' => true]);
-            $this->registrar($request, 'usuario.crear', $usuario, ['rol' => $usuario->rol]);
+            $usuario = User::create([...$datos, 'rol' => 'docente', 'password' => $clave, 'activo' => true, 'debe_cambiar_clave' => true]);
+            $this->registrar($request, 'usuario.crear', $usuario, ['rol' => $usuario->rol, 'revisa_cuentos' => $usuario->revisa_cuentos]);
 
             return $usuario;
         });
@@ -72,11 +73,20 @@ class UsuarioController extends Controller
 
     public function update(Request $request, User $usuario): JsonResponse
     {
-        $datos = $request->validate(['activo' => ['required', 'boolean']], [
-            'activo.required' => 'Indica si la cuenta queda activa.',
+        $datos = $request->validate([
+            'activo' => ['required_without:revisa_cuentos', 'boolean'],
+            'revisa_cuentos' => ['sometimes', 'boolean'],
+        ], [
+            'activo.required_without' => 'Indica si la cuenta queda activa.',
             'activo.boolean' => 'El valor de activo no es válido.',
+            'revisa_cuentos.boolean' => 'El permiso de revisar cuentos no es válido.',
         ]);
-        $activo = (bool) $datos['activo'];
+        $activo = array_key_exists('activo', $datos) ? (bool) $datos['activo'] : $usuario->activo;
+        $revisa = array_key_exists('revisa_cuentos', $datos) ? (bool) $datos['revisa_cuentos'] : $usuario->revisa_cuentos;
+
+        if ($revisa && $usuario->rol === 'admin') {
+            throw ValidationException::withMessages(['revisa_cuentos' => 'El administrador ya puede revisar cuentos: el permiso es solo para docentes.']);
+        }
 
         if (! $activo) {
             if ($usuario->is($request->user())) {
@@ -89,12 +99,21 @@ class UsuarioController extends Controller
             }
         }
 
-        DB::transaction(function () use ($usuario, $activo, $request) {
-            $usuario->update(['activo' => $activo]);
+        $cambiaActivo = $activo !== $usuario->activo;
+        $cambiaPermiso = $revisa !== $usuario->revisa_cuentos;
+
+        DB::transaction(function () use ($usuario, $activo, $revisa, $cambiaActivo, $cambiaPermiso, $request) {
+            $usuario->update(['activo' => $activo, 'revisa_cuentos' => $revisa]);
             if (! $activo) {
                 $usuario->tokens()->delete();
             }
-            $this->registrar($request, $activo ? 'usuario.activar' : 'usuario.desactivar', $usuario);
+            // Se mantiene el registro de activar/desactivar aun si el valor ya era ese (comportamiento previo).
+            if ($cambiaActivo || ! $cambiaPermiso) {
+                $this->registrar($request, $activo ? 'usuario.activar' : 'usuario.desactivar', $usuario);
+            }
+            if ($cambiaPermiso) {
+                $this->registrar($request, 'usuario.permiso_revision', $usuario, ['revisa_cuentos' => $revisa]);
+            }
         });
 
         return response()->json($this->presentar($usuario));
@@ -109,6 +128,7 @@ class UsuarioController extends Controller
             'email' => $u->email,
             'rol' => $u->rol,
             'activo' => $u->activo,
+            'revisa_cuentos' => (bool) $u->revisa_cuentos,
             'debe_cambiar_clave' => $u->debe_cambiar_clave,
         ];
     }

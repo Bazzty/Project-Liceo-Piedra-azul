@@ -91,7 +91,7 @@ abstract class EsquemaTestCase extends TestCase
     {
         $this->fila('validaciones', [
             'cuento_id' => $cuentoId,
-            'usuario_id' => $this->usuario('revisor'),
+            'usuario_id' => $this->usuario('docente', ['revisa_cuentos' => true]),
             'estado_anterior' => $de,
             'estado_nuevo' => $a,
             'observacion' => $observacion,

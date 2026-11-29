@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Estudiantes del curso. La docente ve y gestiona los de sus cursos; admin y revisor ven todos.
+ * Estudiantes del curso. La docente ve y gestiona los de sus cursos; el admin ve todos.
  * Solo datos mínimos (nombre e inicial del apellido). No hay borrado: se desactiva y su historial queda.
  */
 class EstudianteController extends Controller
@@ -79,7 +79,7 @@ class EstudianteController extends Controller
         return response()->json($this->presentar($modelo));
     }
 
-    /** La docente solo alcanza a los estudiantes de sus cursos; admin y revisor, a todos. */
+    /** La docente solo alcanza a los estudiantes de sus cursos; el admin, a todos. */
     private function visibles(User $usuario): Builder
     {
         $consulta = Estudiante::query();

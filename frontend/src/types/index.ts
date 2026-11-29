@@ -21,7 +21,7 @@ export interface Alumno {
   temaId: string;
   personajeId?: string;
   vozId?: VozId; // Voz asignada por el docente (si no existe, se usa la voz por defecto)
-  notaDocente?: string; // Observaciones de la docente (visibles solo para docentes y revisores)
+  notaDocente?: string; // Observaciones de la docente (visibles solo para el personal del liceo)
   apoyos?: Partial<Record<ApoyoId, Apoyo>>; // Apoyos del PIE: se aplican solos cuando el niño entra
   fechaCreacion: string;
 }
@@ -125,14 +125,21 @@ export interface Cuento {
 	descripcion: string;
 	portadaUrl?: string;
 	paginas: CuentoPagina[];
-	/** borrador → en_revision (la docente lo envía) → publicado (el revisor lo valida) */
+	/** borrador → en_revision (la docente lo envía) → publicado (la revisora lo valida) */
 	estado: 'borrador' | 'en_revision' | 'publicado'; // RF-13
 	/** Posición en el catálogo del nivel (menor primero). Sin valor, va después de los que lo tienen. */
 	orden?: number;
-	/** Motivo por el que el revisor devolvió el cuento a borrador. */
+	/** Motivo por el que la revisora devolvió el cuento a borrador. */
 	comentarioRevision?: string;
 	fechaCreacion: string;
 	fechaCambio?: string;
+	/**
+	 * De dónde viene (no se indexa). Sin valor: cuento incluido en la app (los sembrados). 'local': actividad de palabras
+	 * que la docente crea y que sigue solo en este navegador. 'servidor': copia de un cuento guardado en el servidor.
+	 */
+	origen?: 'app' | 'servidor' | 'local';
+	/** Docente que lo creó (solo en los cuentos del servidor). */
+	autor?: { id: string; nombre: string };
 }
 
 // 5. Registro de Progreso Individual por Alumno

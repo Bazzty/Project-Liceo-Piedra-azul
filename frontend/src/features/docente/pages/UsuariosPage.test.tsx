@@ -11,12 +11,13 @@ const api = vi.hoisted(() => ({
   crearUsuario: vi.fn(),
   restablecerClave: vi.fn(),
   cambiarActivo: vi.fn(),
+  cambiarPermisoRevision: vi.fn(),
 }));
 vi.mock('@/api/servidor', async (original) => ({ ...(await original<typeof import('@/api/servidor')>()), ...api }));
 
-const YO: UsuarioAdministrado = { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', rol: 'admin', activo: true, debeCambiarClave: false };
-const ANA: UsuarioAdministrado = { id: '2', nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', activo: true, debeCambiarClave: true };
-const LUIS: UsuarioAdministrado = { id: '3', nombre: 'Luis Revisor', email: 'luis@liceo.cl', rol: 'revisor', activo: false, debeCambiarClave: false };
+const YO: UsuarioAdministrado = { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', rol: 'admin', activo: true, debeCambiarClave: false, revisaCuentos: false };
+const ANA: UsuarioAdministrado = { id: '2', nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', activo: true, debeCambiarClave: true, revisaCuentos: false };
+const LUIS: UsuarioAdministrado = { id: '3', nombre: 'Luis Docente', email: 'luis@liceo.cl', rol: 'docente', activo: false, debeCambiarClave: false, revisaCuentos: true };
 
 const renderPagina = async () => {
   render(
@@ -31,7 +32,7 @@ describe('UsuariosPage', () => {
   beforeEach(() => {
     Object.values(api).forEach((f) => f.mockReset());
     api.listarUsuarios.mockResolvedValue([YO, ANA, LUIS]);
-    useAuthStore.setState({ user: { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', role: 'admin', debeCambiarClave: false }, role: 'admin' });
+    useAuthStore.setState({ user: { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', role: 'admin', debeCambiarClave: false, revisaCuentos: false }, role: 'admin' });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     window.print = vi.fn();
   });
@@ -53,11 +54,53 @@ describe('UsuariosPage', () => {
     await userEvent.type(screen.getByLabelText('Correo electrónico'), 'nueva@liceo.cl');
     await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-    expect(api.crearUsuario).toHaveBeenCalledWith({ nombre: 'Nueva Docente', email: 'nueva@liceo.cl', rol: 'docente' });
+    expect(api.crearUsuario).toHaveBeenCalledWith({ nombre: 'Nueva Docente', email: 'nueva@liceo.cl', revisaCuentos: false });
     expect(await screen.findByRole('status')).toHaveTextContent('Clave-Nueva-77');
     const lista = screen.getByRole('heading', { name: 'Claves generadas en esta sesión' }).closest('section')!;
     expect(within(lista).getByText('Clave-Nueva-77')).toBeInTheDocument();
     expect(screen.getByText(/Las claves no se podrán ver de nuevo/)).toBeInTheDocument();
+  });
+
+  it('crear con «Revisa cuentos» marcado lo envía al servidor', async () => {
+    api.crearUsuario.mockResolvedValue({ usuario: { ...ANA, id: '9', nombre: 'Nueva Revisora', email: 'rev@liceo.cl', revisaCuentos: true }, clave: 'Clave-Rev-1' });
+    await renderPagina();
+
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Nueva Revisora');
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'rev@liceo.cl');
+    await userEvent.click(screen.getByLabelText('Revisa cuentos'));
+    await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(api.crearUsuario).toHaveBeenCalledWith({ nombre: 'Nueva Revisora', email: 'rev@liceo.cl', revisaCuentos: true });
+  });
+
+  it('el interruptor de una fila da el permiso tras confirmar', async () => {
+    api.cambiarPermisoRevision.mockResolvedValue({ ...ANA, revisaCuentos: true });
+    await renderPagina();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Revisa cuentos: Ana Docente' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('¿Dar a Ana Docente el permiso de revisar cuentos?');
+    expect(api.cambiarPermisoRevision).toHaveBeenCalledWith('2', true);
+    expect(await screen.findByRole('switch', { name: 'Revisa cuentos: Ana Docente' })).toBeChecked();
+  });
+
+  it('si no se confirma no cambia el permiso, y si falla muestra el error', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    await renderPagina();
+    await userEvent.click(screen.getByRole('switch', { name: 'Revisa cuentos: Ana Docente' }));
+    expect(api.cambiarPermisoRevision).not.toHaveBeenCalled();
+
+    api.cambiarPermisoRevision.mockRejectedValue(new ErrorDeServidor('No se pudo cambiar el permiso.', 500));
+    await userEvent.click(screen.getByRole('switch', { name: 'Revisa cuentos: Luis Docente' }));
+    expect(window.confirm).toHaveBeenLastCalledWith('¿Quitar a Luis Docente el permiso de revisar cuentos?');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar el permiso.');
+  });
+
+  it('una administradora no muestra el interruptor', async () => {
+    await renderPagina();
+    const fila = screen.getByText('Admin Principal', { selector: 'th' }).closest('tr')!;
+    expect(within(fila).queryByRole('switch')).not.toBeInTheDocument();
+    expect(within(fila).getByText('Siempre')).toBeInTheDocument();
   });
 
   it('muestra el error 422 del servidor', async () => {
@@ -95,7 +138,7 @@ describe('UsuariosPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Desactivar a Ana Docente' }));
     expect(api.cambiarActivo).toHaveBeenCalledWith('2', false);
-    await userEvent.click(screen.getByRole('button', { name: 'Activar a Luis Revisor' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Activar a Luis Docente' }));
     expect(api.cambiarActivo).toHaveBeenCalledWith('3', true);
     expect(window.confirm).toHaveBeenCalledTimes(2);
   });

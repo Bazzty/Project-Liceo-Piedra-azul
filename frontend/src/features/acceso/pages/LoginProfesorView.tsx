@@ -56,7 +56,7 @@ export const LoginProfesorView: React.FC = () => {
       return;
     }
     const { usuario } = resultado;
-    login({ id: usuario.id, nombre: usuario.nombre, email: usuario.email, role: usuario.rol, debeCambiarClave: usuario.debeCambiarClave });
+    login({ id: usuario.id, nombre: usuario.nombre, email: usuario.email, role: usuario.rol, debeCambiarClave: usuario.debeCambiarClave, revisaCuentos: usuario.revisaCuentos });
     navigate(usuario.debeCambiarClave ? ROUTES.profesorCambiarClave : ROUTES.profesorPanel);
   };
 

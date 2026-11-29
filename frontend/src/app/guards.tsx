@@ -3,12 +3,20 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { ROUTES } from './routes';
 
-/** Personal con sesión iniciada (admin, docente o revisor). Con contraseña temporal, solo puede ir a cambiarla. */
+/** Personal con sesión iniciada (admin o docente). Con contraseña temporal, solo puede ir a cambiarla. Tras recargar, espera a saber de quién es el token guardado. */
 export const RequirePersonal: React.FC = () => {
   const role = useAuthStore((s) => s.role);
+  const retomando = useAuthStore((s) => s.retomandoSesion);
   const debeCambiarClave = useAuthStore((s) => s.user?.debeCambiarClave ?? false);
   const { pathname } = useLocation();
-  if (role !== 'admin' && role !== 'docente' && role !== 'revisor') return <Navigate to={ROUTES.profesorLogin} replace />;
+  if (retomando && !role) {
+    return (
+      <p role="status" className="p-8 text-secondary font-semibold">
+        Recuperando tu sesión…
+      </p>
+    );
+  }
+  if (role !== 'admin' && role !== 'docente') return <Navigate to={ROUTES.profesorLogin} replace />;
   if (debeCambiarClave && pathname !== ROUTES.profesorCambiarClave) return <Navigate to={ROUTES.profesorCambiarClave} replace />;
   return <Outlet />;
 };
