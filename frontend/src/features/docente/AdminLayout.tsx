@@ -48,10 +48,26 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
   }, [terminarSupervision]);
 
   // Los cursos y sus estudiantes viven en el servidor: al abrir el panel se traen a este navegador.
-  const { cursos, cursoId, cargado, cargar, elegir } = useCursoStore();
+  const { cursos, cursoId, cargado, cargadoPara, cargar, refrescar, elegir } = useCursoStore();
+  const usuarioId = user?.id;
   useEffect(() => {
-    if (user && !cargado) void cargar();
-  }, [user, cargado, cargar]);
+    if (!usuarioId) return;
+    // Otra cuenta en esta pestaña no hereda la lista de la anterior.
+    if (!cargado || cargadoPara !== usuarioId) void cargar(usuarioId);
+  }, [usuarioId, cargado, cargadoPara, cargar]);
+  // Un curso que el admin asignó mientras el panel estaba abierto aparece al volver a la ventana.
+  useEffect(() => {
+    if (!usuarioId) return;
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void refrescar(usuarioId);
+    };
+    window.addEventListener('focus', alVolver);
+    document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      window.removeEventListener('focus', alVolver);
+      document.removeEventListener('visibilitychange', alVolver);
+    };
+  }, [usuarioId, refrescar]);
   useEffect(() => {
     if (user && cargado) void sincronizarEstudiantesSiHaceFalta(cursoId);
   }, [user, cargado, cursoId]);
@@ -63,7 +79,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
 
   const cerrarSesion = () => {
     // Otra cuenta en este equipo debe ver sus propios cursos.
-    useCursoStore.setState({ cursos: [], cargado: false, error: null });
+    useCursoStore.setState({ cursos: [], cargado: false, cargadoPara: null, cargadoEn: 0, error: null });
     logout();
     navigate(ROUTES.inicio);
   };

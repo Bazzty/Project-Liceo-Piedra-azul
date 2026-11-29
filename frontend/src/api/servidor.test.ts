@@ -259,7 +259,7 @@ describe('servidor', () => {
       await iniciarSesionEnServidor('a@b.cl', 'x');
     };
     const CRUDO = { id: 3, nombre: 'Luis', email: 'luis@liceo.cl', rol: 'docente', activo: true, debe_cambiar_clave: true, revisa_cuentos: true };
-    const ESPERADO = { id: '3', nombre: 'Luis', email: 'luis@liceo.cl', rol: 'docente', activo: true, debeCambiarClave: true, revisaCuentos: true };
+    const ESPERADO = { id: '3', nombre: 'Luis', email: 'luis@liceo.cl', rol: 'docente', activo: true, debeCambiarClave: true, revisaCuentos: true, cursoIds: [] };
 
     it('cambiarClave manda los tres campos y acepta un 204', async () => {
       await conSesion();

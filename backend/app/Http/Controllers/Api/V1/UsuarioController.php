@@ -15,7 +15,7 @@ class UsuarioController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(User::orderBy('nombre')->get()->map(fn (User $u) => $this->presentar($u))->all());
+        return response()->json(User::with('cursos:id')->orderBy('nombre')->get()->map(fn (User $u) => $this->presentar($u))->all());
     }
 
     public function store(Request $request): JsonResponse
@@ -130,7 +130,50 @@ class UsuarioController extends Controller
             'activo' => $u->activo,
             'revisa_cuentos' => (bool) $u->revisa_cuentos,
             'debe_cambiar_clave' => $u->debe_cambiar_clave,
+            // El admin ve todos los cursos: no se le asignan.
+            'curso_ids' => $u->rol === 'docente' ? $u->cursos->pluck('id')->sort()->values()->all() : [],
         ];
+    }
+
+    /** Deja a la cuenta exactamente con estos cursos (varias docentes pueden compartir un curso). */
+    public function asignarCursos(Request $request, User $usuario): JsonResponse
+    {
+        $datos = $request->validate([
+            'curso_ids' => ['present', 'array', 'max:50'],
+            'curso_ids.*' => ['string', 'distinct', 'exists:cursos,id'],
+        ], [
+            'curso_ids.present' => 'Indica los cursos de la cuenta.',
+            'curso_ids.array' => 'La lista de cursos no es válida.',
+            'curso_ids.*.exists' => 'Uno de los cursos no existe.',
+        ]);
+
+        if ($usuario->rol !== 'docente') {
+            throw ValidationException::withMessages(['curso_ids' => 'El administrador ya ve todos los cursos: solo se asignan a docentes.']);
+        }
+        if (! $usuario->activo) {
+            throw ValidationException::withMessages(['curso_ids' => 'Activa la cuenta antes de asignarle cursos.']);
+        }
+
+        $cambios = DB::transaction(function () use ($usuario, $datos, $request) {
+            $cambios = $usuario->cursos()->sync($datos['curso_ids']);
+            if ($cambios['attached'] || $cambios['detached']) {
+                $this->registrar($request, 'usuario.cursos', $usuario, [
+                    'agregados' => array_values($cambios['attached']),
+                    'quitados' => array_values($cambios['detached']),
+                ]);
+            }
+
+            return $cambios;
+        });
+
+        // Un curso que queda sin nadie asignado solo lo ve el admin: se avisa para que no quede olvidado.
+        $sinDocente = $cambios['detached']
+            ? DB::table('cursos')->whereIn('id', $cambios['detached'])
+                ->whereNotExists(fn ($q) => $q->from('curso_docente')->whereColumn('curso_docente.curso_id', 'cursos.id'))
+                ->pluck('nombre')->all()
+            : [];
+
+        return response()->json([...$this->presentar($usuario->load('cursos:id')), 'cursos_sin_docente' => $sinDocente]);
     }
 
     /** Deja constancia en audit_logs; la clave nunca va en el detalle. */

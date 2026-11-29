@@ -6,7 +6,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Curso extends Model
 {
@@ -16,9 +18,22 @@ class Curso extends Model
 
     protected $fillable = ['nombre', 'anio', 'docente_id'];
 
+    /** Titular: quien creó el curso. */
     public function docente(): BelongsTo
     {
         return $this->belongsTo(User::class, 'docente_id');
+    }
+
+    /** Todas las docentes asignadas (incluida la titular, salvo que el admin la quite). */
+    public function docentes(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'curso_docente', 'curso_id', 'usuario_id');
+    }
+
+    protected static function booted(): void
+    {
+        // Quien crea el curso queda asignada a él.
+        static::created(fn (Curso $curso) => $curso->docentes()->syncWithoutDetaching([$curso->docente_id]));
     }
 
     public function estudiantes(): HasMany
@@ -41,7 +56,7 @@ class Curso extends Model
     {
         $consulta = static::query();
         if ($usuario->rol === 'docente') {
-            $consulta->where('docente_id', $usuario->getKey());
+            $consulta->whereIn('id', DB::table('curso_docente')->where('usuario_id', $usuario->getKey())->select('curso_id'));
         }
 
         return $consulta;
@@ -51,7 +66,8 @@ class Curso extends Model
     public static function delAnioPara(User $docente): self
     {
         $anio = (int) now()->year;
-        $curso = static::where('docente_id', $docente->getKey())->where('anio', $anio)->oldest()->first();
+        $propios = $docente->rol === 'docente' ? static::visiblesPara($docente) : static::where('docente_id', $docente->getKey());
+        $curso = $propios->where('anio', $anio)->oldest()->first();
         if ($curso) {
             return $curso;
         }

@@ -8,8 +8,14 @@ interface CursoState {
   /** Curso que se está mirando en el panel (se recuerda en este navegador). */
   cursoId: string | null;
   cargado: boolean;
+  /** Cuenta para la que se cargó la lista: si entra otra, se pide de nuevo. */
+  cargadoPara: string | null;
+  /** Cuándo se pidió la lista por última vez (para no repetir la petición en cada foco). */
+  cargadoEn: number;
   error: string | null;
-  cargar: () => Promise<void>;
+  cargar: (usuarioId?: string) => Promise<void>;
+  /** Vuelve a pedir la lista si pasó un rato: así aparece un curso que el admin acaba de asignar. */
+  refrescar: (usuarioId: string, ahora?: number) => Promise<void>;
   elegir: (id: string) => void;
   crear: (datos: { nombre: string; anio: number }) => Promise<CursoDelServidor>;
 }
@@ -24,14 +30,21 @@ export const useCursoStore = create<CursoState>()(
       cursos: [],
       cursoId: null,
       cargado: false,
+      cargadoPara: null,
+      cargadoEn: 0,
       error: null,
-      cargar: async () => {
+      cargar: async (usuarioId) => {
+        set({ cargadoEn: Date.now() });
         try {
           const cursos = await listarCursos();
-          set({ cursos, cursoId: elegirValido(cursos, get().cursoId), cargado: true, error: null });
+          set({ cursos, cursoId: elegirValido(cursos, get().cursoId), cargado: true, cargadoPara: usuarioId ?? null, error: null });
         } catch (e) {
-          set({ cargado: true, error: e instanceof Error ? e.message : 'No se pudieron cargar los cursos.' });
+          set({ cargado: true, cargadoPara: usuarioId ?? null, error: e instanceof Error ? e.message : 'No se pudieron cargar los cursos.' });
         }
+      },
+      refrescar: async (usuarioId, ahora = Date.now()) => {
+        if (ahora - get().cargadoEn < 15_000) return;
+        await get().cargar(usuarioId);
       },
       elegir: (id) => set({ cursoId: id }),
       crear: async (datos) => {

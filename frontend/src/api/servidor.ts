@@ -81,6 +81,7 @@ interface UsuarioCrudo {
   activo?: boolean;
   debe_cambiar_clave?: boolean;
   revisa_cuentos?: boolean;
+  curso_ids?: string[];
 }
 
 const aUsuario = (u: UsuarioCrudo): UsuarioDelServidor => ({
@@ -194,7 +195,7 @@ interface Accion {
   soloPara?: string;
 }
 
-type Metodo = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Hace una petición con la sesión de la docente. Laravel responde en inglés a un 403 o 429, así que no se muestra tal cual. */
 async function pedirConSesion<T>(
@@ -330,6 +331,8 @@ export const cambiarClave = (actual: string, nueva: string, confirmacion: string
 
 export interface UsuarioAdministrado extends UsuarioDelServidor {
   activo: boolean;
+  /** Cursos asignados (solo docentes: el admin ve todos). */
+  cursoIds: string[];
 }
 
 export interface UsuarioConClave {
@@ -338,7 +341,7 @@ export interface UsuarioConClave {
   clave: string;
 }
 
-const aAdministrado = (u: UsuarioCrudo): UsuarioAdministrado => ({ ...aUsuario(u), activo: u.activo !== false });
+const aAdministrado = (u: UsuarioCrudo): UsuarioAdministrado => ({ ...aUsuario(u), activo: u.activo !== false, cursoIds: u.curso_ids ?? [] });
 
 const conClave = ({ usuario, clave }: { usuario: UsuarioCrudo; clave: string }): UsuarioConClave => ({
   usuario: aAdministrado(usuario),
@@ -396,6 +399,19 @@ export const cambiarActivo = async (id: string, activo: boolean): Promise<Usuari
   );
 
 /** Solo administración: da o quita a una docente el permiso de revisar cuentos. */
+/** Solo administración: deja a una docente activa con exactamente estos cursos. Avisa qué cursos quedaron sin nadie. */
+export const asignarCursos = async (id: string, cursoIds: string[]): Promise<{ usuario: UsuarioAdministrado; cursosSinDocente: string[] }> => {
+  const r = await pedirConSesion<UsuarioCrudo & { cursos_sin_docente?: string[] }>(
+    `/usuarios/${encodeURIComponent(id)}/cursos`,
+    { curso_ids: cursoIds },
+    accionDeCuentas('asignar cursos', 'No se pudieron guardar los cursos.'),
+    (u) => Boolean(u.id),
+    undefined,
+    'PUT',
+  );
+  return { usuario: aAdministrado(r), cursosSinDocente: r.cursos_sin_docente ?? [] };
+};
+
 export const cambiarPermisoRevision = async (id: string, revisaCuentos: boolean): Promise<UsuarioAdministrado> =>
   aAdministrado(
     await pedirConSesion<UsuarioCrudo>(
@@ -462,6 +478,8 @@ export interface CursoDelServidor {
   nombre: string;
   anio: number;
   docente: { id: string; nombre: string } | null;
+  /** Docentes asignadas al curso. */
+  docentes?: { id: string; nombre: string }[];
   estudiantes_activos: number;
 }
 

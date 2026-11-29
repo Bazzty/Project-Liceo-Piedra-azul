@@ -12,12 +12,14 @@ const api = vi.hoisted(() => ({
   restablecerClave: vi.fn(),
   cambiarActivo: vi.fn(),
   cambiarPermisoRevision: vi.fn(),
+  listarCursos: vi.fn(),
+  asignarCursos: vi.fn(),
 }));
 vi.mock('@/api/servidor', async (original) => ({ ...(await original<typeof import('@/api/servidor')>()), ...api }));
 
-const YO: UsuarioAdministrado = { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', rol: 'admin', activo: true, debeCambiarClave: false, revisaCuentos: false };
-const ANA: UsuarioAdministrado = { id: '2', nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', activo: true, debeCambiarClave: true, revisaCuentos: false };
-const LUIS: UsuarioAdministrado = { id: '3', nombre: 'Luis Docente', email: 'luis@liceo.cl', rol: 'docente', activo: false, debeCambiarClave: false, revisaCuentos: true };
+const YO: UsuarioAdministrado = { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', rol: 'admin', activo: true, debeCambiarClave: false, revisaCuentos: false, cursoIds: [] };
+const ANA: UsuarioAdministrado = { id: '2', nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', activo: true, debeCambiarClave: true, revisaCuentos: false, cursoIds: ['c1'] };
+const LUIS: UsuarioAdministrado = { id: '3', nombre: 'Luis Docente', email: 'luis@liceo.cl', rol: 'docente', activo: false, debeCambiarClave: false, revisaCuentos: true, cursoIds: [] };
 
 const renderPagina = async () => {
   render(
@@ -32,6 +34,10 @@ describe('UsuariosPage', () => {
   beforeEach(() => {
     Object.values(api).forEach((f) => f.mockReset());
     api.listarUsuarios.mockResolvedValue([YO, ANA, LUIS]);
+    api.listarCursos.mockResolvedValue([
+      { id: 'c1', nombre: 'Kínder A', anio: 2026, docente: null, estudiantes_activos: 3 },
+      { id: 'c2', nombre: 'Kínder B', anio: 2026, docente: null, estudiantes_activos: 0 },
+    ]);
     useAuthStore.setState({ user: { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', role: 'admin', debeCambiarClave: false, revisaCuentos: false }, role: 'admin' });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     window.print = vi.fn();
@@ -196,5 +202,43 @@ describe('UsuariosPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restablecer clave de Ana Docente' }));
     await screen.findByRole('status');
     expect(screen.queryByRole('button', { name: 'Copiar' })).not.toBeInTheDocument();
+  });
+
+  it('muestra los cursos de cada docente; el admin ve todos y una cuenta inactiva no se puede asignar', async () => {
+    await renderPagina();
+    const tabla = screen.getByRole('table', { name: 'Cuentas del personal' });
+
+    expect(await within(tabla).findByText('Kínder A · 2026')).toBeInTheDocument();
+    expect(within(tabla).getByText('Todos')).toBeInTheDocument();
+    expect(within(tabla).getByText('Activa la cuenta para asignarle cursos')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Asignar cursos a Luis Docente' })).not.toBeInTheDocument();
+  });
+
+  it('asigna cursos a una docente activa y avisa si un curso queda sin nadie', async () => {
+    api.asignarCursos.mockResolvedValue({ usuario: { ...ANA, cursoIds: ['c2'] }, cursosSinDocente: ['Kínder A'] });
+    await renderPagina();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Asignar cursos a Ana Docente' }));
+    const editor = screen.getByRole('form', { name: 'Cursos de Ana Docente' });
+    expect(within(editor).getByLabelText('Kínder A · 2026')).toBeChecked();
+    await userEvent.click(within(editor).getByLabelText('Kínder A · 2026'));
+    await userEvent.click(within(editor).getByLabelText('Kínder B · 2026'));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Guardar cursos' }));
+
+    expect(api.asignarCursos).toHaveBeenCalledWith('2', ['c2']);
+    expect(await screen.findByText(/Sin ninguna docente asignada: Kínder A/)).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Cursos de Ana Docente' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: 'Cuentas del personal' })).getByText('Kínder B · 2026')).toBeInTheDocument();
+  });
+
+  it('si asignar falla, muestra el error y deja el editor abierto', async () => {
+    api.asignarCursos.mockRejectedValue(new Error('Activa la cuenta antes de asignarle cursos.'));
+    await renderPagina();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Asignar cursos a Ana Docente' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cursos' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Activa la cuenta antes de asignarle cursos.');
+    expect(screen.getByRole('form', { name: 'Cursos de Ana Docente' })).toBeInTheDocument();
   });
 });

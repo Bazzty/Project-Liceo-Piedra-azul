@@ -25,7 +25,7 @@ class CursoController extends Controller
     public function index(Request $request): JsonResponse
     {
         $cursos = Curso::visiblesPara($request->user())
-            ->with('docente:id,nombre')
+            ->with(['docente:id,nombre', 'docentes:id,nombre'])
             ->withCount(['estudiantes as estudiantes_activos' => fn ($q) => $q->where('activo', true)])
             ->orderByDesc('anio')
             ->orderBy('nombre')
@@ -255,6 +255,7 @@ class CursoController extends Controller
             'nombre' => $c->nombre,
             'anio' => $c->anio,
             'docente' => $c->docente ? ['id' => $c->docente->id, 'nombre' => $c->docente->nombre] : null,
+            'docentes' => $c->relationLoaded('docentes') ? $c->docentes->map(fn ($d) => ['id' => $d->id, 'nombre' => $d->nombre])->values()->all() : [],
             'estudiantes_activos' => (int) ($c->estudiantes_activos ?? 0),
         ];
     }

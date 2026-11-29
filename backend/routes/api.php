@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/usuarios', [UsuarioController::class, 'store']);
             Route::post('/usuarios/{usuario}/restablecer-clave', [UsuarioController::class, 'restablecerClave']);
             Route::patch('/usuarios/{usuario}', [UsuarioController::class, 'update']);
+            Route::put('/usuarios/{usuario}/cursos', [UsuarioController::class, 'asignarCursos']);
         });
         Route::middleware('throttle:estudiantes')->group(function () {
             Route::get('/estudiantes', [EstudianteController::class, 'index'])->middleware('rol:admin,docente');
