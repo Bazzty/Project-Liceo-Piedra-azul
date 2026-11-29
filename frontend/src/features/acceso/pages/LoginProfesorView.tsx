@@ -116,14 +116,14 @@ export const LoginProfesorView: React.FC = () => {
             <label htmlFor="clave" className="text-sm font-semibold">
               Contraseña
             </label>
-            <div className="flex items-center rounded-control border border-borderStrong bg-surface pr-2 focus-within:border-brand">
+            <div className="flex items-center rounded-control border border-borderStrong bg-surface pr-2 focus-within:border-brand has-[input:focus-visible]:outline has-[input:focus-visible]:outline-[3px] has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-brand">
               <input
                 id="clave"
                 type={verClave ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={clave}
                 onChange={(e) => setClave(e.target.value)}
-                className="min-h-12 flex-1 min-w-0 bg-transparent px-4 text-base text-primary outline-none"
+                className="min-h-12 flex-1 min-w-0 rounded-l-control bg-transparent px-4 text-base text-primary outline-none focus-visible:shadow-none"
               />
               <button
                 type="button"

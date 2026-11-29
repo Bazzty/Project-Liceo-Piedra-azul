@@ -4,6 +4,9 @@ WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# Nombre del curso en el panel docente (ver frontend/.env.example). Vacío = no se muestra.
+ARG VITE_NOMBRE_CURSO=""
+ENV VITE_NOMBRE_CURSO=$VITE_NOMBRE_CURSO
 RUN npm run build
 
 FROM nginx:1.27-alpine

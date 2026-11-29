@@ -5,6 +5,7 @@ import { sembrarNiveles } from '@/mocks/niveles';
 import { sembrarCuentosPalabras } from '@/mocks/cuentosPalabras';
 import { sembrarCuentosVocales } from '@/mocks/cuentosVocales';
 import { sembrarTableros } from '@/mocks/tableros';
+import { limpiarDatosDemo } from '@/mocks/limpiarDemo';
 import type { ActividadCalma, Alumno, Cuento, Registro } from '@/types';
 
 // ---------------------------------------------------------------------------
@@ -562,7 +563,9 @@ export async function seedDatabase() {
 		});
 
 		await sembrarContenido();
+		// Sin modo demo, se borran los alumnos ficticios que dejaron versiones anteriores en este navegador.
 		if (DATOS_DEMO) await sembrarDemo();
+		else await limpiarDatosDemo();
 
 		console.log('✅ Base de datos inicializada correctamente.');
 	} catch (error) {

@@ -3,6 +3,8 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db/db';
 import { seedDatabase } from '@/mocks/seed';
+import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
+import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
 
 // Permite probar la app con y sin modo demo cambiando la constante.
 const config = vi.hoisted(() => ({ demo: false }));
@@ -72,5 +74,30 @@ describe('seedDatabase', () => {
     expect(ids).toHaveLength(6);
     expect(await db.registros.count()).toBeGreaterThan(0);
     expect(await db.cuentos.count()).toBeGreaterThan(0);
+  });
+
+  it('sin modo demo borra la demostración que quedó de antes, pero no a los alumnos reales ni el contenido', async () => {
+    config.demo = true;
+    await seedDatabase();
+    await db.alumnos.add({ id: 'alumno-real', nombre: 'Luz', apellido: '', temaId: 'suave', personajeId: 'oso', fechaCreacion: '' });
+    await db.registros.add({ alumnoId: 'alumno-real', tipo: 'lectura', detalle: 'Leyó', lugar: 'liceo', fecha: '2026-01-02T10:00:00.000Z' });
+    useTarjetasStore.setState({ tarjetas: [{ alumnoId: 'estudiante-mateo', codigo: '24681' }, { alumnoId: 'alumno-real', codigo: '11111' }] });
+    useAsignacionesStore.setState({
+      asignaciones: [
+        { id: 'tarea-demo-1', cuentoId: 'cuento-auto-ana', alumnos: 'todos', creada: '' },
+        { id: 'tarea-abc', cuentoId: 'cuento-auto-ana', alumnos: 'todos', creada: '' },
+      ],
+    });
+    const cuentos = await db.cuentos.count();
+
+    config.demo = false;
+    await seedDatabase();
+
+    expect((await db.alumnos.toArray()).map((a) => a.id)).toEqual(['alumno-real']);
+    expect((await db.registros.toArray()).map((r) => r.alumnoId)).toEqual(['alumno-real']);
+    expect(await db.progresos.count()).toBe(0);
+    expect(await db.cuentos.count()).toBe(cuentos);
+    expect(useTarjetasStore.getState().tarjetas.map((t) => t.alumnoId)).toEqual(['alumno-real']);
+    expect(useAsignacionesStore.getState().asignaciones.map((a) => a.id)).toEqual(['tarea-abc']);
   });
 });

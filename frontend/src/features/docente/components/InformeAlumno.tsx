@@ -8,6 +8,7 @@ import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/compo
 import { useFichaAlumno } from '@/features/docente/components/useFichaAlumno';
 import { UMBRALES } from '@/features/docente/components/umbrales';
 import { DATOS_DEMO } from '@/shared/config/demo';
+import { NOMBRE_CURSO } from '@/shared/config/curso';
 import { Button } from '@/shared/ui';
 
 const Titulo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -78,7 +79,8 @@ export const InformeAlumno: React.FC<{ alumnoId: string }> = ({ alumnoId }) => {
             <p className="text-xs font-semibold uppercase tracking-[0.1em] text-secondary">Liceo Piedra Azul · Puerto Montt</p>
             <h1 className="font-display text-4xl font-semibold tracking-tight text-primary leading-tight">Informe de avance</h1>
             <p className="mt-1 text-lg text-primary">
-              <strong>{alumno.nombre} {alumno.apellido}</strong> · Kínder A
+              <strong>{alumno.nombre} {alumno.apellido}</strong>
+              {NOMBRE_CURSO && ` · ${NOMBRE_CURSO}`}
             </p>
           </div>
           <div className="text-right text-sm text-secondary">

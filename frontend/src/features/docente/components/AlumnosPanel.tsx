@@ -5,6 +5,7 @@ import { actualizarAlumno } from '@/api';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
+import { AgregarEstudiante } from '@/features/docente/components/AgregarEstudiante';
 import { ApoyosAlumno } from '@/features/docente/components/ApoyosAlumno';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
@@ -18,6 +19,7 @@ import { useLibroCurso } from '@/features/docente/components/useLibroCurso';
 import { THEMES_CONFIG } from '@/shared/config/themes';
 import { VOCES_CONFIG, VOZ_POR_DEFECTO } from '@/shared/config/voces';
 import { Button, OptionButton } from '@/shared/ui';
+import { NOMBRE_CURSO, etiquetaCon } from '@/shared/config/curso';
 import type { VozId } from '@/types';
 
 const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: string }> = ({ etiqueta, valor, nota }) => (
@@ -84,7 +86,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
             {alumno.nombre} {alumno.apellido}
           </h1>
           <p className="text-sm text-secondary">
-            Kínder A · Última sesión: {ficha.ultimoAcceso ? formatearFecha(ficha.ultimoAcceso) : 'sin actividad'}
+            {etiquetaCon(NOMBRE_CURSO, `Última sesión: ${ficha.ultimoAcceso ? formatearFecha(ficha.ultimoAcceso) : 'sin actividad'}`)}
           </p>
         </div>
         <Button variant="secondary" size="lg" onClick={() => navigate(ROUTES.profesorInforme(alumnoId))}>
@@ -290,6 +292,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
 /** Estudiantes: lista tipo libro del curso y, al abrir uno, su ficha (la URL guarda cuál: ?alumno=id). */
 export const AlumnosPanel: React.FC = () => {
   const libro = useLibroCurso();
+  const puedeAgregar = useAuthStore((st) => st.user?.role === 'admin' || st.user?.role === 'docente');
   const [params, setParams] = useSearchParams();
   const seleccionado = params.get('alumno');
 
@@ -300,11 +303,20 @@ export const AlumnosPanel: React.FC = () => {
   return (
     <>
       <EncabezadoPagina
-        etiqueta="Kínder A"
+        etiqueta={NOMBRE_CURSO}
         titulo="Estudiantes"
         descripcion="Abre la ficha de cada niño para ver su avance, acompañar su sesión o cambiar su color y voz."
       />
-      {libro ? <LibroDelCurso filas={libro.filas} titulo="Estudiantes del curso" /> : <p className="text-secondary font-semibold">Cargando estudiantes…</p>}
+      {puedeAgregar && <AgregarEstudiante />}
+      {!libro ? (
+        <p className="text-secondary font-semibold">Cargando estudiantes…</p>
+      ) : libro.total === 0 ? (
+        <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
+          Aún no hay estudiantes en el curso.{puedeAgregar && ' Usa «Agregar estudiante» para sumar al primero.'}
+        </p>
+      ) : (
+        <LibroDelCurso filas={libro.filas} titulo="Estudiantes del curso" />
+      )}
     </>
   );
 };

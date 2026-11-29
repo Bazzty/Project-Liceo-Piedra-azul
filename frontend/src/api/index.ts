@@ -8,3 +8,4 @@ export * from './pictogramas';
 export * from './progresos';
 export * from './registros';
 export * from './tableros';
+export * from './estudiantes';

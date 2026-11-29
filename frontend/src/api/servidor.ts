@@ -349,3 +349,39 @@ export const cambiarActivo = async (id: string, activo: boolean): Promise<Usuari
       'PATCH',
     ),
   );
+
+// --- Estudiantes del curso (datos mínimos: nombre e inicial del apellido) ---
+
+export interface EstudianteDelServidor {
+  id: string;
+  curso_id: string;
+  nombre: string;
+  inicial_apellido: string | null;
+  tema_visual: 'suave' | 'alto-contraste' | 'calida' | 'monocromatica';
+  personaje: string | null;
+  activo: boolean;
+  /** Fecha de alta (ISO). */
+  creado: string | null;
+}
+
+const accionDeEstudiantes = (nombre: string, fallo: string): Accion => ({ nombre, fallo, demasiado: DEMASIADO, soloPara: 'docentes' });
+
+/** Estudiantes activos que la cuenta puede ver (la docente, los de sus cursos). */
+export const listarEstudiantes = (): Promise<EstudianteDelServidor[]> =>
+  pedirConSesion<EstudianteDelServidor[]>(
+    '/estudiantes',
+    undefined,
+    accionDeEstudiantes('ver los estudiantes', 'No se pudieron cargar los estudiantes.'),
+    Array.isArray,
+    undefined,
+    'GET',
+  );
+
+/** Agrega un estudiante al curso de la docente. */
+export const crearEstudiante = (datos: { nombre: string; inicial_apellido?: string }): Promise<EstudianteDelServidor> =>
+  pedirConSesion<EstudianteDelServidor>(
+    '/estudiantes',
+    datos,
+    accionDeEstudiantes('agregar estudiantes', 'No se pudo agregar al estudiante.'),
+    (e) => Boolean(e.id),
+  );

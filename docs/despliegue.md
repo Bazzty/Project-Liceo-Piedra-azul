@@ -10,7 +10,7 @@ Stack: Postgres 16, PHP-FPM (API y cola) y nginx (sirve el frontend compilado). 
 
 ## Variables
 
-1. `.env` en la raíz (como `.env.example`): `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` con una clave fuerte, y opcionalmente `WEB_PORT`.
+1. `.env` en la raíz (como `.env.example`): `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` con una clave fuerte, y opcionalmente `WEB_PORT` y `NOMBRE_CURSO` (p. ej. `"Kínder A"`, aparece en el panel docente; si cambia, hay que reconstruir la imagen web).
 2. `backend/.env`: copia `backend/.env.production.example` y reemplaza todo lo que dice `CAMBIAR`. Los `DB_*` deben ser iguales a los de la raíz. Si el proxy está en el mismo servidor, restringe `TRUSTED_PROXIES` a su IP. Estos archivos no se suben al repositorio.
 
 ## Primera puesta en marcha

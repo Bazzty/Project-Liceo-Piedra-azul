@@ -1,28 +1,29 @@
 import React, { useState } from 'react';
-import { Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/app/routes';
 import { AvatarAlumno } from '@/features/docente/components/AvatarAlumno';
 import { TareaDeHoy } from '@/features/docente/components/TareaDeHoy';
 import { LibroDelCurso } from '@/features/docente/components/LibroDelCurso';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
-import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
+import { EncabezadoPagina } from '@/features/docente/components/Hoja';
 import { UMBRALES } from '@/features/docente/components/umbrales';
 import { DATOS_DEMO } from '@/shared/config/demo';
 import { useAuthStore } from '@/shared/store/useAuthStore';
+import { NOMBRE_CURSO, etiquetaCon } from '@/shared/config/curso';
 import { useLibroCurso, type EstadoAlumno } from '@/features/docente/components/useLibroCurso';
 
 const CRITERIOS_AVISO = `Avisan si pasan ${UMBRALES.diasSinEntrar} días sin entrar, si hay ${UMBRALES.diasActivosMinimos} día o menos de actividad en la semana, si menos del ${UMBRALES.porcentajeSinAyudaBajo} % de los juegos sale sin ayuda o si hay tareas vencidas. Criterios provisionales.`;
 
 const TINTE_NOTA: Record<EstadoAlumno, string> = {
   sin_actividad: 'bg-tinte-coral',
+  nuevo: 'bg-tinte-azul',
   atencion: 'bg-tinte-ambar',
   al_dia: 'bg-tinte-verde',
 };
 
 const saludo = () => {
   const hora = new Date().getHours();
-  return hora < 12 ? 'Buenos días' : hora < 20 ? 'Buenas tardes' : 'Buenas noches';
+  return hora >= 6 && hora < 12 ? 'Buenos días' : hora >= 12 && hora < 20 ? 'Buenas tardes' : 'Buenas noches';
 };
 
 const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: React.ReactNode; tinte: string }> = ({ etiqueta, valor, nota, tinte }) => (
@@ -50,7 +51,7 @@ export const ResumenCurso: React.FC = () => {
     return (
       <>
         <EncabezadoPagina
-          etiqueta={`Kínder A · ${fecha}${DATOS_DEMO ? ' · Datos de demostración' : ''}`}
+          etiqueta={etiquetaCon(NOMBRE_CURSO, fecha, DATOS_DEMO && 'Datos de demostración')}
           titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
         />
         <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
@@ -66,11 +67,11 @@ export const ResumenCurso: React.FC = () => {
   return (
     <>
       <EncabezadoPagina
-        etiqueta={`Kínder A · ${fecha}${DATOS_DEMO ? ' · Datos de demostración' : ''}`}
+        etiqueta={etiquetaCon(NOMBRE_CURSO, fecha, DATOS_DEMO && 'Datos de demostración')}
         titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
         descripcion={
           <>
-            Hoy leyeron <strong>{libro.leyeronHoy} de {libro.total}</strong> estudiantes.{' '}
+            Hoy entraron <strong>{libro.leyeronHoy} de {libro.total}</strong> estudiantes.{' '}
             {requierenApoyo === 0 ? (
               'Todos van al día.'
             ) : (
@@ -95,33 +96,29 @@ export const ResumenCurso: React.FC = () => {
         />
         <Dato
           tinte="bg-tinte-ambar"
-          etiqueta="Cuentos leídos"
+          etiqueta="Cuentos terminados esta semana"
           valor={libro.cuentosSemana}
           nota={diferencia === 0 ? 'Igual que la semana pasada' : `${diferencia > 0 ? '▲' : '▼'} ${Math.abs(diferencia)} ${diferencia > 0 ? 'más' : 'menos'} que la semana pasada`}
         />
-        <Dato tinte="bg-tinte-moca" etiqueta="Sesiones esta semana" valor={libro.sesionesSemana} />
+        <Dato tinte="bg-tinte-moca" etiqueta="Sesiones esta semana" valor={libro.sesionesSemana} nota="un día con actividad = una sesión" />
         <Dato
           tinte="bg-tinte-verde"
           etiqueta="Momentos de calma"
           valor={libro.calmaSemana}
           nota={`esta semana · ${libro.calmaHoy} hoy`}
         />
-              </div>
+      </div>
 
       <section aria-label="Para mirar hoy" className="flex flex-col gap-3">
         <div>
           <h2 className="font-display text-xl text-primary">Para mirar hoy</h2>
-          <p className="text-sm text-secondary">
-            Quién necesita apoyo primero.{' '}
-            <button
-              type="button"
-              title={CRITERIOS_AVISO}
-              className="inline-flex align-middle text-secondary cursor-help"
-              aria-label={`Cómo se eligen: ${CRITERIOS_AVISO}`}
-            >
-              <Info className="h-4 w-4" aria-hidden />
-            </button>
-          </p>
+          <p className="text-sm text-secondary">Quién necesita apoyo primero.</p>
+          <details className="mt-1 text-sm text-secondary">
+            <summary className="inline-flex min-h-9 items-center cursor-pointer font-medium text-brand hover:text-brand-hover">
+              ¿Cómo se eligen?
+            </summary>
+            <p className="mt-1 max-w-prose leading-relaxed">{CRITERIOS_AVISO}</p>
+          </details>
         </div>
         {libro.notas.length === 0 ? (
           <p className="rounded-card bg-tinte-verde px-5 py-4 text-sm font-medium text-tinte-verde-fuerte">Todo en orden: nadie necesita apoyo especial hoy.</p>
@@ -133,17 +130,16 @@ export const ResumenCurso: React.FC = () => {
                 <li key={nota.alumnoId ?? i} className={`rounded-card p-4 flex flex-col gap-2 ${TINTE_NOTA[nota.estado]}`}>
                   <div className="flex items-center gap-3">
                     {alumno && <AvatarAlumno nombre={alumno.nombre} url={alumno.avatarUrl} />}
-                    <p className="text-base font-semibold text-primary leading-snug">{nota.titulo}</p>
+                    <h3 className="text-base font-semibold text-primary leading-snug">{nota.titulo}</h3>
                   </div>
-                  {nota.motivos.length > 0 && (
-                    <ul className="flex flex-wrap gap-1.5" aria-label="Otros motivos">
-                      {nota.motivos.map((m) => (
-                        <li key={m} className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-medium text-primary">
-                          {m}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <ul className="flex flex-col gap-1" aria-label={`Motivos de ${nota.titulo}`}>
+                    {nota.motivos.map((m, j) => (
+                      <li key={m} className={`flex gap-2 text-sm leading-snug text-primary ${j === 0 ? 'font-semibold' : ''}`}>
+                        <span aria-hidden className="mt-[0.45em] h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-60" />
+                        <span>{m.charAt(0).toUpperCase() + m.slice(1)}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <p className="text-sm leading-snug text-primary/80">{nota.consejo}</p>
                   {nota.alumnoId && (
                     <div className="mt-auto pt-1 flex flex-wrap gap-2">
@@ -175,26 +171,28 @@ export const ResumenCurso: React.FC = () => {
 
       <TareaDeHoy />
 
-      <div className="flex flex-col gap-4">
-        <LibroDelCurso filas={libro.filas} />
-
-        <div className="self-start">
-          <button
-            type="button"
-            onClick={() => setVerSemana(!verSemana)}
-            aria-expanded={verSemana}
-            className="text-sm font-medium text-brand hover:text-brand-hover cursor-pointer"
-          >
-            {verSemana ? 'Ocultar actividad de la semana' : 'Ver actividad de la semana'}
-          </button>
-          {verSemana && (
-            <Hoja className="mt-3">
-              <h2 className="font-display text-xl text-primary">Cuentos por día</h2>
-              <BarrasPorDia datos={libro.cuentosPorDia} titulo="Cuentos leídos por día" />
-            </Hoja>
-          )}
-        </div>
-      </div>
+      <LibroDelCurso
+        filas={libro.filas}
+        pie={
+          <>
+            <button
+              type="button"
+              onClick={() => setVerSemana(!verSemana)}
+              aria-expanded={verSemana}
+              aria-controls="actividad-semana"
+              className="inline-flex min-h-9 items-center text-sm font-medium text-brand hover:text-brand-hover cursor-pointer"
+            >
+              {verSemana ? 'Ocultar cuentos por día' : 'Ver cuentos por día de la semana'}
+            </button>
+            {verSemana && (
+              <div id="actividad-semana" className="mt-3 max-w-xl">
+                <h3 className="font-display text-lg text-primary">Cuentos por día</h3>
+                <BarrasPorDia datos={libro.cuentosPorDia} titulo="Cuentos leídos por día" />
+              </div>
+            )}
+          </>
+        }
+      />
     </>
   );
 };

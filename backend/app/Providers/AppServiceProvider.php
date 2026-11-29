@@ -75,6 +75,9 @@ class AppServiceProvider extends ServiceProvider
         // La administración de usuarios es poco frecuente: un cupo por usuario autenticado basta contra abusos.
         RateLimiter::for('usuarios', fn (Request $request) => Limit::perMinute(30)->by((string) ($request->user()?->getKey() ?? $request->ip())));
 
+        // Estudiantes: el panel los pide al abrirse y al agregar; 60 por minuto cubre el uso normal.
+        RateLimiter::for('estudiantes', fn (Request $request) => Limit::perMinute(60)->by((string) ($request->user()?->getKey() ?? $request->ip())));
+
         // Una cuenta desactivada pierde sus tokens vigentes de inmediato, no cuando vencen.
         Sanctum::authenticateAccessTokensUsing(
             fn (PersonalAccessToken $token, bool $valido) => $valido && $token->tokenable instanceof User && $token->tokenable->activo,

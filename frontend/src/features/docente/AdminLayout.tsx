@@ -6,6 +6,7 @@ import { useAuthStore } from '@/shared/store/useAuthStore';
 import { BotonHablar } from '@/shared/components/BotonHablar';
 import { MarcaPiedra } from '@/features/docente/components/MarcaPiedra';
 import { useThemeStore } from '@/shared/store/useThemeStore';
+import { sincronizarEstudiantesSiHaceFalta } from '@/api';
 
 export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero' | 'usuarios';
 
@@ -44,6 +45,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
   useEffect(() => {
     terminarSupervision();
   }, [terminarSupervision]);
+
+  // Los estudiantes viven en el servidor: al abrir el panel se trae la lista a este navegador.
+  useEffect(() => {
+    if (user) void sincronizarEstudiantesSiHaceFalta();
+  }, [user]);
 
   const cerrarSesion = () => {
     logout();

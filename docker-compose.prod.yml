@@ -59,6 +59,8 @@ services:
     build:
       context: .
       dockerfile: docker/nginx/Dockerfile.prod
+      args:
+        VITE_NOMBRE_CURSO: ${NOMBRE_CURSO:-}
     restart: unless-stopped
     depends_on:
       - app
