@@ -8,6 +8,7 @@ import { LibroDelCurso } from '@/features/docente/components/LibroDelCurso';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { UMBRALES } from '@/features/docente/components/umbrales';
+import { DATOS_DEMO } from '@/shared/config/demo';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useLibroCurso, type EstadoAlumno } from '@/features/docente/components/useLibroCurso';
 
@@ -45,10 +46,27 @@ export const ResumenCurso: React.FC = () => {
   const requierenApoyo = libro.filas.filter((f) => f.motivos.length > 0).length;
   const diferencia = libro.cuentosSemana - libro.cuentosSemanaAnterior;
 
+  if (libro.total === 0) {
+    return (
+      <>
+        <EncabezadoPagina
+          etiqueta={`Kínder A · ${fecha}${DATOS_DEMO ? ' · Datos de demostración' : ''}`}
+          titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
+        />
+        <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
+          Aún no hay estudiantes.{' '}
+          <Link to={ROUTES.profesorEstudiantes} className="font-semibold text-brand underline hover:text-brand-hover">
+            Agrégalos en Estudiantes.
+          </Link>
+        </p>
+      </>
+    );
+  }
+
   return (
     <>
       <EncabezadoPagina
-        etiqueta={`Kínder A · ${fecha} · Datos de demostración`}
+        etiqueta={`Kínder A · ${fecha}${DATOS_DEMO ? ' · Datos de demostración' : ''}`}
         titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
         descripcion={
           <>

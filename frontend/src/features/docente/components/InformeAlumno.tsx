@@ -7,6 +7,7 @@ import { GraficoEvolucion } from '@/features/docente/components/GraficoEvolucion
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
 import { useFichaAlumno } from '@/features/docente/components/useFichaAlumno';
 import { UMBRALES } from '@/features/docente/components/umbrales';
+import { DATOS_DEMO } from '@/shared/config/demo';
 import { Button } from '@/shared/ui';
 
 const Titulo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -83,7 +84,7 @@ export const InformeAlumno: React.FC<{ alumnoId: string }> = ({ alumnoId }) => {
           <div className="text-right text-sm text-secondary">
             <p>{hoy}</p>
             <p>Leer para Todos</p>
-            <p className="font-semibold">Datos de demostración</p>
+            {DATOS_DEMO && <p className="font-semibold">Datos de demostración</p>}
           </div>
         </header>
 

@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { Info, Printer } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/app/routes';
 import { useAlumnos } from '@/api';
 import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
 import { AdminLayout } from '@/features/docente/AdminLayout';
@@ -80,6 +82,12 @@ export const TarjetasPage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {alumnos && alumnos.length === 0 && (
+        <p className="print:hidden rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
+          Aún no hay estudiantes. <Link to={ROUTES.profesorEstudiantes} className="font-semibold text-brand underline hover:text-brand-hover">Agrégalos en Estudiantes</Link> para crear sus tarjetas.
+        </p>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] print:block">
         <section aria-label="Vista previa de la hoja" className="bg-borderCustom rounded-card p-4 flex justify-center print:bg-transparent print:p-0">

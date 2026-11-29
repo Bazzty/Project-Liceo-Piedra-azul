@@ -1,6 +1,6 @@
 /**
  * Tarjetas de acceso ficticias: cada niño tiene un código corto impreso en su tarjeta.
- * SOLO DEMO: estos códigos en texto plano no pueden pasar al backend; allí se guardan como hash (ver CLAUDE.md).
+ * SOLO DEMO (se usan solo con DATOS_DEMO): estos códigos en texto plano no pueden pasar al backend; allí se guardan como hash (ver CLAUDE.md).
  */
 export interface TarjetaDemo {
   codigo: string;
@@ -17,5 +17,3 @@ export const TARJETAS_DEMO: TarjetaDemo[] = [
   { codigo: '62814', alumnoId: 'estudiante-joaquin' },
   { codigo: '75193', alumnoId: 'estudiante-emilia' },
 ];
-
-export const buscarTarjeta = (codigo: string) => TARJETAS_DEMO.find((t) => t.codigo === codigo);

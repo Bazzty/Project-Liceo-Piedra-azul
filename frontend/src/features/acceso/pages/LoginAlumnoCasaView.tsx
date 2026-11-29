@@ -11,6 +11,7 @@ import { leerBloqueo, registrarFallo, reiniciarBloqueo } from '@/features/acceso
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
 import { LARGO_CODIGO } from '@/mocks/tarjetas';
+import { DATOS_DEMO } from '@/shared/config/demo';
 import { Creditos } from '@/shared/components/Creditos';
 import { FondoPaisaje } from '@/shared/components/FondoPaisaje';
 import type { ClaveAudio } from '@/shared/config/audiosInterfaz';
@@ -105,8 +106,9 @@ export const LoginAlumnoCasaView: React.FC = () => {
     return () => clearInterval(id);
   }, [bloqueadoHasta]);
 
-  // Nombres de las tarjetas de ejemplo
+  // Nombres de las tarjetas de ejemplo (solo modo demo)
   useEffect(() => {
+    if (!DATOS_DEMO) return;
     let activo = true;
     Promise.all(tarjetas.map((t) => obtenerAlumno(t.alumnoId))).then((lista) => {
       if (!activo) return;
@@ -296,7 +298,7 @@ export const LoginAlumnoCasaView: React.FC = () => {
                 />
 
                 <div className="flex flex-col items-center gap-1 border-t-2 border-borderCustom pt-3">
-                  <TarjetasDeEjemplo onElegir={(c) => { setError(false); setCodigo(c); }} nombres={nombres} />
+                  {DATOS_DEMO && <TarjetasDeEjemplo onElegir={(c) => { setError(false); setCodigo(c); }} nombres={nombres} />}
                   <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.aulaEspera)}>
                     <School className="w-4 h-4" aria-hidden />
                     Estoy en el laboratorio
@@ -306,7 +308,7 @@ export const LoginAlumnoCasaView: React.FC = () => {
             )}
           </div>
           <div className="text-center text-sm font-semibold text-secondary">
-            <p>Prototipo de demostración · Datos ficticios</p>
+            {DATOS_DEMO && <p>Prototipo de demostración · Datos ficticios</p>}
             <Creditos />
           </div>
         </div>

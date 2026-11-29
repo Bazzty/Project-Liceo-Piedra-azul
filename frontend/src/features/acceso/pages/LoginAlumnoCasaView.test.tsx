@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginAlumnoCasaView } from '@/features/acceso/pages/LoginAlumnoCasaView';
+import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
 
 vi.mock('@/shared/hooks/useHablar', () => ({ useHablar: () => vi.fn() }));
 vi.mock('@/api', () => ({
@@ -28,13 +29,23 @@ const tocar = async (codigo: string) => {
 };
 
 describe('LoginAlumnoCasaView', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    // Sin DATOS_DEMO el store parte vacío: el test crea su propia tarjeta
+    useTarjetasStore.setState({ tarjetas: [{ codigo: '13579', alumnoId: 'alumno-prueba' }] });
+  });
   afterEach(() => vi.useRealTimers());
 
   it('un código correcto saluda al niño', async () => {
     renderVista();
     await tocar('13579');
     expect(await screen.findByText('¡Hola, Sofía!')).toBeInTheDocument();
+  });
+
+  it('sin modo demo no ofrece tarjetas de ejemplo ni el aviso de datos ficticios', () => {
+    renderVista();
+    expect(screen.queryByText(/Probar con una tarjeta de ejemplo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Datos ficticios/)).not.toBeInTheDocument();
   });
 
   it('un código incorrecto muestra el mensaje para intentar otra vez', async () => {
