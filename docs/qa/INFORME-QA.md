@@ -1,6 +1,6 @@
 # Informe QA – Leer para Todos (Liceo Piedra Azul)
 
-Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historia PLPA-114, rama `fix/PLPA-114-qa-despliegue`.
+Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historias PLPA-114 (rama `fix/PLPA-114-qa-despliegue`) y PLPA-115 (rama `feature/PLPA-115-revisoras-cuentos`).
 
 ## 1. Resumen
 
@@ -53,14 +53,18 @@ Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historia PLPA-114, ra
 - [x] Sin cuentas de demostración (botón, `VITE_DEMO_*`, `prof-1`/`rev-1`, `DocenteDemoSeeder`, `DEMO_DOCENTE_CLAVE`).
 - [x] Sin datos de demostración en producción: alumnos, tarjetas, tareas, el panel "Probar con una tarjeta" y las etiquetas. En desarrollo se activan con `VITE_DATOS_DEMO=true`.
 - [x] PWA y modo sin conexión.
+- [x] Estudiantes, cursos por año y semestres en el servidor (PLPA-114).
+- [x] Sin rol «revisor»: el admin activa el permiso «Revisa cuentos» en cuentas docentes. Nadie aprueba su propio cuento (403 en el servidor) (PLPA-115).
+- [x] Cuentos de las docentes en el servidor, con su revisión registrada en `validaciones`. Las tablets de los niños reciben los publicados desde `GET /api/v1/cuentos/publicados` y los guardan para usarlos sin conexión (PLPA-115).
 - [x] Configuración de producción: `APP_DEBUG=false`, `TRUSTED_PROXIES`, encabezados de seguridad y cookies seguras.
 
 ### Pendiente
 - [ ] Definir el dominio y el HTTPS en el proxy del hosting (ver `docs/despliegue.md`).
 - [ ] Probar sin conexión en iPhone y en las tablets reales (requiere HTTPS).
 - [ ] Repetir las pruebas manuales en el dominio final.
-- [ ] **Etapa B**: alumnos, códigos (HMAC en el servidor, con límite de intentos) y progreso en Postgres. Hoy viven en el navegador de cada dispositivo.
-- [ ] Permisos finos del rol revisor en el servidor (403 donde corresponda).
+- [ ] **Etapa B**: progreso de los niños, tarjetas y códigos (HMAC en el servidor, con límite de intentos), tareas asignadas, tablero de comunicación y actividades de palabras creadas por la docente. Hoy viven en el navegador de cada dispositivo.
+- [ ] Normalizar el contenido de los cuentos en `cuento_paginas` y `pagina_palabras` (hoy va como JSON en `cuentos.contenido`).
+- [ ] Validar con el equipo PIE los objetivos de «Cobertura curricular». Sigue marcada como propuesta por verificar; ahora el PIE (docentes con «Revisa cuentos») o el admin la corrigen desde el panel y cada cambio queda en la auditoría.
 - [ ] Cómo ve el apoderado el progreso de su hijo (decisión pendiente).
 - [ ] Documentos de privacidad: política, consentimiento del apoderado y eliminación de datos (Ley 19.628 / 21.719).
 - [ ] H-05 (NVDA).
@@ -75,7 +79,7 @@ Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historia PLPA-114, ra
 
 ## 6. Observaciones
 
-- **Recarga del panel docente:** al recargar se vuelve a pedir el ingreso, porque la sesión no se restaura desde el token. Ya pasaba antes; es una mejora pendiente.
+- **Recarga del panel docente:** resuelto. Al recargar, la sesión se retoma desde el token de la pestaña (`GET /user`); al cerrar la pestaña hay que volver a ingresar. El middleware `clave.vigente` cierra la API a cuentas con contraseña temporal sin cambiar.
 - **`config/scribe.php`:** depende de un paquete de desarrollo y rompe `composer install --no-dev`. La imagen de producción lo quita. La solución de fondo es mover scribe a `require` o proteger ese archivo.
 - **Navegador integrado del editor:** no soporta service workers. La prueba sin conexión se hizo con Chromium vía Playwright.
 

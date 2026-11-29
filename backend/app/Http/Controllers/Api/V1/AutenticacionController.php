@@ -35,8 +35,20 @@ class AutenticacionController extends Controller
 
         return response()->json([
             'token' => $usuario->createToken('panel-docente', expiresAt: now()->addHours(12))->plainTextToken,
-            'usuario' => ['id' => $usuario->id, 'nombre' => $usuario->nombre, 'email' => $usuario->email, 'rol' => $usuario->rol, 'debe_cambiar_clave' => (bool) $usuario->debe_cambiar_clave],
+            'usuario' => $this->presentar($usuario),
         ]);
+    }
+
+    /** Quién es la dueña del token: sirve para retomar el panel tras recargar la página. */
+    public function yo(Request $request): JsonResponse
+    {
+        return response()->json($this->presentar($request->user()));
+    }
+
+    /** @return array<string, mixed> */
+    private function presentar(User $usuario): array
+    {
+        return ['id' => $usuario->id, 'nombre' => $usuario->nombre, 'email' => $usuario->email, 'rol' => $usuario->rol, 'debe_cambiar_clave' => (bool) $usuario->debe_cambiar_clave, 'revisa_cuentos' => (bool) $usuario->revisa_cuentos];
     }
 
     public function cambiarClave(Request $request): JsonResponse

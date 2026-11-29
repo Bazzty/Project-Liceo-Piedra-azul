@@ -23,8 +23,8 @@ it('rechaza sin token', function () {
     $this->postJson('/api/v1/usuarios', datosDeUsuario())->assertUnauthorized();
 });
 
-it('rechaza a docentes y revisores', function (string $rol) {
-    Sanctum::actingAs(User::factory()->create(['rol' => $rol]));
+it('rechaza a docentes, también a las que revisan cuentos', function (bool $revisa) {
+    Sanctum::actingAs(User::factory()->create(['rol' => 'docente', 'revisa_cuentos' => $revisa]));
     $otro = User::factory()->create();
 
     $this->getJson('/api/v1/usuarios')->assertForbidden()->assertJson(['message' => 'No tienes permiso para esta acción.']);
@@ -32,18 +32,18 @@ it('rechaza a docentes y revisores', function (string $rol) {
     $this->postJson("/api/v1/usuarios/{$otro->id}/restablecer-clave")->assertForbidden();
     $this->patchJson("/api/v1/usuarios/{$otro->id}", ['activo' => false])->assertForbidden();
     expect(User::where('email', 'ana@piedraazul.cl')->exists())->toBeFalse();
-})->with(['docente', 'revisor']);
+})->with([false, true]);
 
 it('lista las cuentas ordenadas por nombre', function () {
     $admin = actuarComoAdmin();
     $admin->update(['nombre' => 'Zoila']);
-    User::factory()->create(['nombre' => 'Alicia', 'rol' => 'revisor']);
+    User::factory()->create(['nombre' => 'Alicia', 'rol' => 'docente']);
 
     $this->getJson('/api/v1/usuarios')
         ->assertOk()
         ->assertJsonPath('0.nombre', 'Alicia')
         ->assertJsonPath('1.nombre', 'Zoila')
-        ->assertJsonStructure([['id', 'nombre', 'email', 'rol', 'activo', 'debe_cambiar_clave']])
+        ->assertJsonStructure([['id', 'nombre', 'email', 'rol', 'activo', 'revisa_cuentos', 'debe_cambiar_clave']])
         ->assertJsonMissingPath('0.password');
 });
 

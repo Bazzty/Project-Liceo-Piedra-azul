@@ -3,6 +3,7 @@ import {
   calentarIaDeCuentos,
   cambiarActivo,
   cambiarClave,
+  cambiarPermisoRevision,
   crearUsuario,
   ErrorDeServidor,
   listarUsuarios,
@@ -16,7 +17,7 @@ import {
 const responder = (cuerpo: unknown, estado = 200) =>
   vi.fn().mockResolvedValue(new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } }));
 
-const USUARIO = { id: 7, nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', debe_cambiar_clave: false };
+const USUARIO = { id: 7, nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', debe_cambiar_clave: false, revisa_cuentos: false };
 const login = (token: string, usuario: object = USUARIO) => ({ token, usuario });
 
 const AUDIO = { url: '/audio-generado/abc.mp3', voz: 'elevenlabs', enCache: false, respaldo: false };
@@ -29,7 +30,7 @@ describe('servidor', () => {
     vi.stubGlobal('fetch', responder(login('1|abc')));
     expect(await iniciarSesionEnServidor('profe@liceo.cl', 'clave')).toEqual({
       ok: true,
-      usuario: { id: '7', nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', debeCambiarClave: false },
+      usuario: { id: '7', nombre: 'Ana Docente', email: 'ana@liceo.cl', rol: 'docente', debeCambiarClave: false, revisaCuentos: false },
     });
 
     const fetchAudio = responder(AUDIO);
@@ -257,8 +258,8 @@ describe('servidor', () => {
       vi.stubGlobal('fetch', responder(login('1|abc')));
       await iniciarSesionEnServidor('a@b.cl', 'x');
     };
-    const CRUDO = { id: 3, nombre: 'Luis', email: 'luis@liceo.cl', rol: 'revisor', activo: true, debe_cambiar_clave: true };
-    const ESPERADO = { id: '3', nombre: 'Luis', email: 'luis@liceo.cl', rol: 'revisor', activo: true, debeCambiarClave: true };
+    const CRUDO = { id: 3, nombre: 'Luis', email: 'luis@liceo.cl', rol: 'docente', activo: true, debe_cambiar_clave: true, revisa_cuentos: true };
+    const ESPERADO = { id: '3', nombre: 'Luis', email: 'luis@liceo.cl', rol: 'docente', activo: true, debeCambiarClave: true, revisaCuentos: true, cursoIds: [] };
 
     it('cambiarClave manda los tres campos y acepta un 204', async () => {
       await conSesion();
@@ -295,9 +296,8 @@ describe('servidor', () => {
       const f = responder({ usuario: CRUDO, clave: 'Temporal-123' }, 201);
       vi.stubGlobal('fetch', f);
 
-      const datos = { nombre: 'Luis', email: 'luis@liceo.cl', rol: 'revisor' as const };
-      await expect(crearUsuario(datos)).resolves.toEqual({ usuario: ESPERADO, clave: 'Temporal-123' });
-      expect(JSON.parse(f.mock.calls[0][1].body)).toEqual(datos);
+      await expect(crearUsuario({ nombre: 'Luis', email: 'luis@liceo.cl', revisaCuentos: true })).resolves.toEqual({ usuario: ESPERADO, clave: 'Temporal-123' });
+      expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ nombre: 'Luis', email: 'luis@liceo.cl', rol: 'docente', revisa_cuentos: true });
     });
 
     it('restablecerClave y cambiarActivo llaman a la ruta correcta', async () => {
@@ -314,6 +314,16 @@ describe('servidor', () => {
       expect(f2.mock.calls[0][0]).toBe('/api/v1/usuarios/3');
       expect(f2.mock.calls[0][1].method).toBe('PATCH');
       expect(JSON.parse(f2.mock.calls[0][1].body)).toEqual({ activo: false });
+    });
+
+    it('cambiarPermisoRevision envía revisa_cuentos por PATCH', async () => {
+      await conSesion();
+      const f = responder({ ...CRUDO, revisa_cuentos: false });
+      vi.stubGlobal('fetch', f);
+      await expect(cambiarPermisoRevision('3', false)).resolves.toEqual({ ...ESPERADO, revisaCuentos: false });
+      expect(f.mock.calls[0][0]).toBe('/api/v1/usuarios/3');
+      expect(f.mock.calls[0][1].method).toBe('PATCH');
+      expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ revisa_cuentos: false });
     });
 
     it('un 403 de administración lo explica en español', async () => {

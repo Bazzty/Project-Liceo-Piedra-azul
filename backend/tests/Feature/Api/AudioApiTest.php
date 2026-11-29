@@ -189,11 +189,11 @@ it('reintentar un cuento de más de 30 páginas avanza: los audios ya hechos no 
     $this->postJson('/api/v1/audio', ['texto' => 'Página 31'])->assertOk()->assertJsonPath('enCache', false);
 });
 
-it('no deja generar audios al revisor', function () {
+it('deja generar audios a la docente con permiso de revisión', function () {
     usarMotor();
-    Sanctum::actingAs(User::factory()->create(['rol' => 'revisor']));
+    Sanctum::actingAs(User::factory()->create(['rol' => 'docente', 'revisa_cuentos' => true]));
 
-    $this->postJson('/api/v1/audio', ['texto' => 'Hola'])->assertForbidden();
+    $this->postJson('/api/v1/audio', ['texto' => 'Hola'])->assertOk();
 });
 
 it('valida el texto', function (mixed $texto) {

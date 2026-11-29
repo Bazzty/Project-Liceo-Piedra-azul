@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarCheck, ClipboardList, Trash2 } from 'lucide-react';
-import { useAlumnos, useCuentos, useRegistros } from '@/api';
+import { useAlumnos, useCuentos, useNiveles, useRegistros } from '@/api';
 import { usePlanSemanal } from '@/features/docente/components/usePlanSemanal';
 import { CrearActividad } from '@/features/docente/components/CrearActividad';
 import { EtiquetaTarea } from '@/features/docente/components/BloquesActividad';
@@ -30,6 +30,8 @@ export const ActividadesPanel: React.FC = () => {
   const nombreCurso = useEtiquetaCurso();
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
+  // El id del nivel no siempre coincide con su letra (p. ej. 'nivel-b' es el nivel D): se muestra el código.
+  const codigoDeNivel = new Map((useNiveles() ?? []).map((n) => [n.id, n.codigo]));
   const registros = useRegistros();
   const { asignaciones, asignar, quitar } = useAsignacionesStore();
   const [params] = useSearchParams();
@@ -155,7 +157,7 @@ export const ActividadesPanel: React.FC = () => {
                 {publicados.map((c) => (
                   <option key={c.id} value={c.id}>
                     {sugeridos.cuentos.has(c.id ?? '') ? '★ ' : ''}
-                    {c.titulo} · Nivel {c.nivelId.replace('nivel-', '').toUpperCase()}
+                    {c.titulo} · Nivel {codigoDeNivel.get(c.nivelId) ?? '?'}
                     {sugeridos.cuentos.has(c.id ?? '') ? ` · incluye: ${sugeridos.cuentos.get(c.id ?? '')?.join(', ')}` : ''}
                   </option>
                 ))}

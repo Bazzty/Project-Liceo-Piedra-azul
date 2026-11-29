@@ -2,6 +2,9 @@
  * Vínculo entre los niveles del camino y el currículum de Educación Parvularia (Bases Curriculares 2018,
  * ámbito Comunicación Integral, núcleo Lenguaje Verbal, segundo nivel de transición / Kinder).
  *
+ * Es la propuesta inicial: la versión vigente vive en el servidor (tabla ejes_curriculares, editable desde
+ * Cobertura curricular) y esta se muestra solo sin conexión.
+ *
  * ATENCIÓN: solo el texto del OA 3 está verificado en una fuente oficial. Los demás son descripciones del
  * eje con nuestras palabras (sin número de OA) y deben revisarlos las docentes del PIE contra el documento
  * oficial: https://www.curriculumnacional.cl (Bases Curriculares de la Educación Parvularia).

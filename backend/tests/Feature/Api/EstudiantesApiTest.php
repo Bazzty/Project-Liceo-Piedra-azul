@@ -62,14 +62,12 @@ it('valida con mensajes en español y guarda solo datos mínimos', function (arr
     'campo que no se acepta' => [['nombre' => 'Luz', 'activo' => false], 'activo'],
 ]);
 
-it('el revisor puede ver pero no agregar ni editar', function () {
+it('el admin ve los estudiantes de todos los cursos', function () {
     $docente = User::factory()->create(['rol' => 'docente']);
-    $estudiante = Estudiante::create(['curso_id' => Curso::delAnioPara($docente)->id, 'nombre' => 'Luz']);
-    comoRol('revisor');
+    Estudiante::create(['curso_id' => Curso::delAnioPara($docente)->id, 'nombre' => 'Luz']);
+    comoRol('admin');
 
     $this->getJson('/api/v1/estudiantes')->assertOk()->assertJsonCount(1);
-    $this->postJson('/api/v1/estudiantes', ['nombre' => 'Tomás'])->assertForbidden();
-    $this->patchJson("/api/v1/estudiantes/{$estudiante->id}", ['nombre' => 'Otro'])->assertForbidden();
 });
 
 it('cada docente ve y edita solo a sus estudiantes', function () {

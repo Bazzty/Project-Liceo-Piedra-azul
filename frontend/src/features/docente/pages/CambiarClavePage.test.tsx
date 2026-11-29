@@ -31,7 +31,7 @@ describe('CambiarClavePage', () => {
   beforeEach(() => {
     cambiarClave.mockReset().mockResolvedValue(undefined);
     useAuthStore.setState({
-      user: { id: '1', nombre: 'Ana', email: 'a@l.cl', role: 'docente', debeCambiarClave: true },
+      user: { id: '1', nombre: 'Ana', email: 'a@l.cl', role: 'docente', debeCambiarClave: true, revisaCuentos: false },
       role: 'docente',
     });
   });

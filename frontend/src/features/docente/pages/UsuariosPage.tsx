@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Printer, ShieldAlert } from 'lucide-react';
 import {
+  asignarCursos,
   cambiarActivo,
+  cambiarPermisoRevision,
   crearUsuario,
+  listarCursos,
   listarUsuarios,
   restablecerClave,
+  type CursoDelServidor,
   type UsuarioAdministrado,
   type UsuarioConClave,
 } from '@/api/servidor';
@@ -14,12 +18,61 @@ import { InformeDeClaves, type ClaveGenerada } from '@/features/docente/componen
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { Button } from '@/shared/ui';
 
-const ETIQUETA_ROL = { admin: 'Administración', docente: 'Docente', revisor: 'Revisor' } as const;
+const ETIQUETA_ROL = { admin: 'Administración', docente: 'Docente' } as const;
+const etiquetaDeCuenta = (u: Pick<UsuarioAdministrado, 'rol' | 'revisaCuentos'>) =>
+  u.rol === 'docente' && u.revisaCuentos ? 'Docente (revisa cuentos)' : ETIQUETA_ROL[u.rol];
 const CAMPO = 'min-h-12 w-full rounded-control border border-borderStrong bg-surface px-4 text-base text-primary focus-visible:border-brand';
 const ACCION_FILA =
   'min-h-10 px-3 rounded-control border border-borderStrong text-xs font-semibold text-primary cursor-pointer hover:border-brand';
 
 const mensajeDe = (e: unknown, porDefecto: string) => (e instanceof Error && e.message ? e.message : porDefecto);
+
+/** Casillas para elegir los cursos de una cuenta. */
+const EditorCursos: React.FC<{
+  usuario: UsuarioAdministrado;
+  cursos: CursoDelServidor[];
+  onGuardar: (ids: string[]) => Promise<void>;
+  onCancelar: () => void;
+}> = ({ usuario, cursos, onGuardar, onCancelar }) => {
+  const [elegidos, setElegidos] = useState(usuario.cursoIds);
+  const [guardando, setGuardando] = useState(false);
+  const alternar = (id: string) => setElegidos((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGuardando(true);
+    try {
+      await onGuardar(elegidos);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <form onSubmit={(e) => void guardar(e)} aria-label={`Cursos de ${usuario.nombre}`} className="flex flex-col gap-3 rounded-control border border-borderStrong bg-app p-4">
+      {cursos.length === 0 ? (
+        <p className="text-sm text-secondary">Aún no hay cursos. Una docente los crea desde su panel.</p>
+      ) : (
+        <fieldset>
+          <legend className="text-sm font-semibold text-primary">Cursos de {usuario.nombre}</legend>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            {cursos.map((c) => (
+              <label key={c.id} className="flex items-center gap-2 text-sm text-primary cursor-pointer">
+                <input type="checkbox" checked={elegidos.includes(c.id)} onChange={() => alternar(c.id)} className="h-5 w-5 cursor-pointer" />
+                {c.nombre} · {c.anio}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <p className="text-xs text-secondary">Un curso puede tener varias docentes: todas ven a sus estudiantes y su calendario.</p>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" loading={guardando} disabled={cursos.length === 0}>Guardar cursos</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancelar}>Cancelar</Button>
+      </div>
+    </form>
+  );
+};
 
 /**
  * Cuentas del personal (solo administración). Las claves temporales viven únicamente en el estado de esta página:
@@ -31,18 +84,25 @@ export const UsuariosPage: React.FC = () => {
   const [errorLista, setErrorLista] = useState('');
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
-  const [rol, setRol] = useState<'docente' | 'revisor'>('docente');
+  const [revisaCuentos, setRevisaCuentos] = useState(false);
   const [error, setError] = useState('');
   const [trabajando, setTrabajando] = useState(false);
   const [claves, setClaves] = useState<ClaveGenerada[]>([]);
   const [reciente, setReciente] = useState<ClaveGenerada | null>(null);
   const [informeDescargado, setInformeDescargado] = useState(false);
+  const [cursos, setCursos] = useState<CursoDelServidor[]>([]);
+  const [editandoCursos, setEditandoCursos] = useState<string | null>(null);
+  const [avisoCursos, setAvisoCursos] = useState('');
 
   useEffect(() => {
     let vigente = true;
     listarUsuarios()
       .then((lista) => vigente && setUsuarios(lista))
       .catch((e: unknown) => vigente && setErrorLista(mensajeDe(e, 'No se pudieron cargar las cuentas.')));
+    // El admin ve todos los cursos; sin ellos la página sigue sirviendo para las cuentas.
+    listarCursos()
+      .then((lista) => vigente && setCursos(lista))
+      .catch(() => undefined);
     return () => {
       vigente = false;
     };
@@ -58,7 +118,7 @@ export const UsuariosPage: React.FC = () => {
   }, [sinImprimir]);
 
   const registrarClave = ({ usuario, clave }: UsuarioConClave) => {
-    const nueva: ClaveGenerada = { id: usuario.id, nombre: usuario.nombre, email: usuario.email, rol: ETIQUETA_ROL[usuario.rol], clave };
+    const nueva: ClaveGenerada = { id: usuario.id, nombre: usuario.nombre, email: usuario.email, rol: etiquetaDeCuenta(usuario), clave };
     // Restablecer deja sin efecto la clave anterior de la misma cuenta.
     setClaves((previas) => [...previas.filter((c) => c.id !== usuario.id), nueva]);
     setReciente(nueva);
@@ -77,11 +137,12 @@ export const UsuariosPage: React.FC = () => {
     setError('');
     setTrabajando(true);
     try {
-      const creada = await crearUsuario({ nombre: nombre.trim(), email: email.trim(), rol });
+      const creada = await crearUsuario({ nombre: nombre.trim(), email: email.trim(), revisaCuentos });
       registrarClave(creada);
       setUsuarios((lista) => [...(lista ?? []), creada.usuario]);
       setNombre('');
       setEmail('');
+      setRevisaCuentos(false);
     } catch (err) {
       setError(mensajeDe(err, 'No se pudo crear la cuenta.'));
     } finally {
@@ -114,6 +175,39 @@ export const UsuariosPage: React.FC = () => {
     }
   };
 
+  const alternarRevision = async (u: UsuarioAdministrado) => {
+    const pregunta = u.revisaCuentos
+      ? `¿Quitar a ${u.nombre} el permiso de revisar cuentos?`
+      : `¿Dar a ${u.nombre} el permiso de revisar cuentos?`;
+    if (!window.confirm(pregunta)) return;
+    setError('');
+    try {
+      reemplazar(await cambiarPermisoRevision(u.id, !u.revisaCuentos));
+    } catch (err) {
+      setError(mensajeDe(err, 'No se pudo cambiar el permiso.'));
+    }
+  };
+
+  const guardarCursos = async (u: UsuarioAdministrado, ids: string[]) => {
+    setError('');
+    setAvisoCursos('');
+    try {
+      const { usuario, cursosSinDocente } = await asignarCursos(u.id, ids);
+      reemplazar(usuario);
+      setEditandoCursos(null);
+      setAvisoCursos(
+        cursosSinDocente.length > 0
+          ? `Cursos de ${u.nombre} guardados. Sin ninguna docente asignada: ${cursosSinDocente.join(', ')}.`
+          : `Cursos de ${u.nombre} guardados.`,
+      );
+    } catch (err) {
+      setError(mensajeDe(err, 'No se pudieron guardar los cursos.'));
+    }
+  };
+
+  const nombresDeCursos = (u: UsuarioAdministrado) =>
+    cursos.filter((c) => u.cursoIds.includes(c.id)).map((c) => `${c.nombre} · ${c.anio}`);
+
   const descargarInforme = () => {
     window.print();
     setInformeDescargado(true);
@@ -127,7 +221,7 @@ export const UsuariosPage: React.FC = () => {
         <EncabezadoPagina
           etiqueta="Administración"
           titulo="Cuentas del personal"
-          descripcion="Crea las cuentas de docentes y revisores. Cada persona recibe una clave temporal y la cambia al primer ingreso."
+          descripcion="Crea las cuentas de las docentes. Cada persona recibe una clave temporal y la cambia al primer ingreso. Marca «Revisa cuentos» en quienes aprueban los cuentos y asigna a cada docente sus cursos."
           acciones={
             <Button size="lg" onClick={descargarInforme} disabled={claves.length === 0}>
               <Printer className="w-5 h-5" aria-hidden /> Descargar informe de claves (PDF)
@@ -138,6 +232,12 @@ export const UsuariosPage: React.FC = () => {
         {error && (
           <p role="alert" className="rounded-control border border-statusDanger bg-statusDanger-bg px-4 py-3 text-sm font-semibold text-statusDanger">
             {error}
+          </p>
+        )}
+
+        {avisoCursos && (
+          <p role="status" className="rounded-control border border-statusOk bg-statusOk-bg px-4 py-3 text-sm font-semibold text-primary">
+            {avisoCursos}
           </p>
         )}
 
@@ -164,7 +264,7 @@ export const UsuariosPage: React.FC = () => {
 
         <Hoja aria-labelledby="titulo-crear">
           <h2 id="titulo-crear" className="font-display text-2xl font-semibold text-primary">Crear cuenta</h2>
-          <form onSubmit={(e) => void crear(e)} noValidate className="mt-3 grid gap-4 md:grid-cols-[1fr_1fr_12rem_auto] items-end">
+          <form onSubmit={(e) => void crear(e)} noValidate className="mt-3 grid gap-4 md:grid-cols-[1fr_1fr_auto_auto] items-end">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="cuenta-nombre" className="text-sm font-semibold">Nombre</label>
               <input id="cuenta-nombre" type="text" autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className={CAMPO} />
@@ -173,12 +273,19 @@ export const UsuariosPage: React.FC = () => {
               <label htmlFor="cuenta-correo" className="text-sm font-semibold">Correo electrónico</label>
               <input id="cuenta-correo" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={CAMPO} />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="cuenta-rol" className="text-sm font-semibold">Rol</label>
-              <select id="cuenta-rol" value={rol} onChange={(e) => setRol(e.target.value as 'docente' | 'revisor')} className={CAMPO}>
-                <option value="docente">Docente</option>
-                <option value="revisor">Revisor</option>
-              </select>
+            <div className="flex items-start gap-2 min-h-12">
+              <input
+                id="cuenta-revisa"
+                type="checkbox"
+                checked={revisaCuentos}
+                onChange={(e) => setRevisaCuentos(e.target.checked)}
+                aria-describedby="cuenta-revisa-ayuda"
+                className="mt-1 h-5 w-5 cursor-pointer"
+              />
+              <div className="flex flex-col">
+                <label htmlFor="cuenta-revisa" className="text-sm font-semibold cursor-pointer">Revisa cuentos</label>
+                <span id="cuenta-revisa-ayuda" className="text-xs text-secondary">Puede aprobar o devolver cuentos de otras docentes</span>
+              </div>
             </div>
             <Button type="submit" size="lg" loading={trabajando}>Crear cuenta</Button>
           </form>
@@ -197,16 +304,57 @@ export const UsuariosPage: React.FC = () => {
                     <th scope="col" className="py-2 pr-3">Nombre</th>
                     <th scope="col" className="py-2 pr-3">Correo</th>
                     <th scope="col" className="py-2 pr-3">Rol</th>
+                    <th scope="col" className="py-2 pr-3">Revisa cuentos</th>
+                    <th scope="col" className="py-2 pr-3">Cursos</th>
                     <th scope="col" className="py-2 pr-3">Estado</th>
                     <th scope="col" className="py-2">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {usuarios.map((u) => (
-                    <tr key={u.id} className="border-t border-borderCustom">
+                    <React.Fragment key={u.id}>
+                    <tr className="border-t border-borderCustom">
                       <th scope="row" className="py-2.5 pr-3 font-semibold text-primary">{u.nombre}</th>
                       <td className="py-2.5 pr-3">{u.email}</td>
                       <td className="py-2.5 pr-3">{ETIQUETA_ROL[u.rol]}</td>
+                      <td className="py-2.5 pr-3">
+                        {u.rol === 'admin' ? (
+                          <span>Siempre</span>
+                        ) : (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={u.revisaCuentos}
+                            className={ACCION_FILA}
+                            onClick={() => void alternarRevision(u)}
+                            aria-label={`Revisa cuentos: ${u.nombre}`}
+                          >
+                            {u.revisaCuentos ? 'Sí' : 'No'}
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        {u.rol === 'admin' ? (
+                          <span>Todos</span>
+                        ) : (
+                          <div className="flex flex-col items-start gap-1">
+                            <span className={u.cursoIds.length ? '' : 'text-secondary'}>{nombresDeCursos(u).join(', ') || 'Ninguno'}</span>
+                            {u.activo ? (
+                              <button
+                                type="button"
+                                className={ACCION_FILA}
+                                aria-expanded={editandoCursos === u.id}
+                                onClick={() => setEditandoCursos(editandoCursos === u.id ? null : u.id)}
+                                aria-label={`Asignar cursos a ${u.nombre}`}
+                              >
+                                Asignar cursos
+                              </button>
+                            ) : (
+                              <span className="text-xs text-secondary">Activa la cuenta para asignarle cursos</span>
+                            )}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-2.5 pr-3">
                         {u.activo ? 'Activa' : 'Desactivada'}
                         {u.debeCambiarClave && <span className="block text-xs text-secondary">Clave temporal pendiente</span>}
@@ -224,6 +372,14 @@ export const UsuariosPage: React.FC = () => {
                         )}
                       </td>
                     </tr>
+                    {editandoCursos === u.id && (
+                      <tr>
+                        <td colSpan={7} className="pb-3">
+                          <EditorCursos usuario={u} cursos={cursos} onGuardar={(ids) => guardarCursos(u, ids)} onCancelar={() => setEditandoCursos(null)} />
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   ))}
                 </tbody>
               </table>

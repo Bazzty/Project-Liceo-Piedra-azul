@@ -54,8 +54,10 @@ export const CrearActividad: React.FC<{ alCrear: (cuentoId: string) => void }> =
       titulo: titulo.trim(),
       descripcion: 'Actividad creada por la docente',
       portadaUrl: vista?.get(conImagen[0]),
-      // Material de su propio curso: no pasa por el revisor porque no se comparte con otros cursos
+      // Material de su propio curso: no pasa por revisión porque no se comparte con otros cursos
       estado: 'publicado',
+      // Sigue solo en este navegador: la sincronización con el servidor nunca la toca
+      origen: 'local',
       fechaCreacion: new Date().toISOString(),
       paginas: conImagen.map((p, i) => ({
         numeroPagina: i + 1,
@@ -150,7 +152,7 @@ export const CrearActividad: React.FC<{ alCrear: (cuentoId: string) => void }> =
                 </p>
               )}
               <p className="mt-2 text-xs text-secondary">
-                Con estas {conImagen.length} palabras se arman juegos de escuchar y elegir, leer, sonido inicial y memoria. Es material de tu curso: no pasa por el revisor.
+                Con estas {conImagen.length} palabras se arman juegos de escuchar y elegir, leer, sonido inicial y memoria. Es material de tu curso: no pasa por revisión.
               </p>
             </div>
           )}

@@ -7,10 +7,8 @@ import { apareceEnTexto, leerPalabras, MAX_PALABRAS } from '@/features/docente/c
 import { PictoImg } from '@/features/docente/components/widgets';
 import { Button } from '@/shared/ui';
 import { conAudios, generarAudiosDeCuento } from '@/features/docente/audioCuento';
-import { actualizarCuento, crearCuento, listarPictogramas, useNiveles } from '@/api';
-import { calentarIaDeCuentos, fueCancelada, generarCuentoConIa, type PedidoDeCuento } from '@/api/servidor';
-import { idUnico } from '@/shared/idUnico';
-import { useAuthStore } from '@/shared/store/useAuthStore';
+import { actualizarCuento, enviarCuento, guardarCuento, listarPictogramas, useNiveles } from '@/api';
+import { calentarIaDeCuentos, ErrorDeServidor, fueCancelada, generarCuentoConIa, type PedidoDeCuento } from '@/api/servidor';
 
 // Niveles que ya leen oraciones (Cuentos e Historias). Los anteriores trabajan sílabas, vocales y palabras: frases mínimas.
 const NIVELES_CON_ORACIONES = ['D', 'E'];
@@ -76,7 +74,6 @@ interface CuentoFormProps {
 /** 9e / 6.2 Subir o editar un cuento con pictogramas sugeridos (ARASAAC) y vista previa de voz. */
 export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabrasIniciales, onGuardado, onCancelar }) => {
   const niveles = useNiveles();
-  const esRevisor = useAuthStore((s) => s.user?.role === 'revisor');
   const [nivel, setNivel] = useState(cuento?.nivelId ?? nivelId ?? 'nivel-b');
   const [titulo, setTitulo] = useState(cuento?.titulo ?? '');
   const [descripcion, setDescripcion] = useState(cuento?.descripcion ?? '');
@@ -100,6 +97,10 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
   // Guardado en curso: el ref bloquea el doble clic antes de que React alcance a deshabilitar los botones
   const [guardando, setGuardando] = useState(false);
   const guardandoRef = useRef(false);
+  // Los cuentos nuevos y los del servidor se guardan allá; los incluidos en la app o las actividades locales, en este navegador.
+  const guardaEnServidor = !cuento || cuento.origen === 'servidor';
+  // Id del cuento en el servidor: tras el primer guardado, un reintento (p. ej. si falló el envío) edita el mismo cuento en vez de crear otro.
+  const idEnServidor = useRef<string | null>(cuento?.origen === 'servidor' ? (cuento.id ?? null) : null);
   const [error, setError] = useState('');
   // Palabra que se está editando: "pagina-indice"
   const [editando, setEditando] = useState<{ p: number; w: number } | null>(null);
@@ -119,11 +120,10 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
   const calentado = useRef(false);
   const esNuevo = !cuento;
   useEffect(() => {
-    // El revisor no ve «Crear con IA» y el servidor le respondería 403: no se calienta.
-    if (!esNuevo || esRevisor || calentado.current) return;
+    if (!esNuevo || calentado.current) return;
     calentado.current = true;
     calentarIaDeCuentos();
-  }, [esNuevo, esRevisor]);
+  }, [esNuevo]);
 
   const cambiarTexto = (nuevo: string) => {
     setTexto(nuevo);
@@ -305,30 +305,34 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
     if (!titulo.trim()) return setError('El cuento necesita un título.');
     if (paginas.length === 0) return setError('Escribe al menos una frase.');
 
-    const datos = {
-      nivelId: nivel,
-      titulo: titulo.trim(),
-      descripcion: descripcion.trim(),
-      paginas,
-      estado,
-      fechaCambio: new Date().toISOString(),
-      // Al volver a enviarlo, el comentario anterior del revisor ya no aplica
-      ...(estado === 'en_revision' ? { comentarioRevision: undefined } : {}),
-    };
     guardandoRef.current = true;
     setGuardando(true);
     try {
-      if (cuento?.id) {
-        await actualizarCuento(cuento.id, datos);
-      } else {
-        await crearCuento({
-          ...datos,
-          id: `cuento-${idUnico()}`,
-          fechaCreacion: new Date().toISOString(),
+      if (guardaEnServidor) {
+        const guardado = await guardarCuento(
+          { nivelId: nivel, titulo: titulo.trim(), descripcion: descripcion.trim(), paginas, portadaUrl: cuento?.portadaUrl, orden: cuento?.orden },
+          idEnServidor.current ?? undefined,
+        );
+        idEnServidor.current = guardado.id ?? null;
+        if (estado === 'en_revision' && guardado.id) await enviarCuento(guardado.id);
+      } else if (cuento?.id) {
+        await actualizarCuento(cuento.id, {
+          nivelId: nivel,
+          titulo: titulo.trim(),
+          descripcion: descripcion.trim(),
+          paginas,
+          estado,
+          fechaCambio: new Date().toISOString(),
+          // Al volver a enviarlo, el comentario anterior de la revisora ya no aplica
+          ...(estado === 'en_revision' ? { comentarioRevision: undefined } : {}),
         });
       }
-    } catch {
-      setError('No se pudo guardar el cuento. Tu texto sigue aquí: intenta de nuevo.');
+    } catch (e) {
+      setError(
+        e instanceof ErrorDeServidor
+          ? `${e.message} Tu texto sigue aquí: intenta de nuevo.`
+          : 'No se pudo guardar el cuento. Tu texto sigue aquí: intenta de nuevo.',
+      );
       guardandoRef.current = false;
       setGuardando(false);
       return;
@@ -367,107 +371,104 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
         </select>
       </label>
 
-      {/* El revisor solo valida cuentos: el servidor le negaría el borrador (403) */}
-      {!esRevisor && (
-        <section aria-labelledby="crear-con-ia" className="bg-surface border border-borderCustom rounded-control p-4 flex flex-col gap-3">
-          <h4 id="crear-con-ia" className="font-display text-lg font-semibold text-primary">
-            Crear con IA
-          </h4>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="tema-ia" className="text-sm font-bold text-primary">
-              ¿De qué trata el cuento?
-            </label>
-            <input
-              id="tema-ia"
-              className={campo}
-              value={tema}
-              maxLength={200}
-              placeholder="Por ejemplo: el osito va al dentista"
-              aria-describedby="aviso-tema"
-              onChange={(e) => setTema(e.target.value)}
-            />
-            <span id="aviso-tema" className="text-xs font-semibold text-secondary">
-              No escribas nombres de estudiantes ni datos personales: el tema se envía al servidor de IA.
-            </span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="palabras-ia" className="text-sm font-bold text-primary">
-              Palabras para practicar (opcional)
-            </label>
-            <input
-              id="palabras-ia"
-              className={campo}
-              value={palabrasTexto}
-              placeholder="Por ejemplo: perro, mamá, casa"
-              aria-describedby="ayuda-palabras"
-              aria-invalid={errorPalabras ? true : undefined}
-              onChange={(e) => setPalabrasTexto(e.target.value)}
-            />
-            <span id="ayuda-palabras" className={`text-xs font-semibold ${errorPalabras ? 'text-statusDanger' : 'text-secondary'}`}>
-              {errorPalabras ?? `Hasta ${MAX_PALABRAS} palabras separadas por comas. La IA intentará usarlas, pero puede omitir alguna: abajo verás cuáles aparecieron.`}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-bold text-primary">Páginas</span>
-              <select className={campo} value={numPaginas} onChange={(e) => setNumPaginas(Number(e.target.value))}>
-                {[3, 4, 5, 6, 7, 8].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button
-              variant="accent"
-              onClick={redactarConIa}
-              disabled={tema.trim().length < 3 || errorPalabras !== null || sugiriendo || generando !== null}
-              loading={redactando}
-            >
-              <Wand2 className="w-4 h-4" aria-hidden /> {redactando ? 'Escribiendo el cuento…' : 'Crear borrador'}
+      <section aria-labelledby="crear-con-ia" className="bg-surface border border-borderCustom rounded-control p-4 flex flex-col gap-3">
+        <h4 id="crear-con-ia" className="font-display text-lg font-semibold text-primary">
+          Crear con IA
+        </h4>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="tema-ia" className="text-sm font-bold text-primary">
+            ¿De qué trata el cuento?
+          </label>
+          <input
+            id="tema-ia"
+            className={campo}
+            value={tema}
+            maxLength={200}
+            placeholder="Por ejemplo: el osito va al dentista"
+            aria-describedby="aviso-tema"
+            onChange={(e) => setTema(e.target.value)}
+          />
+          <span id="aviso-tema" className="text-xs font-semibold text-secondary">
+            No escribas nombres de estudiantes ni datos personales: el tema se envía al servidor de IA.
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="palabras-ia" className="text-sm font-bold text-primary">
+            Palabras para practicar (opcional)
+          </label>
+          <input
+            id="palabras-ia"
+            className={campo}
+            value={palabrasTexto}
+            placeholder="Por ejemplo: perro, mamá, casa"
+            aria-describedby="ayuda-palabras"
+            aria-invalid={errorPalabras ? true : undefined}
+            onChange={(e) => setPalabrasTexto(e.target.value)}
+          />
+          <span id="ayuda-palabras" className={`text-xs font-semibold ${errorPalabras ? 'text-statusDanger' : 'text-secondary'}`}>
+            {errorPalabras ?? `Hasta ${MAX_PALABRAS} palabras separadas por comas. La IA intentará usarlas, pero puede omitir alguna: abajo verás cuáles aparecieron.`}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-bold text-primary">Páginas</span>
+            <select className={campo} value={numPaginas} onChange={(e) => setNumPaginas(Number(e.target.value))}>
+              {[3, 4, 5, 6, 7, 8].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            variant="accent"
+            onClick={redactarConIa}
+            disabled={tema.trim().length < 3 || errorPalabras !== null || sugiriendo || generando !== null}
+            loading={redactando}
+          >
+            <Wand2 className="w-4 h-4" aria-hidden /> {redactando ? 'Escribiendo el cuento…' : 'Crear borrador'}
+          </Button>
+          {redactando && (
+            <Button variant="ghost" onClick={cancelarRedaccion}>
+              <X className="w-4 h-4" aria-hidden /> Cancelar redacción
             </Button>
-            {redactando && (
-              <Button variant="ghost" onClick={cancelarRedaccion}>
-                <X className="w-4 h-4" aria-hidden /> Cancelar redacción
-              </Button>
-            )}
-            {anterior && !redactando && (
-              <Button variant="secondary" onClick={recuperarAnterior}>
-                <RotateCcw className="w-4 h-4" aria-hidden /> Recuperar versión anterior
-              </Button>
+          )}
+          {anterior && !redactando && (
+            <Button variant="secondary" onClick={recuperarAnterior}>
+              <RotateCcw className="w-4 h-4" aria-hidden /> Recuperar versión anterior
+            </Button>
+          )}
+        </div>
+        {redactando && <p className="text-xs font-semibold text-secondary">Suele tardar menos de un minuto.</p>}
+        {pedidas.length > 0 && !redactando && (
+          <div className="text-sm font-semibold text-primary" data-testid="cobertura-palabras">
+            <p>Palabras para practicar en el cuento:</p>
+            <ul className="mt-1 flex flex-wrap gap-2 list-none p-0">
+              {pedidas.map((p) => {
+                const aparece = apareceEnTexto(texto, p);
+                return (
+                  <li
+                    key={p}
+                    className={`rounded-sm px-2.5 py-1 ${aparece ? 'bg-statusOk-bg text-statusOk' : 'bg-statusWarn-bg text-statusWarn'}`}
+                  >
+                    {aparece ? '✓' : '✗'} {p}
+                    <span className="sr-only">{aparece ? ': aparece en el cuento' : ': no aparece en el cuento'}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            {pedidas.some((p) => !apareceEnTexto(texto, p)) && (
+              <p className="mt-1 text-xs text-secondary">
+                El modelo omitió alguna. Puedes agregarla al texto a mano o crear otro borrador.
+              </p>
             )}
           </div>
-          {redactando && <p className="text-xs font-semibold text-secondary">Suele tardar menos de un minuto.</p>}
-          {pedidas.length > 0 && !redactando && (
-            <div className="text-sm font-semibold text-primary" data-testid="cobertura-palabras">
-              <p>Palabras para practicar en el cuento:</p>
-              <ul className="mt-1 flex flex-wrap gap-2 list-none p-0">
-                {pedidas.map((p) => {
-                  const aparece = apareceEnTexto(texto, p);
-                  return (
-                    <li
-                      key={p}
-                      className={`rounded-sm px-2.5 py-1 ${aparece ? 'bg-statusOk-bg text-statusOk' : 'bg-statusWarn-bg text-statusWarn'}`}
-                    >
-                      {aparece ? '✓' : '✗'} {p}
-                      <span className="sr-only">{aparece ? ': aparece en el cuento' : ': no aparece en el cuento'}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {pedidas.some((p) => !apareceEnTexto(texto, p)) && (
-                <p className="mt-1 text-xs text-secondary">
-                  El modelo omitió alguna. Puedes agregarla al texto a mano o crear otro borrador.
-                </p>
-              )}
-            </div>
-          )}
-          <p className="text-xs font-semibold text-secondary">
-            La IA escribe un borrador según el nivel elegido. Siempre se revisa y se edita antes de enviarlo: nada llega a los niños sin
-            tu aprobación.
-          </p>
-        </section>
-      )}
+        )}
+        <p className="text-xs font-semibold text-secondary">
+          La IA escribe un borrador según el nivel elegido. Siempre se revisa y se edita antes de enviarlo: nada llega a los niños sin
+          tu aprobación.
+        </p>
+      </section>
 
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-bold text-primary">Título del cuento</span>
@@ -495,13 +496,10 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
         <Button variant="secondary" onClick={probarVoz} disabled={paginas.length === 0}>
           <Volume2 className="w-4 h-4" /> Probar voz
         </Button>
-        {/* El revisor solo valida cuentos: el servidor le negaría el audio (403) */}
-        {!esRevisor && (
-          <Button variant="accent" onClick={crearAudio} disabled={sugiriendo || redactando || paginas.length === 0} loading={generando !== null}>
-            <AudioLines className="w-4 h-4" aria-hidden />
-            {avanceAudio || 'Generar audio'}
-          </Button>
-        )}
+        <Button variant="accent" onClick={crearAudio} disabled={sugiriendo || redactando || paginas.length === 0} loading={generando !== null}>
+          <AudioLines className="w-4 h-4" aria-hidden />
+          {avanceAudio || 'Generar audio'}
+        </Button>
       </div>
       <p className="text-xs font-semibold text-secondary">
         Cada palabra recibe un pictograma sugerido. Puedes cambiarlo antes de enviarlo a revisión. «Probar voz» usa la voz del
@@ -594,8 +592,8 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
 
       <div className="flex flex-wrap gap-3">
         {/* Mientras algo escribe sobre las páginas no se guarda: el cuento quedaría a medias */}
-        <Button onClick={() => guardar(esRevisor ? 'publicado' : 'en_revision')} disabled={ocupado} loading={guardando}>
-          {esRevisor ? 'Validar y publicar' : 'Enviar a revisión'}
+        <Button onClick={() => guardar('en_revision')} disabled={ocupado} loading={guardando}>
+          Enviar a revisión
         </Button>
         <Button variant="secondary" onClick={() => guardar('borrador')} disabled={ocupado}>
           Guardar borrador

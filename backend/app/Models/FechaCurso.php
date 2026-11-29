@@ -11,7 +11,7 @@ class FechaCurso extends Model
 
     protected $table = 'fechas_curso';
 
-    protected $fillable = ['curso_id', 'fecha', 'titulo'];
+    protected $fillable = ['curso_id', 'fecha', 'hora', 'titulo'];
 
     protected function casts(): array
     {

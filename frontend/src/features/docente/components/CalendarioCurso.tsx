@@ -21,7 +21,8 @@ const nombreSugerido = (hoy: Date) => (hoy.getMonth() < 6 ? 'Primer semestre' : 
 
 /** Calendario pequeño del curso: mes actual, semestre, fechas importantes y recordatorio de fin de semestre. */
 export const CalendarioCurso: React.FC = () => {
-  const cursoId = useCursoStore((s) => s.cursoId);
+  // Solo un curso que esta cuenta puede ver: el guardado en el navegador puede ser de otra cuenta (daría 404).
+  const cursoId = useCursoStore((s) => (s.cursos.some((c) => c.id === s.cursoId) ? s.cursoId : null));
   const puedeEditar = useAuthStore((s) => s.user?.role === 'admin' || s.user?.role === 'docente');
   const [datos, setDatos] = useState<CalendarioDelServidor | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export const CalendarioCurso: React.FC = () => {
     marcar(p.inicio, `Inicio del ${p.nombre.toLowerCase()}`);
     marcar(p.fin, `Fin del ${p.nombre.toLowerCase()}`);
   });
-  datos?.fechas.forEach((f) => marcar(f.fecha, f.titulo));
+  datos?.fechas.forEach((f) => marcar(f.fecha, f.hora ? `${f.hora} · ${f.titulo}` : f.titulo));
   const proximas = (datos?.fechas ?? []).filter((f) => f.fecha >= hoy).slice(0, 4);
   const tituloMes = new Date(mes.anio, mes.mes, 1).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
   const moverMes = (delta: number) => setMes((m) => {
@@ -183,6 +184,7 @@ export const CalendarioCurso: React.FC = () => {
               <li key={f.id} className="flex items-center gap-2 text-sm">
                 <span className="w-14 shrink-0 text-xs font-semibold text-secondary">
                   {new Date(`${f.fecha}T12:00`).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}
+                  {f.hora && <span className="block font-normal">{f.hora}</span>}
                 </span>
                 <span className="min-w-0 flex-1 text-primary">{f.titulo}</span>
                 {puedeEditar && (
@@ -286,6 +288,7 @@ const DefinirSemestre: React.FC<{ cursoId: string; onListo: () => void }> = ({ c
 
 const AgregarFecha: React.FC<{ cursoId: string; onListo: () => void; onCancelar: () => void }> = ({ cursoId, onListo, onCancelar }) => {
   const [fecha, setFecha] = useState(aClave(new Date()));
+  const [hora, setHora] = useState('');
   const [titulo, setTitulo] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -293,7 +296,7 @@ const AgregarFecha: React.FC<{ cursoId: string; onListo: () => void; onCancelar:
     e.preventDefault();
     if (!titulo.trim()) return setError('Escribe qué pasa ese día.');
     try {
-      await crearFecha(cursoId, { fecha, titulo: titulo.trim() });
+      await crearFecha(cursoId, { fecha, hora: hora || null, titulo: titulo.trim() });
       onListo();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar la fecha.');
@@ -305,6 +308,10 @@ const AgregarFecha: React.FC<{ cursoId: string; onListo: () => void; onCancelar:
       <label className="text-xs font-semibold text-primary">
         Fecha
         <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={`mt-1 ${CAMPO}`} />
+      </label>
+      <label className="text-xs font-semibold text-primary">
+        Hora <span className="font-normal text-secondary">(opcional)</span>
+        <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={`mt-1 ${CAMPO}`} />
       </label>
       <label className="text-xs font-semibold text-primary">
         Qué pasa ese día

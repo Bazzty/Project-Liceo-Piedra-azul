@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { olvidarSesionDelServidor } from '@/api/servidor';
 
-export type Role = 'admin' | 'docente' | 'revisor' | 'estudiante' | null;
+export type Role = 'admin' | 'docente' | 'estudiante' | null;
 export type SessionType = 'aula' | 'casa' | null;
 
 /** Dónde está el niño según cómo entró: en el aula del liceo o en casa. Es lo que queda en su registro. */
@@ -14,6 +14,8 @@ export interface User {
   role: Exclude<Role, null>;
   /** La cuenta tiene una contraseña temporal: debe cambiarla antes de usar el panel. */
   debeCambiarClave: boolean;
+  /** Docente con permiso para aprobar o devolver cuentos (la administración siempre puede). */
+  revisaCuentos: boolean;
 }
 
 export interface AuthState {
@@ -23,6 +25,8 @@ export interface AuthState {
   role: Role;
   sessionType: SessionType;
   user: User | null;
+  /** Al recargar la página con un token guardado, se está preguntando al servidor de quién es: las guardas esperan. */
+  retomandoSesion: boolean;
   isClassroomSessionActive: boolean;
   classroomSessionExpiry: string | null;
   isSessionExpiredModalOpen: boolean;
@@ -70,6 +74,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   role: null,
   sessionType: null,
   user: null,
+  retomandoSesion: false,
   isClassroomSessionActive: sesionAulaInicial.activa,
   classroomSessionExpiry: sesionAulaInicial.expiry,
   isSessionExpiredModalOpen: false,
@@ -112,7 +117,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
   login: (userData) => {
-    set({ user: userData, role: userData.role });
+    set({ user: userData, role: userData.role, retomandoSesion: false });
   },
   marcarClaveCambiada: () => {
     set((estado) => (estado.user ? { user: { ...estado.user, debeCambiarClave: false } } : {}));
@@ -125,6 +130,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       role: null,
       sessionType: null,
       user: null,
+      retomandoSesion: false,
     });
   },
   openSessionExpiredModal: () => set({ isSessionExpiredModalOpen: true }),

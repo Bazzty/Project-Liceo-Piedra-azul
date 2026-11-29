@@ -65,7 +65,7 @@ export const ResumenCurso: React.FC = () => {
           </Link>
         </p>
         </div>
-        <aside aria-label="Calendario del Curso">
+        <aside aria-label="Calendario del curso" className="w-full max-w-md xl:max-w-none">
           <CalendarioCurso />
         </aside>
       </div>
@@ -74,7 +74,9 @@ export const ResumenCurso: React.FC = () => {
 
   return (
     <>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* El calendario es alto: ocupa dos filas para que lo que sigue suba a su lado y no quede un hueco.
+          En pantallas angostas queda entre los indicadores y «Para mirar hoy». */}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr]">
       <div className="flex min-w-0 flex-col gap-5">
       <EncabezadoPagina
         etiqueta={etiquetaCon(nombreCurso, fecha, DATOS_DEMO && 'Datos de demostración')}
@@ -119,11 +121,11 @@ export const ResumenCurso: React.FC = () => {
         />
       </div>
       </div>
-      <aside aria-label="Calendario del curso">
+      <aside aria-label="Calendario del curso" className="w-full max-w-md xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:max-w-none">
         <CalendarioCurso />
       </aside>
-      </div>
 
+      <div className="flex min-w-0 flex-col gap-5 xl:col-start-1">
       <section aria-label="Para mirar hoy" className="flex flex-col gap-3">
         <div>
           <h2 className="font-display text-xl text-primary">Para mirar hoy</h2>
@@ -138,7 +140,7 @@ export const ResumenCurso: React.FC = () => {
         {libro.notas.length === 0 ? (
           <p className="rounded-card bg-tinte-verde px-5 py-4 text-sm font-medium text-tinte-verde-fuerte">Todo en orden: nadie necesita apoyo especial hoy.</p>
         ) : (
-          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ol className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {libro.notas.slice(0, verTodas ? undefined : 3).map((nota, i) => {
               const alumno = libro.filas.find((f) => f.alumno.id === nota.alumnoId)?.alumno;
               return (
@@ -185,6 +187,8 @@ export const ResumenCurso: React.FC = () => {
       </section>
 
       <TareaDeHoy />
+      </div>
+      </div>
 
       <LibroDelCurso
         filas={libro.filas}
