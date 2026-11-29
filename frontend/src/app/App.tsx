@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { MuestraComponentes } from '@/features/muestra/MuestraComponentes';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin, RequireAlumno, RequirePersonal, RequireSesionAula } from './guards';
@@ -11,24 +11,33 @@ import { VistaPrincipal } from '@/features/inicio/VistaPrincipal';
 import { NivelesView } from '@/features/aprender/pages/NivelesView';
 import { CatalogoCuentos } from '@/features/aprender/pages/CatalogoCuentos';
 import { ActividadesView } from '@/features/aprender/actividades/ActividadesView';
-import { ActividadesPage } from '@/features/docente/pages/ActividadesPage';
-import { CurriculoPage } from '@/features/docente/pages/CurriculoPage';
-import { InformePage } from '@/features/docente/pages/InformePage';
 import { MiCuentoView } from '@/features/micuento/MiCuentoView';
 import { MiCuentoGuardadoView, MisCuentosView } from '@/features/micuento/MisCuentosView';
 import { LecturaView } from '@/features/aprender/pages/LecturaView';
-import { ControlAulaView } from '@/features/docente/pages/ControlAulaView';
-import { AdminDashboard } from '@/features/docente/pages/AdminDashboard';
-import { CuentosPage } from '@/features/docente/pages/CuentosPage';
-import { TarjetasPage } from '@/features/docente/pages/TarjetasPage';
-import { EstudiantesPage } from '@/features/docente/pages/EstudiantesPage';
-import { CambiarClavePage } from '@/features/docente/pages/CambiarClavePage';
-import { UsuariosPage } from '@/features/docente/pages/UsuariosPage';
-import { TableroPage } from '@/features/docente/pages/TableroPage';
 import { TableroGlobal } from '@/features/tablero/components/TableroGlobal';
+
+// El panel docente se descarga solo cuando se entra a él: el alumno no carga ese código.
+const ActividadesPage = lazy(() => import('@/features/docente/pages/ActividadesPage').then((m) => ({ default: m.ActividadesPage })));
+const CurriculoPage = lazy(() => import('@/features/docente/pages/CurriculoPage').then((m) => ({ default: m.CurriculoPage })));
+const InformePage = lazy(() => import('@/features/docente/pages/InformePage').then((m) => ({ default: m.InformePage })));
+const ControlAulaView = lazy(() => import('@/features/docente/pages/ControlAulaView').then((m) => ({ default: m.ControlAulaView })));
+const AdminDashboard = lazy(() => import('@/features/docente/pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const CuentosPage = lazy(() => import('@/features/docente/pages/CuentosPage').then((m) => ({ default: m.CuentosPage })));
+const TarjetasPage = lazy(() => import('@/features/docente/pages/TarjetasPage').then((m) => ({ default: m.TarjetasPage })));
+const EstudiantesPage = lazy(() => import('@/features/docente/pages/EstudiantesPage').then((m) => ({ default: m.EstudiantesPage })));
+const CambiarClavePage = lazy(() => import('@/features/docente/pages/CambiarClavePage').then((m) => ({ default: m.CambiarClavePage })));
+const UsuariosPage = lazy(() => import('@/features/docente/pages/UsuariosPage').then((m) => ({ default: m.UsuariosPage })));
+const TableroPage = lazy(() => import('@/features/docente/pages/TableroPage').then((m) => ({ default: m.TableroPage })));
+
+const Cargando: React.FC = () => (
+  <p role="status" className="p-6 text-center">
+    Cargando…
+  </p>
+);
 
 export const App: React.FC = () => (
   <>
+  <Suspense fallback={<Cargando />}>
   <Routes>
     {/* Acceso */}
     <Route path={ROUTES.inicio} element={<LoginAlumnoCasaView />} />
@@ -72,6 +81,7 @@ export const App: React.FC = () => (
 
     <Route path="*" element={<Navigate to={ROUTES.inicio} replace />} />
   </Routes>
+  </Suspense>
   <TableroGlobal />
   </>
 );

@@ -123,6 +123,8 @@ Project-Liceo-Piedra-azul/
    npm run preview
    ```
 
+**Despliegue en un servidor con Docker:** ver [docs/despliegue.md](docs/despliegue.md).
+
 ---
 
 # 🔀 Flujo de Trabajo
