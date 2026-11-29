@@ -50,6 +50,15 @@ export const CalendarioCurso: React.FC = () => {
     };
   }, [cursoId, version]);
 
+  // Otra pestaña u otra persona puede haber cerrado o reabierto el semestre: al volver, se pide de nuevo.
+  useEffect(() => {
+    const alVolver = () => {
+      if (!cerrando && !deshaciendo) cargar();
+    };
+    window.addEventListener('focus', alVolver);
+    return () => window.removeEventListener('focus', alVolver);
+  }, [cargar, cerrando, deshaciendo]);
+
   if (!cursoId) return null;
 
   const hoy = aClave(new Date());
@@ -205,7 +214,10 @@ export const CalendarioCurso: React.FC = () => {
           periodoId={periodo.id}
           nombre={periodo.nombre}
           cursoId={cursoId}
-          onCerrar={() => setCerrando(false)}
+          onCerrar={() => {
+            setCerrando(false);
+            cargar();
+          }}
           onListo={() => {
             setCerrando(false);
             cargar();
@@ -217,7 +229,10 @@ export const CalendarioCurso: React.FC = () => {
           periodoId={reabrible.id}
           nombre={reabrible.nombre}
           cursoId={cursoId}
-          onCerrar={() => setDeshaciendo(false)}
+          onCerrar={() => {
+            setDeshaciendo(false);
+            cargar();
+          }}
           onListo={() => {
             setDeshaciendo(false);
             cargar();

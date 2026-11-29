@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarioCurso } from './CalendarioCurso';
@@ -87,6 +87,28 @@ describe('CalendarioCurso', () => {
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Deshacer cierre' }));
     expect(api.reabrirPeriodo).toHaveBeenLastCalledWith('p1', 'mala');
     expect(api.sincronizarEstudiantes).toHaveBeenCalledWith('c1');
+  });
+
+  it('si el semestre cambió en otro lado, al cerrar la ventana o volver a la pestaña se actualiza', async () => {
+    const periodo = { id: 'p1', curso_id: 'c1', nombre: 'Primer semestre', inicio: enDias(-120), fin: enDias(-2) };
+    api.obtenerCalendario
+      .mockResolvedValueOnce({ periodos: [{ ...periodo, cerrado: true, reabrible_hasta: new Date(Date.now() + 86_400_000).toISOString() }], fechas: [] })
+      .mockResolvedValue({ periodos: [{ ...periodo, cerrado: false, reabrible_hasta: null }], fechas: [] });
+    api.reabrirPeriodo.mockRejectedValue(new Error('Este semestre ya está abierto.'));
+    render(<CalendarioCurso />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Deshacer cierre' }));
+    const dialogo = screen.getByRole('dialog');
+    await userEvent.type(within(dialogo).getByLabelText('Tu contraseña'), 'clave-de-prueba');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Deshacer cierre' }));
+    await userEvent.click(await within(dialogo).findByRole('button', { name: 'Cancelar' }));
+
+    expect(await screen.findByRole('button', { name: 'Cerrar semestre' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Deshacer cierre' })).not.toBeInTheDocument();
+
+    const antes = api.obtenerCalendario.mock.calls.length;
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(api.obtenerCalendario.mock.calls.length).toBeGreaterThan(antes));
   });
 
   it('el revisor ve el calendario pero no puede cerrar ni agregar', async () => {

@@ -109,7 +109,7 @@ class CursoController extends Controller
         [$modelo, $bajas] = DB::transaction(function () use ($periodo, $datos, $request) {
             $modelo = Periodo::lockForUpdate()->findOrFail($periodo);
             if ($modelo->cerrado_en) {
-                throw ValidationException::withMessages(['periodo' => 'Este periodo ya está cerrado.']);
+                throw ValidationException::withMessages(['periodo' => 'Este semestre ya estaba cerrado. Cierra esta ventana para ver el estado actual.']);
             }
             $bajas = Estudiante::where('curso_id', $modelo->curso_id)
                 ->where('activo', true)
@@ -139,7 +139,7 @@ class CursoController extends Controller
         [$modelo, $vuelven] = DB::transaction(function () use ($periodo, $request) {
             $modelo = Periodo::lockForUpdate()->findOrFail($periodo);
             $error = match (true) {
-                ! $modelo->cerrado_en => 'Este periodo no está cerrado.',
+                ! $modelo->cerrado_en => 'Este semestre ya está abierto: no hay cierre que deshacer. Cierra esta ventana para ver el estado actual.',
                 ! $modelo->reabribleHasta() => 'Ya pasaron los '.Periodo::DIAS_PARA_DESHACER.' días para deshacer este cierre.',
                 Periodo::where('curso_id', $modelo->curso_id)->where('cerrado_en', '>', $modelo->cerrado_en)->exists() => 'Solo se puede deshacer el último cierre del curso.',
                 default => null,
