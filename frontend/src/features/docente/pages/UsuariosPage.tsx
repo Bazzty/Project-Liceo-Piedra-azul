@@ -1,9 +1,254 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Copy, Printer, ShieldAlert } from 'lucide-react';
+import {
+  cambiarActivo,
+  crearUsuario,
+  listarUsuarios,
+  restablecerClave,
+  type UsuarioAdministrado,
+  type UsuarioConClave,
+} from '@/api/servidor';
 import { AdminLayout } from '@/features/docente/AdminLayout';
+import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
+import { InformeDeClaves, type ClaveGenerada } from '@/features/docente/components/InformeDeClaves';
+import { useAuthStore } from '@/shared/store/useAuthStore';
+import { Button } from '@/shared/ui';
 
-/** Cuentas del personal (solo administración). Pantalla provisoria: la lista y el alta llegan en otro paso. */
-export const UsuariosPage: React.FC = () => (
-  <AdminLayout activeSection="usuarios">
-    <h1 className="font-display text-3xl font-semibold tracking-tight">Cuentas del personal</h1>
-  </AdminLayout>
-);
+const ETIQUETA_ROL = { admin: 'Administración', docente: 'Docente', revisor: 'Revisor' } as const;
+const CAMPO = 'min-h-12 w-full rounded-control border border-borderStrong bg-surface px-4 text-base text-primary focus-visible:border-brand';
+const ACCION_FILA =
+  'min-h-10 px-3 rounded-control border border-borderStrong text-xs font-semibold text-primary cursor-pointer hover:border-brand';
+
+const mensajeDe = (e: unknown, porDefecto: string) => (e instanceof Error && e.message ? e.message : porDefecto);
+
+/**
+ * Cuentas del personal (solo administración). Las claves temporales viven únicamente en el estado de esta página:
+ * no se guardan en ningún almacenamiento y se pierden al salir, por eso se avisa antes de irse sin descargar el informe.
+ */
+export const UsuariosPage: React.FC = () => {
+  const miId = useAuthStore((s) => s.user?.id);
+  const [usuarios, setUsuarios] = useState<UsuarioAdministrado[] | null>(null);
+  const [errorLista, setErrorLista] = useState('');
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [rol, setRol] = useState<'docente' | 'revisor'>('docente');
+  const [error, setError] = useState('');
+  const [trabajando, setTrabajando] = useState(false);
+  const [claves, setClaves] = useState<ClaveGenerada[]>([]);
+  const [reciente, setReciente] = useState<ClaveGenerada | null>(null);
+  const [informeDescargado, setInformeDescargado] = useState(false);
+
+  useEffect(() => {
+    let vigente = true;
+    listarUsuarios()
+      .then((lista) => vigente && setUsuarios(lista))
+      .catch((e: unknown) => vigente && setErrorLista(mensajeDe(e, 'No se pudieron cargar las cuentas.')));
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  // Con claves que nadie ha impreso, el navegador pregunta antes de cerrar o recargar.
+  const sinImprimir = claves.length > 0 && !informeDescargado;
+  useEffect(() => {
+    if (!sinImprimir) return;
+    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [sinImprimir]);
+
+  const registrarClave = ({ usuario, clave }: UsuarioConClave) => {
+    const nueva: ClaveGenerada = { id: usuario.id, nombre: usuario.nombre, email: usuario.email, rol: ETIQUETA_ROL[usuario.rol], clave };
+    // Restablecer deja sin efecto la clave anterior de la misma cuenta.
+    setClaves((previas) => [...previas.filter((c) => c.id !== usuario.id), nueva]);
+    setReciente(nueva);
+    setInformeDescargado(false);
+  };
+
+  const reemplazar = (u: UsuarioAdministrado) => setUsuarios((lista) => (lista ?? []).map((x) => (x.id === u.id ? u : x)));
+
+  const crear = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (trabajando) return;
+    if (!nombre.trim() || !email.trim()) {
+      setError('Escribe el nombre y el correo.');
+      return;
+    }
+    setError('');
+    setTrabajando(true);
+    try {
+      const creada = await crearUsuario({ nombre: nombre.trim(), email: email.trim(), rol });
+      registrarClave(creada);
+      setUsuarios((lista) => [...(lista ?? []), creada.usuario]);
+      setNombre('');
+      setEmail('');
+    } catch (err) {
+      setError(mensajeDe(err, 'No se pudo crear la cuenta.'));
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  const restablecer = async (u: UsuarioAdministrado) => {
+    if (!window.confirm(`Se creará una clave temporal nueva para ${u.nombre}. La anterior dejará de funcionar. ¿Continuar?`)) return;
+    setError('');
+    try {
+      const r = await restablecerClave(u.id);
+      registrarClave(r);
+      reemplazar(r.usuario);
+    } catch (err) {
+      setError(mensajeDe(err, 'No se pudo restablecer la clave.'));
+    }
+  };
+
+  const alternarActivo = async (u: UsuarioAdministrado) => {
+    const pregunta = u.activo
+      ? `${u.nombre} no podrá ingresar mientras la cuenta esté desactivada. ¿Desactivar?`
+      : `${u.nombre} podrá volver a ingresar. ¿Activar la cuenta?`;
+    if (!window.confirm(pregunta)) return;
+    setError('');
+    try {
+      reemplazar(await cambiarActivo(u.id, !u.activo));
+    } catch (err) {
+      setError(mensajeDe(err, 'No se pudo cambiar la cuenta.'));
+    }
+  };
+
+  const descargarInforme = () => {
+    window.print();
+    setInformeDescargado(true);
+  };
+
+  const puedeCopiar = typeof navigator !== 'undefined' && Boolean(navigator.clipboard);
+
+  return (
+    <AdminLayout activeSection="usuarios">
+      <div className="print:hidden flex flex-col gap-5">
+        <EncabezadoPagina
+          etiqueta="Administración"
+          titulo="Cuentas del personal"
+          descripcion="Crea las cuentas de docentes y revisores. Cada persona recibe una clave temporal y la cambia al primer ingreso."
+          acciones={
+            <Button size="lg" onClick={descargarInforme} disabled={claves.length === 0}>
+              <Printer className="w-5 h-5" aria-hidden /> Descargar informe de claves (PDF)
+            </Button>
+          }
+        />
+
+        {error && (
+          <p role="alert" className="rounded-control border border-statusDanger bg-statusDanger-bg px-4 py-3 text-sm font-semibold text-statusDanger">
+            {error}
+          </p>
+        )}
+
+        {reciente && (
+          <div role="status" className="rounded-control border border-statusOk bg-statusOk-bg px-4 py-3 flex flex-wrap items-center gap-3">
+            <p className="flex-1 min-w-0 text-sm text-primary">
+              Clave temporal de <strong>{reciente.nombre}</strong>:{' '}
+              <span className="font-mono text-lg font-bold tracking-wider">{reciente.clave}</span>
+            </p>
+            {puedeCopiar && (
+              <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard.writeText(reciente.clave)}>
+                <Copy className="w-4 h-4" aria-hidden /> Copiar
+              </Button>
+            )}
+          </div>
+        )}
+
+        {claves.length > 0 && (
+          <div className="flex items-start gap-3 rounded-control border border-statusInfo bg-statusInfo-bg px-4 py-3 text-statusInfo">
+            <ShieldAlert className="w-5 h-5 mt-0.5 shrink-0" aria-hidden />
+            <p className="text-sm leading-relaxed">Las claves no se podrán ver de nuevo: descarga el informe antes de salir.</p>
+          </div>
+        )}
+
+        <Hoja aria-labelledby="titulo-crear">
+          <h2 id="titulo-crear" className="font-display text-2xl font-semibold text-primary">Crear cuenta</h2>
+          <form onSubmit={(e) => void crear(e)} noValidate className="mt-3 grid gap-4 md:grid-cols-[1fr_1fr_12rem_auto] items-end">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="cuenta-nombre" className="text-sm font-semibold">Nombre</label>
+              <input id="cuenta-nombre" type="text" autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className={CAMPO} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="cuenta-correo" className="text-sm font-semibold">Correo electrónico</label>
+              <input id="cuenta-correo" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={CAMPO} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="cuenta-rol" className="text-sm font-semibold">Rol</label>
+              <select id="cuenta-rol" value={rol} onChange={(e) => setRol(e.target.value as 'docente' | 'revisor')} className={CAMPO}>
+                <option value="docente">Docente</option>
+                <option value="revisor">Revisor</option>
+              </select>
+            </div>
+            <Button type="submit" size="lg" loading={trabajando}>Crear cuenta</Button>
+          </form>
+        </Hoja>
+
+        <Hoja aria-labelledby="titulo-cuentas">
+          <h2 id="titulo-cuentas" className="font-display text-2xl font-semibold text-primary">Cuentas</h2>
+          {errorLista && <p role="alert" className="mt-2 text-sm font-semibold text-statusDanger">{errorLista}</p>}
+          {usuarios === null && !errorLista && <p className="mt-2 text-sm text-secondary">Cargando cuentas…</p>}
+          {usuarios && (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Cuentas del personal</caption>
+                <thead>
+                  <tr className="text-secondary">
+                    <th scope="col" className="py-2 pr-3">Nombre</th>
+                    <th scope="col" className="py-2 pr-3">Correo</th>
+                    <th scope="col" className="py-2 pr-3">Rol</th>
+                    <th scope="col" className="py-2 pr-3">Estado</th>
+                    <th scope="col" className="py-2">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usuarios.map((u) => (
+                    <tr key={u.id} className="border-t border-borderCustom">
+                      <th scope="row" className="py-2.5 pr-3 font-semibold text-primary">{u.nombre}</th>
+                      <td className="py-2.5 pr-3">{u.email}</td>
+                      <td className="py-2.5 pr-3">{ETIQUETA_ROL[u.rol]}</td>
+                      <td className="py-2.5 pr-3">
+                        {u.activo ? 'Activa' : 'Desactivada'}
+                        {u.debeCambiarClave && <span className="block text-xs text-secondary">Clave temporal pendiente</span>}
+                      </td>
+                      <td className="py-2.5">
+                        {u.id !== miId && (
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" className={ACCION_FILA} onClick={() => void restablecer(u)} aria-label={`Restablecer clave de ${u.nombre}`}>
+                              Restablecer clave
+                            </button>
+                            <button type="button" className={ACCION_FILA} onClick={() => void alternarActivo(u)} aria-label={`${u.activo ? 'Desactivar' : 'Activar'} a ${u.nombre}`}>
+                              {u.activo ? 'Desactivar' : 'Activar'}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Hoja>
+
+        {claves.length > 0 && (
+          <Hoja aria-labelledby="titulo-claves">
+            <h2 id="titulo-claves" className="font-display text-2xl font-semibold text-primary">Claves generadas en esta sesión</h2>
+            <ul className="mt-2">
+              {claves.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 border-t border-borderCustom text-sm">
+                  <span className="font-semibold text-primary">{c.nombre}</span>
+                  <span className="text-secondary">{c.email}</span>
+                  <span className="text-secondary">{c.rol}</span>
+                  <span className="font-mono text-base font-bold tracking-wider">{c.clave}</span>
+                </li>
+              ))}
+            </ul>
+          </Hoja>
+        )}
+      </div>
+
+      <InformeDeClaves claves={claves} />
+    </AdminLayout>
+  );
+};

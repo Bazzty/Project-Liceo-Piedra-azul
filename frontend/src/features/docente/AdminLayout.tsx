@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, CreditCard, Gauge, GraduationCap, LayoutGrid, ListChecks, Menu, MessageSquare, Users, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, CreditCard, KeyRound, Gauge, GraduationCap, LayoutGrid, ListChecks, Menu, MessageSquare, Users, X, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { BotonHablar } from '@/shared/components/BotonHablar';
@@ -18,6 +18,7 @@ const NAV_ITEMS: { id: AdminSection; icono: LucideIcon; etiqueta: string; ruta: 
   { id: 'tarjetas', icono: CreditCard, etiqueta: 'Tarjetas de acceso', ruta: ROUTES.profesorTarjetas },
   { id: 'aula', icono: Gauge, etiqueta: 'Control de aula', ruta: ROUTES.profesorAula },
   { id: 'tablero', icono: MessageSquare, etiqueta: 'Tablero de comunicaciones', ruta: ROUTES.profesorTablero },
+  { id: 'usuarios', icono: KeyRound, etiqueta: 'Cuentas', ruta: ROUTES.profesorUsuarios },
 ];
 
 interface AdminLayoutProps {
@@ -85,7 +86,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
           </div>
 
           <nav aria-label="Secciones del panel docente" className="px-3 flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => item.id !== 'usuarios' || user?.role === 'admin').map((item) => {
               const activo = item.id === activeSection;
               return (
                 <button
