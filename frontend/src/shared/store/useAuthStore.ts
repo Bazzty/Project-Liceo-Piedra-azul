@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { olvidarSesionDelServidor } from '@/api/servidor';
 
-export type Role = 'docente' | 'estudiante' | null;
+export type Role = 'admin' | 'docente' | 'revisor' | 'estudiante' | null;
 export type SessionType = 'aula' | 'casa' | null;
 
 /** Dónde está el niño según cómo entró: en el aula del liceo o en casa. Es lo que queda en su registro. */
@@ -11,7 +11,9 @@ export interface User {
   id: string;
   nombre: string;
   email: string;
-  role: string;
+  role: Exclude<Role, null>;
+  /** La cuenta tiene una contraseña temporal: debe cambiarla antes de usar el panel. */
+  debeCambiarClave: boolean;
 }
 
 export interface AuthState {
@@ -33,7 +35,9 @@ export interface AuthState {
   desactivarSesionAula: () => void;
   checkClassroomStatus: () => void;
   checkSessionTimeout: () => void;
-  login: (userData?: User) => void;
+  login: (userData: User) => void;
+  /** La contraseña ya se cambió: el panel deja de pedirla. */
+  marcarClaveCambiada: () => void;
   logout: () => void;
   openSessionExpiredModal: () => void;
   closeSessionExpiredModal: () => void;
@@ -43,14 +47,31 @@ const getStoredSessionStatus = (): boolean => {
   return localStorage.getItem('isClassroomSessionActive') === 'true';
 };
 
+const getStoredSessionExpiry = (): string | null => localStorage.getItem('classroomSessionExpiry');
+
+/** Lee la sesión de aula guardada. Si figura activa pero ya venció (o no tiene una fecha válida), la deja desactivada y limpia localStorage: así una recarga de la página no revive una sesión que ya terminó. */
+const leerSesionAulaGuardada = (): { activa: boolean; expiry: string | null } => {
+  if (!getStoredSessionStatus()) return { activa: false, expiry: null };
+  const expiry = getStoredSessionExpiry();
+  const vence = expiry ? Date.parse(expiry) : NaN;
+  if (Number.isNaN(vence) || Date.now() > vence) {
+    localStorage.setItem('isClassroomSessionActive', 'false');
+    localStorage.removeItem('classroomSessionExpiry');
+    return { activa: false, expiry: null };
+  }
+  return { activa: true, expiry };
+};
+
+const sesionAulaInicial = leerSesionAulaGuardada();
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   activeStudentId: null,
   supervision: false,
   role: null,
   sessionType: null,
-  user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' },
-  isClassroomSessionActive: getStoredSessionStatus(),
-  classroomSessionExpiry: null,
+  user: null,
+  isClassroomSessionActive: sesionAulaInicial.activa,
+  classroomSessionExpiry: sesionAulaInicial.expiry,
   isSessionExpiredModalOpen: false,
   setActiveStudentId: (studentId) => set({ activeStudentId: studentId }),
   iniciarSupervision: (alumnoId) => set({ activeStudentId: alumnoId, supervision: true, sessionType: 'aula' }),
@@ -77,21 +98,24 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     });
   },
   checkClassroomStatus: () => {
-    set({ isClassroomSessionActive: getStoredSessionStatus() });
+    const activa = getStoredSessionStatus();
+    set({ isClassroomSessionActive: activa, classroomSessionExpiry: activa ? getStoredSessionExpiry() : null });
   },
   checkSessionTimeout: () => {
     const { classroomSessionExpiry, isClassroomSessionActive, desactivarSesionAula } = get();
     if (isClassroomSessionActive && classroomSessionExpiry) {
-      if (new Date().toISOString() > classroomSessionExpiry) {
+      if (Date.now() > Date.parse(classroomSessionExpiry)) {
         desactivarSesionAula();
+        // Al vencer el tiempo (no al cerrarla la docente) sale el aviso «Sesión de Aula Finalizada».
+        set({ isSessionExpiredModalOpen: true });
       }
     }
   },
   login: (userData) => {
-    set({
-      user: userData || { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' },
-      role: 'docente',
-    });
+    set({ user: userData, role: userData.role });
+  },
+  marcarClaveCambiada: () => {
+    set((estado) => (estado.user ? { user: { ...estado.user, debeCambiarClave: false } } : {}));
   },
   logout: () => {
     olvidarSesionDelServidor();

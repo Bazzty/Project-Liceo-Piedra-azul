@@ -1,7 +1,7 @@
 import React from 'react';
 import { MuestraComponentes } from '@/features/muestra/MuestraComponentes';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { RequireAlumno, RequireDocente, RequireSesionAula } from './guards';
+import { RequireAdmin, RequireAlumno, RequirePersonal, RequireSesionAula } from './guards';
 import { ROUTES } from './routes';
 import { LoginProfesorView } from '@/features/acceso/pages/LoginProfesorView';
 import { LoginAlumnoCasaView } from '@/features/acceso/pages/LoginAlumnoCasaView';
@@ -22,6 +22,8 @@ import { AdminDashboard } from '@/features/docente/pages/AdminDashboard';
 import { CuentosPage } from '@/features/docente/pages/CuentosPage';
 import { TarjetasPage } from '@/features/docente/pages/TarjetasPage';
 import { EstudiantesPage } from '@/features/docente/pages/EstudiantesPage';
+import { CambiarClavePage } from '@/features/docente/pages/CambiarClavePage';
+import { UsuariosPage } from '@/features/docente/pages/UsuariosPage';
 import { TableroPage } from '@/features/docente/pages/TableroPage';
 import { TableroGlobal } from '@/features/tablero/components/TableroGlobal';
 
@@ -35,7 +37,7 @@ export const App: React.FC = () => (
     <Route path={ROUTES.aulaEspera} element={<EsperaAulaView />} />
 
     {/* Docente */}
-    <Route element={<RequireDocente />}>
+    <Route element={<RequirePersonal />}>
       <Route path={ROUTES.profesorAula} element={<ControlAulaView />} />
       <Route path={ROUTES.profesorPanel} element={<AdminDashboard />} />
       <Route path={ROUTES.profesorEstudiantes} element={<EstudiantesPage />} />
@@ -45,6 +47,10 @@ export const App: React.FC = () => (
       <Route path={ROUTES.profesorCuentos} element={<CuentosPage />} />
       <Route path={ROUTES.profesorTarjetas} element={<TarjetasPage />} />
       <Route path={ROUTES.profesorTablero} element={<TableroPage />} />
+      <Route path={ROUTES.profesorCambiarClave} element={<CambiarClavePage />} />
+      <Route element={<RequireAdmin />}>
+        <Route path={ROUTES.profesorUsuarios} element={<UsuariosPage />} />
+      </Route>
     </Route>
 
     {/* Aula */}

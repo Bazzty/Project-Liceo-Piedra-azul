@@ -56,14 +56,45 @@ export const olvidarSesionDelServidor = () => {
   if (token) revocarToken(token);
 };
 
-let inicioEnCurso: Promise<boolean> | null = null;
+export type RolDeUsuario = 'admin' | 'docente' | 'revisor';
+
+export interface UsuarioDelServidor {
+  id: string;
+  nombre: string;
+  email: string;
+  rol: RolDeUsuario;
+  debeCambiarClave: boolean;
+}
+
+export type ResultadoDeIngreso =
+  | { ok: true; usuario: UsuarioDelServidor }
+  | { ok: false; motivo: 'credenciales' | 'sin-conexion' | 'demasiados' };
+
+interface UsuarioCrudo {
+  id: number | string;
+  nombre: string;
+  email: string;
+  rol: RolDeUsuario;
+  activo?: boolean;
+  debe_cambiar_clave?: boolean;
+}
+
+const aUsuario = (u: UsuarioCrudo): UsuarioDelServidor => ({
+  id: String(u.id),
+  nombre: u.nombre,
+  email: u.email,
+  rol: u.rol,
+  debeCambiarClave: Boolean(u.debe_cambiar_clave),
+});
+
+let inicioEnCurso: Promise<unknown> | null = null;
 
 /**
- * Inicia sesión en el servidor sin molestar: devuelve false si no hay servidor o las credenciales no sirven.
- * Si la docente pide un audio antes de que termine, `generarAudio` espera este inicio en vez de decir que no hay sesión.
+ * Inicia sesión en el servidor: él decide si las credenciales sirven y qué rol tiene la cuenta.
+ * Si la docente pide un audio antes de que termine, `pedirConSesion` espera este inicio en vez de decir que no hay sesión.
  * Parte de cero: el token anterior, si había, se revoca para que no quede vivo sin que nadie lo tenga.
  */
-export function iniciarSesionEnServidor(email: string, password: string): Promise<boolean> {
+export function iniciarSesionEnServidor(email: string, password: string): Promise<ResultadoDeIngreso> {
   olvidarSesionDelServidor();
   const inicio = pedirSesion(email, password, turnoDeSesion).finally(() => {
     if (inicioEnCurso === inicio) inicioEnCurso = null;
@@ -72,23 +103,27 @@ export function iniciarSesionEnServidor(email: string, password: string): Promis
   return inicio;
 }
 
-async function pedirSesion(email: string, password: string, turno: number): Promise<boolean> {
+async function pedirSesion(email: string, password: string, turno: number): Promise<ResultadoDeIngreso> {
   try {
     const respuesta = await fetch(`${BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    if (!respuesta.ok) return false;
-    const { token } = (await respuesta.json()) as { token?: string };
+    if (respuesta.status === 401 || respuesta.status === 422) return { ok: false, motivo: 'credenciales' };
+    if (respuesta.status === 429) return { ok: false, motivo: 'demasiados' };
+    if (!respuesta.ok) return { ok: false, motivo: 'sin-conexion' };
+    // Sin proxy, /api devuelve el index.html con 200: no es JSON ni trae token.
+    const datos = (await respuesta.json().catch(() => null)) as { token?: string; usuario?: UsuarioCrudo } | null;
+    if (!datos?.token || !datos.usuario) return { ok: false, motivo: 'sin-conexion' };
     if (turno !== turnoDeSesion) {
-      if (token) revocarToken(token);
-      return false;
+      revocarToken(datos.token);
+      return { ok: false, motivo: 'sin-conexion' };
     }
-    guardarToken(token ?? null);
-    return Boolean(token);
+    guardarToken(datos.token);
+    return { ok: true, usuario: aUsuario(datos.usuario) };
   } catch {
-    return false;
+    return { ok: false, motivo: 'sin-conexion' };
   }
 }
 
@@ -110,15 +145,20 @@ interface Accion {
   fallo: string;
   /** Mensaje cuando el servidor dice que se pidió demasiado (429). */
   demasiado: string;
+  /** Quién sí puede, para el mensaje de 403 (por omisión, docentes). */
+  soloPara?: string;
 }
 
+type Metodo = 'GET' | 'POST' | 'PATCH';
+
 /** Hace una petición con la sesión de la docente. Laravel responde en inglés a un 403 o 429, así que no se muestra tal cual. */
-async function pedirConSesion<T extends object>(
+async function pedirConSesion<T>(
   ruta: string,
-  cuerpo: object,
+  cuerpo: object | undefined,
   accion: Accion,
   esValida: (r: T) => boolean,
   senal?: AbortSignal,
+  metodo: Metodo = 'POST',
 ): Promise<T> {
   await inicioEnCurso;
   const token = leerToken();
@@ -127,9 +167,13 @@ async function pedirConSesion<T extends object>(
   let respuesta: Response;
   try {
     respuesta = await fetch(`${BASE}${ruta}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(cuerpo),
+      method: metodo,
+      headers: {
+        ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
       signal: senal,
     });
   } catch {
@@ -142,20 +186,25 @@ async function pedirConSesion<T extends object>(
     throw new ErrorDeServidor('Tu sesión con el servidor venció. Vuelve a ingresar.', 401);
   }
   if (!respuesta.ok) {
-    const { message } = ((await respuesta.json().catch(() => null)) ?? {}) as { message?: string };
-    const propio = CON_MENSAJE_PROPIO.has(respuesta.status) ? message : undefined;
+    const { message, errors } = ((await respuesta.json().catch(() => null)) ?? {}) as {
+      message?: string;
+      errors?: Record<string, string[]>;
+    };
+    const primero = errors ? Object.values(errors).flat()[0] : undefined;
+    const propio = CON_MENSAJE_PROPIO.has(respuesta.status) ? (primero ?? message) : undefined;
     const porEstado: Record<number, string> = {
-      403: `Tu cuenta no puede ${accion.nombre}: es solo para docentes.`,
+      403: `Tu cuenta no puede ${accion.nombre}: es solo para ${accion.soloPara ?? 'docentes'}.`,
       429: accion.demasiado,
     };
     const generico = respuesta.status >= 500 ? 'El servidor tuvo un problema. Intenta de nuevo.' : accion.fallo;
     throw new ErrorDeServidor(porEstado[respuesta.status] ?? propio ?? generico, respuesta.status);
   }
 
+  if (respuesta.status === 204) return undefined as T;
   // Sin proxy (p. ej. un servidor estático), /api devuelve el index.html con 200: no es una respuesta de la API.
   const datos = (await respuesta.json().catch(() => null)) as T | null;
   if (senal?.aborted) throw new DOMException('Cancelado', 'AbortError');
-  if (!datos || !esValida(datos)) {
+  if (datos === null || !esValida(datos)) {
     throw new ErrorDeServidor('El servidor no respondió como se esperaba. Revisa que esté encendido.', 502);
   }
   return datos;
@@ -222,3 +271,81 @@ export const calentarIaDeCuentos = (): void => {
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
   }).catch(() => undefined);
 };
+
+const DEMASIADO = 'Demasiados intentos. Espera un minuto y vuelve a intentar.';
+
+/** Cambia la contraseña de la cuenta que tiene la sesión abierta. */
+export const cambiarClave = (actual: string, nueva: string, confirmacion: string): Promise<void> =>
+  pedirConSesion<void>(
+    '/auth/cambiar-clave',
+    { actual, nueva, nueva_confirmation: confirmacion },
+    { nombre: 'cambiar la contraseña', fallo: 'No se pudo cambiar la contraseña.', demasiado: DEMASIADO, soloPara: 'el personal' },
+    () => true,
+  );
+
+export interface UsuarioAdministrado extends UsuarioDelServidor {
+  activo: boolean;
+}
+
+export interface UsuarioConClave {
+  usuario: UsuarioAdministrado;
+  /** Contraseña temporal: el servidor la entrega una sola vez. */
+  clave: string;
+}
+
+const aAdministrado = (u: UsuarioCrudo): UsuarioAdministrado => ({ ...aUsuario(u), activo: u.activo !== false });
+
+const conClave = ({ usuario, clave }: { usuario: UsuarioCrudo; clave: string }): UsuarioConClave => ({
+  usuario: aAdministrado(usuario),
+  clave,
+});
+
+const accionDeCuentas = (nombre: string, fallo: string): Accion => ({ nombre, fallo, demasiado: DEMASIADO, soloPara: 'administración' });
+
+/** Solo administración: todas las cuentas del personal. */
+export const listarUsuarios = async (): Promise<UsuarioAdministrado[]> => {
+  const lista = await pedirConSesion<UsuarioCrudo[]>(
+    '/usuarios',
+    undefined,
+    accionDeCuentas('ver las cuentas', 'No se pudieron cargar las cuentas.'),
+    Array.isArray,
+    undefined,
+    'GET',
+  );
+  return lista.map(aAdministrado);
+};
+
+/** Solo administración: crea una cuenta de docente o revisor con una contraseña temporal. */
+export const crearUsuario = async (datos: { nombre: string; email: string; rol: 'docente' | 'revisor' }): Promise<UsuarioConClave> =>
+  conClave(
+    await pedirConSesion<{ usuario: UsuarioCrudo; clave: string }>(
+      '/usuarios',
+      datos,
+      accionDeCuentas('crear cuentas', 'No se pudo crear la cuenta.'),
+      (r) => Boolean(r.usuario && r.clave),
+    ),
+  );
+
+/** Solo administración: genera una contraseña temporal nueva para la cuenta. */
+export const restablecerClave = async (id: string): Promise<UsuarioConClave> =>
+  conClave(
+    await pedirConSesion<{ usuario: UsuarioCrudo; clave: string }>(
+      `/usuarios/${encodeURIComponent(id)}/restablecer-clave`,
+      {},
+      accionDeCuentas('restablecer contraseñas', 'No se pudo restablecer la contraseña.'),
+      (r) => Boolean(r.usuario && r.clave),
+    ),
+  );
+
+/** Solo administración: activa o desactiva una cuenta. */
+export const cambiarActivo = async (id: string, activo: boolean): Promise<UsuarioAdministrado> =>
+  aAdministrado(
+    await pedirConSesion<UsuarioCrudo>(
+      `/usuarios/${encodeURIComponent(id)}`,
+      { activo },
+      accionDeCuentas('cambiar cuentas', 'No se pudo cambiar la cuenta.'),
+      (u) => Boolean(u.id),
+      undefined,
+      'PATCH',
+    ),
+  );

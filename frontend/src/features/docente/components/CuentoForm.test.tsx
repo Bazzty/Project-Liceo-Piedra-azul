@@ -48,7 +48,7 @@ const renderForm = () => render(<CuentoForm cuento={cuento} onGuardado={vi.fn()}
 
 describe('CuentoForm: audio del cuento', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false } });
     actualizarCuento.mockReset();
     generarAudio.mockReset();
     generarAudio.mockImplementation(async (texto: string) => ({ url: `/audio-generado/${texto.length}.mp3`, voz: 'elevenlabs', enCache: false, respaldo: false }));
@@ -91,7 +91,7 @@ describe('CuentoForm: audio del cuento', () => {
 
 describe('CuentoForm: casos de borde del audio', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false } });
     generarAudio.mockReset();
     generarAudio.mockImplementation(async (texto: string) => ({ url: `/audio-generado/${texto.length}.mp3`, voz: 'elevenlabs', enCache: false, respaldo: false }));
   });
@@ -195,7 +195,7 @@ describe('CuentoForm: casos de borde del audio', () => {
   });
 
   it('el revisor no ve el botón de generar audio', () => {
-    useAuthStore.setState({ user: { id: 'rev-1', nombre: 'Revisor PIE', email: 'revisor@piedraazul.cl', role: 'revisor' } });
+    useAuthStore.setState({ user: { id: 'u-2', nombre: 'Revisor PIE', email: 'revisor@piedraazul.cl', role: 'revisor', debeCambiarClave: false } });
 
     render(<CuentoForm cuento={cuento} onGuardado={vi.fn()} onCancelar={vi.fn()} />);
 
@@ -213,7 +213,7 @@ describe('CuentoForm: crear con IA', () => {
   const renderNuevo = () => render(<CuentoForm onGuardado={vi.fn()} onCancelar={vi.fn()} />);
 
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false } });
     generarCuentoConIa.mockReset();
     generarCuentoConIa.mockResolvedValue(borrador);
     listarPictogramas.mockReset();
@@ -489,14 +489,14 @@ describe('CuentoForm: crear con IA', () => {
   });
 
   it('no se ofrece al revisor, que solo valida cuentos', () => {
-    useAuthStore.setState({ user: { id: 'rev-1', nombre: 'Revisora', email: 'rev@piedraazul.cl', role: 'revisor' } });
+    useAuthStore.setState({ user: { id: 'u-2', nombre: 'Revisora', email: 'rev@piedraazul.cl', role: 'revisor', debeCambiarClave: false } });
     renderNuevo();
 
     expect(screen.queryByRole('button', { name: /Crear borrador/ })).not.toBeInTheDocument();
   });
 
   it('al abrir un cuento nuevo como revisor no carga el modelo de la IA', () => {
-    useAuthStore.setState({ user: { id: 'rev-1', nombre: 'Revisora', email: 'rev@piedraazul.cl', role: 'revisor' } });
+    useAuthStore.setState({ user: { id: 'u-2', nombre: 'Revisora', email: 'rev@piedraazul.cl', role: 'revisor', debeCambiarClave: false } });
     calentarIaDeCuentos.mockClear();
     renderNuevo();
 
@@ -506,7 +506,7 @@ describe('CuentoForm: crear con IA', () => {
 
 describe('CuentoForm: guardar', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false } });
     crearCuento.mockReset();
     actualizarCuento.mockReset();
   });

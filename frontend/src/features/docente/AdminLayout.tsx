@@ -7,7 +7,7 @@ import { BotonHablar } from '@/shared/components/BotonHablar';
 import { MarcaPiedra } from '@/features/docente/components/MarcaPiedra';
 import { useThemeStore } from '@/shared/store/useThemeStore';
 
-export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero';
+export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero' | 'usuarios';
 
 const NAV_ITEMS: { id: AdminSection; icono: LucideIcon; etiqueta: string; ruta: string }[] = [
   { id: 'dashboard', icono: LayoutGrid, etiqueta: 'Resumen', ruta: ROUTES.profesorPanel },
@@ -112,8 +112,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
         <div className="px-4 flex flex-col gap-3">
           <div className="pt-4 border-t border-rail-line">
             <p className="text-xs text-rail-muted">Sesión</p>
-            <p className="mt-1 text-base font-medium text-primary truncate">{user?.nombre ?? 'Profesora PIE'}</p>
-            <p className="text-xs text-rail-muted">{user?.role === 'revisor' ? 'Revisor' : 'Docente'} · Kínder A</p>
+            <p className="mt-1 text-base font-medium text-primary truncate">{user?.nombre}</p>
+            <p className="text-xs text-rail-muted">{user?.role === 'admin' ? 'Administración' : user?.role === 'revisor' ? 'Revisor' : 'Docente'}</p>
           </div>
           <button
             type="button"
