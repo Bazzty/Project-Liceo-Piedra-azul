@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Estudiantes del curso. La docente ve y gestiona los de sus cursos; admin y revisor ven todos.
@@ -22,8 +23,13 @@ class EstudianteController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $filtros = $request->validate([
+            'curso_id' => ['sometimes', 'string'],
+            'estado' => ['sometimes', 'in:activos,bajas'],
+        ]);
         $estudiantes = $this->visibles($request->user())
-            ->where('activo', true)
+            ->where('activo', ($filtros['estado'] ?? 'activos') === 'activos')
+            ->when(isset($filtros['curso_id']), fn (Builder $q) => $q->where('curso_id', $filtros['curso_id']))
             ->orderBy('nombre')
             ->orderBy('inicial_apellido')
             ->get();
@@ -34,7 +40,9 @@ class EstudianteController extends Controller
     public function store(Request $request): JsonResponse
     {
         $datos = $this->validar($request, creando: true);
-        $curso = Curso::delAnioPara($request->user());
+        // Sin curso indicado, va al curso del año de quien lo agrega (se crea si no existe).
+        $curso = isset($datos['curso_id']) ? $this->cursoPermitido($request->user(), $datos['curso_id']) : Curso::delAnioPara($request->user());
+        unset($datos['curso_id']);
 
         $estudiante = DB::transaction(function () use ($datos, $curso, $request) {
             $estudiante = Estudiante::create([...$datos, 'curso_id' => $curso->id, 'activo' => true]);
@@ -50,10 +58,21 @@ class EstudianteController extends Controller
     {
         $modelo = $this->visibles($request->user())->findOrFail($estudiante);
         $datos = $this->validar($request, creando: false);
+        if (isset($datos['curso_id'])) {
+            $datos['curso_id'] = $this->cursoPermitido($request->user(), $datos['curso_id'])->id;
+        }
 
         DB::transaction(function () use ($modelo, $datos, $request) {
             $modelo->update($datos);
-            $accion = array_key_exists('activo', $datos) && ! $datos['activo'] ? 'estudiante.desactivar' : 'estudiante.editar';
+            // Un cambio hecho a mano manda: deshacer un cierre de semestre ya no lo toca.
+            if (array_key_exists('activo', $datos) || array_key_exists('curso_id', $datos)) {
+                DB::table('periodo_bajas')->where('estudiante_id', $modelo->id)->delete();
+            }
+            $accion = match (true) {
+                array_key_exists('activo', $datos) && ! $datos['activo'] => 'estudiante.desactivar',
+                array_key_exists('activo', $datos) && $datos['activo'] => 'estudiante.reactivar',
+                default => 'estudiante.editar',
+            };
             $this->registrar($request, $accion, $modelo);
         });
 
@@ -69,6 +88,17 @@ class EstudianteController extends Controller
         }
 
         return $consulta;
+    }
+
+    /** Un curso que la cuenta puede gestionar; si no, se responde como si no existiera. */
+    private function cursoPermitido(User $usuario, string $cursoId): Curso
+    {
+        $curso = Curso::visiblesPara($usuario)->find($cursoId);
+        if (! $curso) {
+            throw ValidationException::withMessages(['curso_id' => 'El curso elegido no existe.']);
+        }
+
+        return $curso;
     }
 
     /** @return array<string, mixed> */
@@ -93,6 +123,7 @@ class EstudianteController extends Controller
             'tema_visual' => ['sometimes', 'in:'.implode(',', self::TEMAS)],
             'personaje' => ['sometimes', 'nullable', 'string', 'max:40'],
             'activo' => $creando ? ['prohibited'] : ['sometimes', 'boolean'],
+            'curso_id' => ['sometimes', 'string'],
         ], [
             'nombre.required' => 'Escribe el nombre.',
             'nombre.max' => 'El nombre no puede pasar de 60 caracteres.',

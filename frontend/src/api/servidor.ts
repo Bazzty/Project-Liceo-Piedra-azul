@@ -149,7 +149,7 @@ interface Accion {
   soloPara?: string;
 }
 
-type Metodo = 'GET' | 'POST' | 'PATCH';
+type Metodo = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 /** Hace una petición con la sesión de la docente. Laravel responde en inglés a un 403 o 429, así que no se muestra tal cual. */
 async function pedirConSesion<T>(
@@ -366,10 +366,10 @@ export interface EstudianteDelServidor {
 
 const accionDeEstudiantes = (nombre: string, fallo: string): Accion => ({ nombre, fallo, demasiado: DEMASIADO, soloPara: 'docentes' });
 
-/** Estudiantes activos que la cuenta puede ver (la docente, los de sus cursos). */
-export const listarEstudiantes = (): Promise<EstudianteDelServidor[]> =>
+/** Estudiantes que la cuenta puede ver (la docente, los de sus cursos): activos o dados de baja, de un curso o de todos. */
+export const listarEstudiantes = (filtro: { cursoId?: string; estado?: 'activos' | 'bajas' } = {}): Promise<EstudianteDelServidor[]> =>
   pedirConSesion<EstudianteDelServidor[]>(
-    '/estudiantes',
+    `/estudiantes?${new URLSearchParams({ ...(filtro.cursoId ? { curso_id: filtro.cursoId } : {}), ...(filtro.estado ? { estado: filtro.estado } : {}) })}`,
     undefined,
     accionDeEstudiantes('ver los estudiantes', 'No se pudieron cargar los estudiantes.'),
     Array.isArray,
@@ -378,10 +378,118 @@ export const listarEstudiantes = (): Promise<EstudianteDelServidor[]> =>
   );
 
 /** Agrega un estudiante al curso de la docente. */
-export const crearEstudiante = (datos: { nombre: string; inicial_apellido?: string }): Promise<EstudianteDelServidor> =>
+export const crearEstudiante = (datos: { nombre: string; inicial_apellido?: string; curso_id?: string }): Promise<EstudianteDelServidor> =>
   pedirConSesion<EstudianteDelServidor>(
     '/estudiantes',
     datos,
     accionDeEstudiantes('agregar estudiantes', 'No se pudo agregar al estudiante.'),
     (e) => Boolean(e.id),
+  );
+
+/** Da de baja (o reactiva) a un estudiante. No se borra: su historial queda. */
+export const cambiarEstadoEstudiante = (id: string, activo: boolean): Promise<EstudianteDelServidor> =>
+  pedirConSesion<EstudianteDelServidor>(
+    `/estudiantes/${encodeURIComponent(id)}`,
+    { activo },
+    accionDeEstudiantes(activo ? 'reactivar estudiantes' : 'dar de baja estudiantes', 'No se pudo guardar el cambio.'),
+    (e) => Boolean(e.id),
+    undefined,
+    'PATCH',
+  );
+
+// --- Cursos, periodos (semestres) y fechas importantes ---
+
+export interface CursoDelServidor {
+  id: string;
+  nombre: string;
+  anio: number;
+  docente: { id: string; nombre: string } | null;
+  estudiantes_activos: number;
+}
+
+export interface PeriodoDelServidor {
+  id: string;
+  curso_id: string;
+  nombre: string;
+  /** AAAA-MM-DD */
+  inicio: string;
+  /** AAAA-MM-DD */
+  fin: string;
+  cerrado: boolean;
+  /** Hasta cuándo se puede deshacer el cierre (ISO); null si no se puede. */
+  reabrible_hasta?: string | null;
+}
+
+export interface FechaDelServidor {
+  id: string;
+  curso_id: string;
+  /** AAAA-MM-DD */
+  fecha: string;
+  titulo: string;
+}
+
+export interface CalendarioDelServidor {
+  periodos: PeriodoDelServidor[];
+  fechas: FechaDelServidor[];
+}
+
+const accionDeCursos = (nombre: string, fallo: string): Accion => ({ nombre, fallo, demasiado: DEMASIADO, soloPara: 'docentes' });
+
+export const listarCursos = (): Promise<CursoDelServidor[]> =>
+  pedirConSesion<CursoDelServidor[]>('/cursos', undefined, accionDeCursos('ver los cursos', 'No se pudieron cargar los cursos.'), Array.isArray, undefined, 'GET');
+
+export const crearCurso = (datos: { nombre: string; anio: number }): Promise<CursoDelServidor> =>
+  pedirConSesion<CursoDelServidor>('/cursos', datos, accionDeCursos('crear cursos', 'No se pudo crear el curso.'), (c) => Boolean(c.id));
+
+export const obtenerCalendario = (cursoId: string): Promise<CalendarioDelServidor> =>
+  pedirConSesion<CalendarioDelServidor>(
+    `/cursos/${encodeURIComponent(cursoId)}/calendario`,
+    undefined,
+    accionDeCursos('ver el calendario', 'No se pudo cargar el calendario.'),
+    (c) => Array.isArray(c.periodos) && Array.isArray(c.fechas),
+    undefined,
+    'GET',
+  );
+
+export const crearPeriodo = (cursoId: string, datos: { nombre: string; inicio: string; fin: string }): Promise<PeriodoDelServidor> =>
+  pedirConSesion<PeriodoDelServidor>(
+    `/cursos/${encodeURIComponent(cursoId)}/periodos`,
+    datos,
+    accionDeCursos('definir el semestre', 'No se pudo guardar el semestre.'),
+    (p) => Boolean(p.id),
+  );
+
+/** Cerrar y reabrir piden la contraseña de quien lo hace; `salen` son quienes quedan de baja. */
+export const cerrarPeriodo = (periodoId: string, salen: string[], clave: string): Promise<{ periodo: PeriodoDelServidor; bajas: number }> =>
+  pedirConSesion<{ periodo: PeriodoDelServidor; bajas: number }>(
+    `/periodos/${encodeURIComponent(periodoId)}/cerrar`,
+    { salen, clave },
+    accionDeCursos('cerrar el semestre', 'No se pudo cerrar el semestre.'),
+    (r) => Boolean(r.periodo),
+  );
+
+export const reabrirPeriodo = (periodoId: string, clave: string): Promise<{ periodo: PeriodoDelServidor; vuelven: number }> =>
+  pedirConSesion<{ periodo: PeriodoDelServidor; vuelven: number }>(
+    `/periodos/${encodeURIComponent(periodoId)}/reabrir`,
+    { clave },
+    accionDeCursos('deshacer el cierre', 'No se pudo deshacer el cierre.'),
+    (r) => Boolean(r.periodo),
+  );
+
+export const crearFecha = (cursoId: string, datos: { fecha: string; titulo: string }): Promise<FechaDelServidor> =>
+  pedirConSesion<FechaDelServidor>(
+    `/cursos/${encodeURIComponent(cursoId)}/fechas`,
+    datos,
+    accionDeCursos('agregar fechas', 'No se pudo guardar la fecha.'),
+    (f) => Boolean(f.id),
+  );
+
+export const borrarFecha = (fechaId: string): Promise<void> =>
+  pedirConSesion<void>(
+    `/fechas/${encodeURIComponent(fechaId)}`,
+    undefined,
+    accionDeCursos('quitar fechas', 'No se pudo quitar la fecha.'),
+    () => true,
+    undefined,
+    'DELETE',
   );

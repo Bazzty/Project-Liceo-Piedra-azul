@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,27 @@ class Curso extends Model
     public function estudiantes(): HasMany
     {
         return $this->hasMany(Estudiante::class);
+    }
+
+    public function periodos(): HasMany
+    {
+        return $this->hasMany(Periodo::class);
+    }
+
+    public function fechas(): HasMany
+    {
+        return $this->hasMany(FechaCurso::class);
+    }
+
+    /** La docente alcanza solo sus cursos; admin y revisor, todos. */
+    public static function visiblesPara(User $usuario): Builder
+    {
+        $consulta = static::query();
+        if ($usuario->rol === 'docente') {
+            $consulta->where('docente_id', $usuario->getKey());
+        }
+
+        return $consulta;
     }
 
     /** El curso del año en curso de una docente; se crea la primera vez que agrega un estudiante. */

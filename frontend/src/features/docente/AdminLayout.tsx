@@ -7,6 +7,7 @@ import { BotonHablar } from '@/shared/components/BotonHablar';
 import { MarcaPiedra } from '@/features/docente/components/MarcaPiedra';
 import { useThemeStore } from '@/shared/store/useThemeStore';
 import { sincronizarEstudiantesSiHaceFalta } from '@/api';
+import { etiquetaDeCurso, useCursoStore } from '@/features/docente/useCursoStore';
 
 export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero' | 'usuarios';
 
@@ -46,12 +47,18 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
     terminarSupervision();
   }, [terminarSupervision]);
 
-  // Los estudiantes viven en el servidor: al abrir el panel se trae la lista a este navegador.
+  // Los cursos y sus estudiantes viven en el servidor: al abrir el panel se traen a este navegador.
+  const { cursos, cursoId, cargado, cargar, elegir } = useCursoStore();
   useEffect(() => {
-    if (user) void sincronizarEstudiantesSiHaceFalta();
-  }, [user]);
+    if (user && !cargado) void cargar();
+  }, [user, cargado, cargar]);
+  useEffect(() => {
+    if (user && cargado) void sincronizarEstudiantesSiHaceFalta(cursoId);
+  }, [user, cargado, cursoId]);
 
   const cerrarSesion = () => {
+    // Otra cuenta en este equipo debe ver sus propios cursos.
+    useCursoStore.setState({ cursos: [], cargado: false, error: null });
     logout();
     navigate(ROUTES.inicio);
   };
@@ -90,6 +97,36 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
               <p className="mt-0.5 text-xs text-rail-muted">Libro de clases</p>
             </div>
           </div>
+
+          {cursos.length > 0 && (
+            <div className="px-5 pb-4">
+              {cursos.length === 1 ? (
+                <p className="text-sm font-semibold text-primary">
+                  <span className="block text-xs font-semibold text-rail-muted">Curso</span>
+                  {etiquetaDeCurso(cursos[0])}
+                </p>
+              ) : (
+                <>
+                <label htmlFor="curso-actual" className="block text-xs font-semibold text-rail-muted">
+                  Curso
+                </label>
+                <select
+                  id="curso-actual"
+                  value={cursoId ?? ''}
+                  onChange={(e) => elegir(e.target.value)}
+                  className="mt-1 min-h-11 w-full rounded-control border border-rail-line bg-surface px-3 text-sm font-semibold text-primary"
+                >
+                  {cursos.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {etiquetaDeCurso(c)}
+                      {c.docente && user?.role !== 'docente' ? ` (${c.docente.nombre})` : ''}
+                    </option>
+                  ))}
+                </select>
+                </>
+              )}
+            </div>
+          )}
 
           <nav aria-label="Secciones del panel docente" className="px-3 flex flex-col gap-1">
             {NAV_ITEMS.filter((item) => item.id !== 'usuarios' || user?.role === 'admin').map((item) => {

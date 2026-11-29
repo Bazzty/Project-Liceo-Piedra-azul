@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom';
 import { ROUTES } from '@/app/routes';
 import { AvatarAlumno } from '@/features/docente/components/AvatarAlumno';
 import { TareaDeHoy } from '@/features/docente/components/TareaDeHoy';
+import { CalendarioCurso } from '@/features/docente/components/CalendarioCurso';
 import { LibroDelCurso } from '@/features/docente/components/LibroDelCurso';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { EncabezadoPagina } from '@/features/docente/components/Hoja';
 import { UMBRALES } from '@/features/docente/components/umbrales';
 import { DATOS_DEMO } from '@/shared/config/demo';
 import { useAuthStore } from '@/shared/store/useAuthStore';
-import { NOMBRE_CURSO, etiquetaCon } from '@/shared/config/curso';
+import { etiquetaCon } from '@/shared/config/curso';
+import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import { useLibroCurso, type EstadoAlumno } from '@/features/docente/components/useLibroCurso';
 
 const CRITERIOS_AVISO = `Avisan si pasan ${UMBRALES.diasSinEntrar} días sin entrar, si hay ${UMBRALES.diasActivosMinimos} día o menos de actividad en la semana, si menos del ${UMBRALES.porcentajeSinAyudaBajo} % de los juegos sale sin ayuda o si hay tareas vencidas. Criterios provisionales.`;
@@ -36,6 +38,7 @@ const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: React.Re
 
 /** Resumen del curso como "libro de clases": un vistazo a cada estudiante y a quién apoyar primero. */
 export const ResumenCurso: React.FC = () => {
+  const nombreCurso = useEtiquetaCurso();
   const libro = useLibroCurso();
   const usuario = useAuthStore((st) => st.user);
   const [verTodas, setVerTodas] = useState(false);
@@ -49,9 +52,10 @@ export const ResumenCurso: React.FC = () => {
 
   if (libro.total === 0) {
     return (
-      <>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-5">
         <EncabezadoPagina
-          etiqueta={etiquetaCon(NOMBRE_CURSO, fecha, DATOS_DEMO && 'Datos de demostración')}
+          etiqueta={etiquetaCon(nombreCurso, fecha, DATOS_DEMO && 'Datos de demostración')}
           titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
         />
         <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
@@ -60,14 +64,20 @@ export const ResumenCurso: React.FC = () => {
             Agrégalos en Estudiantes.
           </Link>
         </p>
-      </>
+        </div>
+        <aside aria-label="Calendario del Curso">
+          <CalendarioCurso />
+        </aside>
+      </div>
     );
   }
 
   return (
     <>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="flex min-w-0 flex-col gap-5">
       <EncabezadoPagina
-        etiqueta={etiquetaCon(NOMBRE_CURSO, fecha, DATOS_DEMO && 'Datos de demostración')}
+        etiqueta={etiquetaCon(nombreCurso, fecha, DATOS_DEMO && 'Datos de demostración')}
         titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
         descripcion={
           <>
@@ -83,7 +93,7 @@ export const ResumenCurso: React.FC = () => {
         }
       />
 
-      <div aria-label="Indicadores de la semana" role="group" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div aria-label="Indicadores de la semana" role="group" className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3">
         <Dato
           tinte="bg-tinte-azul"
           etiqueta="Activos esta semana"
@@ -107,6 +117,11 @@ export const ResumenCurso: React.FC = () => {
           valor={libro.calmaSemana}
           nota={`esta semana · ${libro.calmaHoy} hoy`}
         />
+      </div>
+      </div>
+      <aside aria-label="Calendario del curso">
+        <CalendarioCurso />
+      </aside>
       </div>
 
       <section aria-label="Para mirar hoy" className="flex flex-col gap-3">

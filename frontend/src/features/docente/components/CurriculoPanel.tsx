@@ -3,11 +3,13 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useAlumnos, useCuentos, useProgresos } from '@/api';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { EJES_CURRICULARES, NOMBRE_JUEGO } from '@/shared/config/curriculo';
-import { NOMBRE_CURSO, etiquetaCon } from '@/shared/config/curso';
+import { etiquetaCon } from '@/shared/config/curso';
+import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import { NIVELES_CAMINO } from '@/shared/config/niveles';
 
 /** Cobertura curricular: qué objetivos de Lenguaje Verbal trabaja cada nivel y cuánto del curso ya lo recorrió. */
 export const CurriculoPanel: React.FC = () => {
+  const nombreCurso = useEtiquetaCurso();
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
   const progresos = useProgresos();
@@ -19,7 +21,7 @@ export const CurriculoPanel: React.FC = () => {
   return (
     <>
       <EncabezadoPagina
-        etiqueta={etiquetaCon(NOMBRE_CURSO, 'Lenguaje Verbal')}
+        etiqueta={etiquetaCon(nombreCurso, 'Lenguaje Verbal')}
         titulo="Cobertura curricular"
         descripcion="Qué objetivos de aprendizaje trabaja cada parte de la aplicación y cuánto del curso ya la ha recorrido."
       />

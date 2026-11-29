@@ -78,6 +78,9 @@ class AppServiceProvider extends ServiceProvider
         // Estudiantes: el panel los pide al abrirse y al agregar; 60 por minuto cubre el uso normal.
         RateLimiter::for('estudiantes', fn (Request $request) => Limit::perMinute(60)->by((string) ($request->user()?->getKey() ?? $request->ip())));
 
+        // Cerrar o reabrir un semestre pide la contraseña: pocos intentos por minuto.
+        RateLimiter::for('confirmar-clave', fn (Request $request) => Limit::perMinute(5)->by((string) $request->user()?->getKey()));
+
         // Una cuenta desactivada pierde sus tokens vigentes de inmediato, no cuando vencen.
         Sanctum::authenticateAccessTokensUsing(
             fn (PersonalAccessToken $token, bool $valido) => $valido && $token->tokenable instanceof User && $token->tokenable->activo,

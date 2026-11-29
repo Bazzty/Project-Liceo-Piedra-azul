@@ -10,7 +10,7 @@ import { palabrasDificiles, resultadosDeRegistros } from '@/features/docente/com
 import { destinatarios, estadoTarea, formatearLimite, resultadoDeTarea } from '@/features/tareas/estadoTarea';
 import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
 import { Button } from '@/shared/ui';
-import { NOMBRE_CURSO } from '@/shared/config/curso';
+import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { Cuento } from '@/types';
 
 const CAMPO = 'w-full min-h-12 rounded-control border border-borderStrong bg-surface px-3 text-sm text-primary';
@@ -27,6 +27,7 @@ const proximoViernes = () => {
 
 /** Actividades: dejar un cuento con sus juegos como tarea, ver cómo va cada niño y qué palabras cuestan más. */
 export const ActividadesPanel: React.FC = () => {
+  const nombreCurso = useEtiquetaCurso();
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
   const registros = useRegistros();
@@ -91,7 +92,7 @@ export const ActividadesPanel: React.FC = () => {
   return (
     <>
       <EncabezadoPagina
-        etiqueta={NOMBRE_CURSO}
+        etiqueta={nombreCurso}
         titulo="Actividades"
         descripcion="Deja un cuento con sus juegos como tarea para todo el curso o para algunos niños, y mira quién la hizo y cómo le fue."
       />

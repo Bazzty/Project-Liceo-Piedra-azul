@@ -12,7 +12,7 @@ const CAMPO = 'min-h-12 w-full rounded-control border border-borderStrong bg-sur
  * «Agregar estudiante»: pide solo el nombre y la inicial del apellido (datos mínimos de un menor).
  * Se guarda en el servidor, así lo ven todos los equipos del curso.
  */
-export const AgregarEstudiante: React.FC = () => {
+export const AgregarEstudiante: React.FC<{ cursoId?: string | null }> = ({ cursoId }) => {
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState('');
   const [inicial, setInicial] = useState('');
@@ -39,7 +39,7 @@ export const AgregarEstudiante: React.FC = () => {
     setTrabajando(true);
     setError(null);
     try {
-      const alumno = await agregarEstudiante({ nombre: limpio, inicialApellido: inicial.trim() || undefined });
+      const alumno = await agregarEstudiante({ nombre: limpio, inicialApellido: inicial.trim() || undefined, cursoId: cursoId ?? undefined });
       setAgregado(`${alumno.nombre}${alumno.apellido ? ` ${alumno.apellido}.` : ''}`);
       setNombre('');
       setInicial('');
