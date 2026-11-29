@@ -17,7 +17,7 @@ Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historia PLPA-114, ra
 | ID | Qué pasaba | Sev. | Estado |
 |---|---|---|---|
 | H-06 | El ingreso docente aceptaba cualquier correo y contraseña | S1 | **Corregido**: valida en el servidor; el rol viene del servidor |
-| H-07 | La pantalla del niño tenía un enlace al login docente | S2 | **Corregido**: la docente entra por `/profesor/login` |
+| H-07 | La pantalla del niño tenía un enlace al login docente | S2 | **Se mantiene por decisión del equipo**: el enlace «Acceso docente» sigue en la portada; el panel está protegido por el login del servidor (H-06) |
 | H-01 | Al terminar la sesión de aula no salía el aviso | S2 | **Corregido** (nadie abría el aviso al vencer) |
 | H-02 | La sesión de aula no vencía al recargar | S2 | **Corregido** |
 | H-03 | Sin PWA (manifest y service worker) | S2 | **Corregido** |
@@ -49,7 +49,7 @@ Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historia PLPA-114, ra
 ### Hecho
 - [x] Login docente contra el servidor, con roles admin, docente y revisor.
 - [x] Cuentas del personal creadas por un admin, con cambio de clave obligatorio y registro en `audit_logs` (sin la clave).
-- [x] Mosaico del aula cerrado al modo casa, y sin enlace al login docente en la pantalla del niño.
+- [x] Mosaico del aula cerrado al modo casa.
 - [x] Sin cuentas de demostración (botón, `VITE_DEMO_*`, `prof-1`/`rev-1`, `DocenteDemoSeeder`, `DEMO_DOCENTE_CLAVE`).
 - [x] Sin datos de demostración en producción: alumnos, tarjetas, tareas, el panel "Probar con una tarjeta" y las etiquetas. En desarrollo se activan con `VITE_DATOS_DEMO=true`.
 - [x] PWA y modo sin conexión.
