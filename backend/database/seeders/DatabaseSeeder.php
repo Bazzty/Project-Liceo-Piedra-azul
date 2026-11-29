@@ -17,9 +17,11 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
-        User::factory()->create([
-            'nombre' => 'Docente de prueba',
-            'email' => 'test@example.com',
-        ]);
+        if (app()->environment('local', 'testing')) {
+            User::factory()->create([
+                'nombre' => 'Docente de prueba',
+                'email' => 'test@example.com',
+            ]);
+        }
     }
 }

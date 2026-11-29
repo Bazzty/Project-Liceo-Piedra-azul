@@ -72,6 +72,9 @@ class AppServiceProvider extends ServiceProvider
         // El calentamiento no genera nada, pero cada pedido llega al servidor de IA: cupo aparte para no gastar el de los cuentos.
         RateLimiter::for('cuento-calentar', fn (Request $request) => Limit::perMinute(6)->by((string) $request->user()?->getKey()));
 
+        // La administración de usuarios es poco frecuente: un cupo por usuario autenticado basta contra abusos.
+        RateLimiter::for('usuarios', fn (Request $request) => Limit::perMinute(30)->by((string) ($request->user()?->getKey() ?? $request->ip())));
+
         // Una cuenta desactivada pierde sus tokens vigentes de inmediato, no cuando vencen.
         Sanctum::authenticateAccessTokensUsing(
             fn (PersonalAccessToken $token, bool $valido) => $valido && $token->tokenable instanceof User && $token->tokenable->activo,

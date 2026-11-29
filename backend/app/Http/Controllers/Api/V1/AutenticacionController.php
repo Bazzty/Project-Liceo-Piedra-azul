@@ -35,8 +35,36 @@ class AutenticacionController extends Controller
 
         return response()->json([
             'token' => $usuario->createToken('panel-docente', expiresAt: now()->addHours(12))->plainTextToken,
-            'usuario' => ['id' => $usuario->id, 'nombre' => $usuario->nombre, 'email' => $usuario->email, 'rol' => $usuario->rol],
+            'usuario' => ['id' => $usuario->id, 'nombre' => $usuario->nombre, 'email' => $usuario->email, 'rol' => $usuario->rol, 'debe_cambiar_clave' => (bool) $usuario->debe_cambiar_clave],
         ]);
+    }
+
+    public function cambiarClave(Request $request): JsonResponse
+    {
+        $datos = $request->validate([
+            'actual' => ['required', 'string'],
+            'nueva' => ['required', 'string', 'min:10', 'different:actual', 'confirmed'],
+        ], [
+            'nueva.min' => 'La contraseña nueva debe tener al menos 10 caracteres.',
+            'nueva.different' => 'La contraseña nueva debe ser distinta de la actual.',
+            'nueva.confirmed' => 'La confirmación no coincide con la contraseña nueva.',
+        ]);
+
+        $usuario = $request->user();
+
+        if (! Hash::check($datos['actual'], $usuario->password)) {
+            return response()->json([
+                'message' => 'La contraseña actual no es correcta.',
+                'errors' => ['actual' => ['La contraseña actual no es correcta.']],
+            ], 422);
+        }
+
+        $usuario->forceFill(['password' => $datos['nueva'], 'debe_cambiar_clave' => false])->save();
+
+        // Si alguien más tenía la clave anterior, sus sesiones dejan de valer; la de quien la cambia sigue.
+        $usuario->tokens()->where('id', '!=', $usuario->currentAccessToken()->getKey())->delete();
+
+        return response()->json(status: 204);
     }
 
     public function logout(Request $request): JsonResponse

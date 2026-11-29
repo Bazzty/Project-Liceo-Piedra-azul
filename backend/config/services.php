@@ -41,9 +41,6 @@ return [
         'max_caracteres' => (int) env('TTS_MAX_CARACTERES', 600),
     ],
 
-    // Cuenta de la docente de demostración (solo local; ver DocenteDemoSeeder).
-    'demo_docente' => ['clave' => env('DEMO_DOCENTE_CLAVE')],
-
     'elevenlabs' => [
         'clave' => env('ELEVENLABS_API_KEY'),
         'voz' => env('ELEVENLABS_VOICE_ID'),

@@ -32,6 +32,7 @@ class User extends Authenticatable
         'password',
         'rol',
         'activo',
+        'debe_cambiar_clave',
     ];
 
     /**
@@ -59,6 +60,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'activo' => 'boolean',
+            'debe_cambiar_clave' => 'boolean',
         ];
     }
 }
