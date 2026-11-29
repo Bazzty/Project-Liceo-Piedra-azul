@@ -137,3 +137,14 @@ Project-Liceo-Piedra-azul/
 `main` y `develop` están protegidas: no se hace push directo ni se mergea sin PR. Solo el responsable del repositorio puede mergear. Detalle de ramas y commits en [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Si ya clonaste el repositorio:** tras `git pull origin develop`, corre `npm install` en la raíz para activar el hook de commits.
+
+---
+
+# 📝 Pendientes
+
+**Sección Leer (PLPA-116)**
+- [ ] **Audios nuevos:** generar los 71 audios listados en `frontend/scripts/audios.leer-pendientes.json` (sílabas N y T, palabras nuevas, frases de los cuentos de unidad e instrucciones de «Arma la palabra» y «¿Cuántas palabras escuchaste?»). Se generan con ElevenLabs (`ELEVENLABS_API_KEY` y `ELEVENLABS_VOICE_ID` en `frontend/.env.local`), se escuchan uno por uno y recién entonces se pasan a `scripts/audios.manifest.json` (un test exige que cada entrada tenga su archivo) y se corre `npm run audios:indice`. Mientras tanto suenan con la voz del dispositivo.
+- [ ] **Pictogramas nuevos:** descargar con `node scripts/descargar-pictogramas.js` los que faltan en `public/pictogramas/arasaac` (mapa, mimo, sol, nido, luna, pato, moto, etc.) y agregarlos a `PNG_ARASAAC` en `src/mocks/recursosExistentes.ts`. Mientras tanto se buscan en ARASAAC en cada uso y no funcionan sin conexión.
+- [ ] **Portadas de «Sílabas con N» y «Sílabas con T»:** hoy muestran un libro porque ninguna de sus palabras tiene dibujo local. Tras descargar los pictogramas, actualizar la portada también en los navegadores que ya las tienen.
+- [ ] **Revisión pedagógica:** la docente o revisora revisa los textos de los 5 cuentos de unidad (`src/mocks/cuentosUnidades.ts`) y las listas de palabras por unidad.
+- [ ] **PR:** subir `feature/PLPA-116-unidades-leer` y abrir el PR hacia `develop` (depende de PLPA-115).
