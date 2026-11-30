@@ -88,7 +88,8 @@ class EstudianteController extends Controller
     {
         $consulta = Estudiante::query();
         if ($usuario->rol === 'docente') {
-            $consulta->whereHas('curso', fn (Builder $c) => $c->where('docente_id', $usuario->getKey()));
+            // Cursos asignados (curso_docente), no solo los que creó.
+            $consulta->whereIn('curso_id', Curso::visiblesPara($usuario)->select('id'));
         }
 
         return $consulta;

@@ -102,7 +102,12 @@ class UsuarioController extends Controller
         $cambiaActivo = $activo !== $usuario->activo;
         $cambiaPermiso = $revisa !== $usuario->revisa_cuentos;
 
-        DB::transaction(function () use ($usuario, $activo, $revisa, $cambiaActivo, $cambiaPermiso, $request) {
+        $sinDocente = DB::transaction(function () use ($usuario, $activo, $revisa, $cambiaActivo, $cambiaPermiso, $request) {
+            // Se vuelve a comprobar con los admins bloqueados: dos admins no pueden desactivarse a la vez y dejar ninguno.
+            if (! $activo && $usuario->rol === 'admin'
+                && User::where('rol', 'admin')->where('activo', true)->whereKeyNot($usuario->getKey())->lockForUpdate()->value('id') === null) {
+                throw ValidationException::withMessages(['activo' => 'No puedes desactivar al último administrador activo.']);
+            }
             $usuario->update(['activo' => $activo, 'revisa_cuentos' => $revisa]);
             if (! $activo) {
                 $usuario->tokens()->delete();
@@ -114,9 +119,20 @@ class UsuarioController extends Controller
             if ($cambiaPermiso) {
                 $this->registrar($request, 'usuario.permiso_revision', $usuario, ['revisa_cuentos' => $revisa]);
             }
+
+            // Cursos que quedan sin ninguna docente activa: se avisa para que no queden olvidados.
+            return ! $activo && $cambiaActivo
+                ? DB::table('cursos')
+                    ->whereIn('id', DB::table('curso_docente')->where('usuario_id', $usuario->getKey())->select('curso_id'))
+                    ->whereNotExists(fn ($q) => $q->from('curso_docente')
+                        ->join('usuarios', 'usuarios.id', '=', 'curso_docente.usuario_id')
+                        ->whereColumn('curso_docente.curso_id', 'cursos.id')
+                        ->where('usuarios.activo', true))
+                    ->orderBy('nombre')->pluck('nombre')->all()
+                : [];
         });
 
-        return response()->json($this->presentar($usuario));
+        return response()->json([...$this->presentar($usuario), 'cursos_sin_docente' => $sinDocente]);
     }
 
     /** @return array<string, mixed> */

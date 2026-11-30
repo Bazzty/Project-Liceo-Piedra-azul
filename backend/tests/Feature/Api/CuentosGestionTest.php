@@ -21,7 +21,7 @@ function cuentoPayload(array $extra = []): array
         'nivel_codigo' => 'A',
         'titulo' => 'El gato Misi',
         'descripcion' => 'Un gato curioso',
-        'contenido' => ['paginas' => [['numeroPagina' => 1, 'textoCompleto' => 'Misi come.', 'palabras' => [['texto' => 'Misi']]]], 'portadaUrl' => 'https://ejemplo.cl/p.png'],
+        'contenido' => ['paginas' => [['numeroPagina' => 1, 'textoCompleto' => 'Misi come.', 'palabras' => [['texto' => 'Misi']]]], 'portadaUrl' => '/pictogramas/arasaac/gato.png'],
     ];
 }
 

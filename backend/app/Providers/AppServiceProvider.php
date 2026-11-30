@@ -82,7 +82,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('cuentos', fn (Request $request) => Limit::perMinute(60)->by((string) ($request->user()?->getKey() ?? $request->ip())));
 
         // Catálogo público de las tablets: sin sesión, así que se limita por IP.
-        RateLimiter::for('cuentos-publicos', fn (Request $request) => Limit::perMinute(30)->by((string) $request->ip()));
+        RateLimiter::for('cuentos-publicos', fn (Request $request) => Limit::perMinute(300)->by((string) $request->ip()));
 
         // Cerrar o reabrir un semestre pide la contraseña: pocos intentos por minuto.
         RateLimiter::for('confirmar-clave', fn (Request $request) => Limit::perMinute(5)->by((string) $request->user()?->getKey()));
