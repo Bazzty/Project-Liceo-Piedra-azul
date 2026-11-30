@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { DATOS_DEMO } from '@/shared/config/demo';
 import { LARGO_CODIGO, TARJETAS_DEMO, type TarjetaDemo } from '@/mocks/tarjetas';
 
 const nuevoCodigo = (usados: Set<string>) => {
@@ -26,7 +27,7 @@ interface TarjetasState {
 export const useTarjetasStore = create<TarjetasState>()(
   persist(
     (set, get) => ({
-      tarjetas: TARJETAS_DEMO,
+      tarjetas: DATOS_DEMO ? TARJETAS_DEMO : [],
       asegurar: (alumnoIds) => {
         const { tarjetas } = get();
         const faltan = alumnoIds.filter((id) => !tarjetas.some((t) => t.alumnoId === id));

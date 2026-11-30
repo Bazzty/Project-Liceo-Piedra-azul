@@ -1,0 +1,188 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { db } from '@/db/db';
+import type { Cuento, Nivel } from '@/types';
+import { aCuentoLocal, copiarCuentos, esCuentoLocal, esCuentoPorSubir, sincronizarCuentosPublicados, subirCuentoLocal } from './cuentosServidor';
+import type { CuentoDelServidor } from './servidor';
+
+const publicados = vi.hoisted(() => ({ falla: false, lista: [] as unknown[] }));
+const servidor = vi.hoisted(() => ({ crearCuentoEnServidor: vi.fn(), enviarCuentoARevision: vi.fn() }));
+vi.mock('./servidor', () => ({
+  listarCuentosPublicados: vi.fn(async () => {
+    if (publicados.falla) throw new Error('sin conexión');
+    return publicados.lista;
+  }),
+  crearCuentoEnServidor: servidor.crearCuentoEnServidor,
+  enviarCuentoARevision: servidor.enviarCuentoARevision,
+}));
+
+const niveles: Nivel[] = [
+  { id: 'nivel-a', codigo: 'A', nombre: 'Sílabas', descripcion: '', orden: 1 },
+  { id: 'nivel-b', codigo: 'D', nombre: 'Cuentos', descripcion: '', orden: 4 },
+];
+
+const delServidor = (id: string, extra: Partial<CuentoDelServidor> = {}): CuentoDelServidor => ({
+  id,
+  nivel_codigo: 'D',
+  tipo: 'cuento',
+  titulo: `Cuento ${id}`,
+  descripcion: null,
+  orden: null,
+  estado: 'publicado',
+  contenido: { paginas: [{ numeroPagina: 1, textoCompleto: 'Hola', palabras: [{ texto: 'Hola' }] }], portadaUrl: '/portada.png' },
+  autor: { id: 'u-1', nombre: 'Ana' },
+  comentario_revision: null,
+  creado: '2026-11-20T10:00:00+00:00',
+  actualizado: '2026-11-21T10:00:00+00:00',
+  ...extra,
+});
+
+const local = (id: string, extra: Partial<Cuento> = {}): Cuento => ({
+  id,
+  nivelId: 'nivel-b',
+  titulo: id,
+  descripcion: '',
+  paginas: [],
+  estado: 'publicado',
+  fechaCreacion: '2026-11-01T00:00:00.000Z',
+  ...extra,
+});
+
+describe('cuentos del servidor en el navegador', () => {
+  beforeEach(async () => {
+    await db.cuentos.clear();
+    await db.niveles.clear();
+    await db.niveles.bulkPut(niveles);
+    publicados.falla = false;
+    publicados.lista = [];
+  });
+
+  it('el mapeo deja origen «servidor» y el nivel local que corresponde al código', () => {
+    const c = aCuentoLocal(delServidor('s1', { nivel_codigo: 'A', comentario_revision: 'Falta audio', orden: 3 }), niveles);
+
+    expect(c).toMatchObject({
+      id: 's1',
+      nivelId: 'nivel-a',
+      titulo: 'Cuento s1',
+      descripcion: '',
+      portadaUrl: '/portada.png',
+      estado: 'publicado',
+      orden: 3,
+      comentarioRevision: 'Falta audio',
+      fechaCreacion: '2026-11-20T10:00:00+00:00',
+      fechaCambio: '2026-11-21T10:00:00+00:00',
+      origen: 'servidor',
+      autor: { id: 'u-1', nombre: 'Ana' },
+    });
+    expect(c?.paginas).toHaveLength(1);
+  });
+
+  it('omite un cuento de un nivel desconocido (con aviso) y los archivados', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(aCuentoLocal(delServidor('x', { nivel_codigo: 'Z' }), niveles)).toBeNull();
+    expect(aviso).toHaveBeenCalled();
+    expect(aCuentoLocal(delServidor('y', { estado: 'archivado' }), niveles)).toBeNull();
+
+    await copiarCuentos([delServidor('x', { nivel_codigo: 'Z' }), delServidor('ok')], false);
+
+    expect(await db.cuentos.get('x')).toBeUndefined();
+    expect(await db.cuentos.get('ok')).toMatchObject({ origen: 'servidor', nivelId: 'nivel-b' });
+    aviso.mockRestore();
+  });
+
+  it("con 'todos' no borra cuentos sin origen ni 'app' ni 'local', y sí borra un 'servidor' que ya no vino", async () => {
+    await db.cuentos.bulkPut([
+      local('base'),
+      local('de-la-app', { origen: 'app' }),
+      local('actividad', { origen: 'local' }),
+      local('viejo', { origen: 'servidor', estado: 'borrador' }),
+      local('sigue', { origen: 'servidor' }),
+    ]);
+
+    await copiarCuentos([delServidor('sigue'), delServidor('nuevo')], 'todos');
+
+    const ids = (await db.cuentos.toArray()).map((c) => c.id).sort();
+    expect(ids).toEqual(['actividad', 'base', 'de-la-app', 'nuevo', 'sigue']);
+  });
+
+  it("con 'publicados' no borra borradores ni cuentos en revisión del servidor, pero sí un publicado que ya no vino", async () => {
+    await db.cuentos.bulkPut([
+      local('borrador', { origen: 'servidor', estado: 'borrador' }),
+      local('revision', { origen: 'servidor', estado: 'en_revision' }),
+      local('despublicado', { origen: 'servidor', estado: 'publicado' }),
+      local('base'),
+      local('actividad', { origen: 'local' }),
+    ]);
+
+    await copiarCuentos([delServidor('nuevo')], 'publicados');
+
+    const ids = (await db.cuentos.toArray()).map((c) => c.id).sort();
+    expect(ids).toEqual(['actividad', 'base', 'borrador', 'nuevo', 'revision']);
+  });
+
+  it('sin conexión la app del niño sigue con lo guardado', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await db.cuentos.put(local('copia', { origen: 'servidor' }));
+    publicados.falla = true;
+
+    await expect(sincronizarCuentosPublicados()).resolves.toBeUndefined();
+
+    expect(await db.cuentos.get('copia')).toBeDefined();
+    expect(aviso).toHaveBeenCalled();
+    aviso.mockRestore();
+  });
+});
+
+describe('esCuentoLocal', () => {
+  it('los sembrados (publicados y sin origen) son de la app; los viejos sin publicar y las actividades, locales', () => {
+    expect(esCuentoLocal({ estado: 'publicado' })).toBe(false);
+    expect(esCuentoLocal({ estado: 'en_revision' })).toBe(true);
+    expect(esCuentoLocal({ estado: 'publicado', origen: 'local' })).toBe(true);
+    expect(esCuentoLocal({ estado: 'borrador', origen: 'servidor' })).toBe(false);
+  });
+
+  it('solo los cuentos viejos del navegador (sin origen, sin publicar) se pueden subir', () => {
+    expect(esCuentoPorSubir({ estado: 'borrador' })).toBe(true);
+    expect(esCuentoPorSubir({ estado: 'en_revision' })).toBe(true);
+    expect(esCuentoPorSubir({ estado: 'publicado' })).toBe(false);
+    expect(esCuentoPorSubir({ estado: 'borrador', origen: 'local' })).toBe(false);
+    expect(esCuentoPorSubir({ estado: 'borrador', origen: 'servidor' })).toBe(false);
+  });
+
+  it('subir un cuento en revisión lo crea en el servidor, lo reenvía y borra la copia vieja', async () => {
+    const viejo = local('viejo', { estado: 'en_revision', titulo: 'Mi Mochila', paginas: [{ numeroPagina: 1, textoCompleto: 'Hola', palabras: [] }] });
+    await db.cuentos.put(viejo);
+    servidor.crearCuentoEnServidor.mockResolvedValue(delServidor('01NUEVO', { estado: 'borrador', titulo: 'Mi Mochila' }));
+    servidor.enviarCuentoARevision.mockResolvedValue(delServidor('01NUEVO', { estado: 'en_revision', titulo: 'Mi Mochila' }));
+
+    const { cuento, aviso } = await subirCuentoLocal(viejo);
+
+    expect(servidor.crearCuentoEnServidor).toHaveBeenCalledWith(expect.objectContaining({ nivel_codigo: 'D', titulo: 'Mi Mochila' }));
+    expect(servidor.enviarCuentoARevision).toHaveBeenCalledWith('01NUEVO');
+    expect(aviso).toBeUndefined();
+    expect(cuento).toMatchObject({ id: '01NUEVO', origen: 'servidor', estado: 'en_revision' });
+    expect(await db.cuentos.get('viejo')).toBeUndefined();
+  });
+
+  it('si el reenvío falla, queda como borrador en el servidor y se avisa', async () => {
+    const viejo = local('viejo', { estado: 'en_revision', titulo: 'Mi Mochila' });
+    await db.cuentos.put(viejo);
+    servidor.crearCuentoEnServidor.mockResolvedValue(delServidor('01NUEVO', { estado: 'borrador' }));
+    servidor.enviarCuentoARevision.mockRejectedValue(new Error('sin conexión'));
+
+    const { cuento, aviso } = await subirCuentoLocal(viejo);
+
+    expect(cuento.estado).toBe('borrador');
+    expect(aviso).toMatch(/se subió como borrador/);
+    expect(await db.cuentos.get('viejo')).toBeUndefined();
+  });
+
+  it('si crear falla, la copia vieja se conserva', async () => {
+    const viejo = local('viejo', { estado: 'borrador' });
+    await db.cuentos.put(viejo);
+    servidor.crearCuentoEnServidor.mockRejectedValue(new Error('sin conexión'));
+
+    await expect(subirCuentoLocal(viejo)).rejects.toThrow('sin conexión');
+    expect(await db.cuentos.get('viejo')).toBeDefined();
+  });
+});

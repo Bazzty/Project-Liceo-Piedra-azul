@@ -6,7 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class GenerarAudioRequest extends FormRequest
 {
-    /** Solo quien crea contenido gasta cuota de voz; el revisor solo valida cuentos. */
+    /** Solo quien crea contenido gasta cuota de voz. */
     public function authorize(): bool
     {
         return in_array($this->user()?->rol, ['docente', 'admin'], true);

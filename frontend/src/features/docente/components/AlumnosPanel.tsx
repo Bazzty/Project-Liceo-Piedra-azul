@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookPlus, ClipboardList, Eye, Palette, Printer, Volume2 } from 'lucide-react';
-import { actualizarAlumno } from '@/api';
+import { actualizarAlumno, darDeBajaEstudiante } from '@/api';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
+import { AgregarEstudiante } from '@/features/docente/components/AgregarEstudiante';
+import { EstudiantesDeBaja } from '@/features/docente/components/EstudiantesDeBaja';
+import { NuevoCurso } from '@/features/docente/components/NuevoCurso';
+import { useCursoStore } from '@/features/docente/useCursoStore';
 import { ApoyosAlumno } from '@/features/docente/components/ApoyosAlumno';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
@@ -18,6 +22,8 @@ import { useLibroCurso } from '@/features/docente/components/useLibroCurso';
 import { THEMES_CONFIG } from '@/shared/config/themes';
 import { VOCES_CONFIG, VOZ_POR_DEFECTO } from '@/shared/config/voces';
 import { Button, OptionButton } from '@/shared/ui';
+import { etiquetaCon } from '@/shared/config/curso';
+import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { VozId } from '@/types';
 
 const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: string }> = ({ etiqueta, valor, nota }) => (
@@ -30,12 +36,14 @@ const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: string }
 
 /** Ficha de un estudiante: avance por nivel, actividad, sesiones, observaciones y preferencias. */
 const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alumnoId, onVolver }) => {
+  const nombreCurso = useEtiquetaCurso();
   const navigate = useNavigate();
   const ficha = useFichaAlumno(alumnoId);
   const iniciarSupervision = useAuthStore((s) => s.iniciarSupervision);
   const regenerar = useTarjetasStore((s) => s.regenerar);
   const [nota, setNota] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
+  const [errorBaja, setErrorBaja] = useState<string | null>(null);
 
   // Texto de la nota: lo que escribe la docente o, si no ha escrito, lo guardado
   const notaGuardada = ficha?.alumno.notaDocente ?? '';
@@ -54,6 +62,16 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
   const regenerarCodigo = () => {
     if (window.confirm(`Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`)) {
       regenerar(alumnoId);
+    }
+  };
+
+  const darDeBaja = async () => {
+    if (!window.confirm(`${alumno.nombre} dejará de aparecer en el curso. Su historial queda guardado y puedes reactivarlo después. ¿Dar de baja?`)) return;
+    try {
+      await darDeBajaEstudiante(alumnoId);
+      onVolver();
+    } catch (e) {
+      setErrorBaja(e instanceof Error ? e.message : 'No se pudo dar de baja.');
     }
   };
 
@@ -84,7 +102,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
             {alumno.nombre} {alumno.apellido}
           </h1>
           <p className="text-sm text-secondary">
-            Kínder A · Última sesión: {ficha.ultimoAcceso ? formatearFecha(ficha.ultimoAcceso) : 'sin actividad'}
+            {etiquetaCon(nombreCurso, `Última sesión: ${ficha.ultimoAcceso ? formatearFecha(ficha.ultimoAcceso) : 'sin actividad'}`)}
           </p>
         </div>
         <Button variant="secondary" size="lg" onClick={() => navigate(ROUTES.profesorInforme(alumnoId))}>
@@ -225,7 +243,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
             <h2 className="font-display text-2xl font-semibold text-primary">
               <label htmlFor="nota-docente">Observaciones de la docente</label>
             </h2>
-            <p className="text-xs text-secondary">Visible solo para docentes y revisores.</p>
+            <p className="text-xs text-secondary">Visible solo para el personal del liceo.</p>
             <textarea
               id="nota-docente"
               value={nota ?? notaGuardada}
@@ -283,13 +301,30 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
           </div>
         </div>
       </Hoja>
+
+      <Hoja aria-labelledby="titulo-baja" className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="titulo-baja" className="font-display text-xl text-primary">Dar de baja</h2>
+          <p className="text-sm text-secondary">
+            Si deja el curso: no se borra nada, solo deja de aparecer. Puedes reactivarlo desde «Ver estudiantes dados de baja».
+          </p>
+          {errorBaja && <p role="alert" className="mt-2 text-sm font-semibold text-statusDanger">{errorBaja}</p>}
+        </div>
+        <Button variant="danger" onClick={() => void darDeBaja()}>
+          Dar de baja a {alumno.nombre}
+        </Button>
+      </Hoja>
     </>
   );
 };
 
 /** Estudiantes: lista tipo libro del curso y, al abrir uno, su ficha (la URL guarda cuál: ?alumno=id). */
 export const AlumnosPanel: React.FC = () => {
+  const nombreCurso = useEtiquetaCurso();
   const libro = useLibroCurso();
+  const puedeAgregar = useAuthStore((st) => st.user?.role === 'admin' || st.user?.role === 'docente');
+  const { cursos, cursoId, cargado } = useCursoStore();
+  const [nuevoCurso, setNuevoCurso] = useState(false);
   const [params, setParams] = useSearchParams();
   const seleccionado = params.get('alumno');
 
@@ -300,11 +335,32 @@ export const AlumnosPanel: React.FC = () => {
   return (
     <>
       <EncabezadoPagina
-        etiqueta="Kínder A"
+        etiqueta={nombreCurso}
         titulo="Estudiantes"
         descripcion="Abre la ficha de cada niño para ver su avance, acompañar su sesión o cambiar su color y voz."
       />
-      {libro ? <LibroDelCurso filas={libro.filas} titulo="Estudiantes del curso" /> : <p className="text-secondary font-semibold">Cargando estudiantes…</p>}
+      {puedeAgregar && cargado && cursos.length === 0 && <NuevoCurso primero />}
+      {puedeAgregar && cursos.length > 0 && (
+        <div className="flex flex-wrap items-start gap-3">
+          <AgregarEstudiante key={cursoId} cursoId={cursoId} />
+          {!nuevoCurso && (
+            <Button type="button" variant="ghost" onClick={() => setNuevoCurso(true)}>
+              Nuevo curso
+            </Button>
+          )}
+        </div>
+      )}
+      {nuevoCurso && <NuevoCurso onListo={() => setNuevoCurso(false)} />}
+      {!libro ? (
+        <p className="text-secondary font-semibold">Cargando estudiantes…</p>
+      ) : libro.total === 0 ? (
+        <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
+          Aún no hay estudiantes en el curso.{puedeAgregar && ' Usa «Agregar estudiante» para sumar al primero.'}
+        </p>
+      ) : (
+        <LibroDelCurso filas={libro.filas} titulo="Estudiantes del curso" />
+      )}
+      {cursos.length > 0 && <EstudiantesDeBaja key={cursoId} cursoId={cursoId} puedeReactivar={puedeAgregar} />}
     </>
   );
 };

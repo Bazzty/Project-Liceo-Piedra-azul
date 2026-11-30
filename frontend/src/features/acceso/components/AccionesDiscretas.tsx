@@ -41,7 +41,6 @@ export const AccionesDiscretas: React.FC = () => {
           <li>Toca al osito para escucharlo.</li>
           <li>Toca los números de tu tarjeta.</li>
           <li>Toca la palomita (✓) para entrar.</li>
-          <li>Si eres docente, usa <strong>Acceso docente</strong>.</li>
         </ol>
       </Modal>
 

@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ChevronRight, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Pencil, Trash2, Upload } from 'lucide-react';
 import type { Cuento, Nivel } from '@/types';
 import { CuentoForm } from '@/features/docente/components/CuentoForm';
 import { EstadoCuento } from '@/features/docente/components/EstadoCuento';
 import { PictoImg } from '@/features/docente/components/widgets';
 import { Button } from '@/shared/ui';
-import { actualizarNivel, crearNivel, eliminarCuento, eliminarNivel as eliminarNivelConCuentos, useCuentos, useCuentosDeNivel, useNiveles } from '@/api';
+import { actualizarNivel, borrarCuento, eliminarCuento, useCuentos, useCuentosDeNivel, useNiveles } from '@/api';
+import { esCuentoLocal } from '@/api/cuentosServidor';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 
 const campo =
   'w-full bg-surface border border-borderCustom rounded-control px-4 py-2.5 text-sm font-bold text-primary outline-none focus:border-brand';
@@ -29,35 +31,25 @@ const BotonAccion: React.FC<{
   </button>
 );
 
-/** Formulario simple para crear o renombrar un nivel (categoría). */
-const NivelForm: React.FC<{ nivel?: Nivel; niveles: Nivel[]; onListo: () => void }> = ({ nivel, niveles, onListo }) => {
-  const [codigo, setCodigo] = useState(nivel?.codigo ?? '');
-  const [nombre, setNombre] = useState(nivel?.nombre ?? '');
-  const [descripcion, setDescripcion] = useState(nivel?.descripcion ?? '');
+/** Formulario simple para renombrar un nivel. Los niveles son fijos (existen también en el servidor): no se crean ni se eliminan. */
+const NivelForm: React.FC<{ nivel: Nivel; niveles: Nivel[]; onListo: () => void }> = ({ nivel, niveles, onListo }) => {
+  const [codigo, setCodigo] = useState(nivel.codigo);
+  const [nombre, setNombre] = useState(nivel.nombre);
+  const [descripcion, setDescripcion] = useState(nivel.descripcion ?? '');
   const [error, setError] = useState('');
 
   const guardar = async () => {
     const cod = codigo.trim().toUpperCase();
     if (!cod || !nombre.trim()) return setError('El código y el nombre son obligatorios.');
-    if (niveles.some((n) => n.codigo === cod && n.id !== nivel?.id)) return setError(`Ya existe el nivel ${cod}.`);
+    if (niveles.some((n) => n.codigo === cod && n.id !== nivel.id)) return setError(`Ya existe el nivel ${cod}.`);
 
-    if (nivel) {
-      await actualizarNivel(nivel.id, { codigo: cod, nombre: nombre.trim(), descripcion: descripcion.trim() });
-    } else {
-      await crearNivel({
-        id: `nivel-${cod.toLowerCase()}`,
-        codigo: cod,
-        nombre: nombre.trim(),
-        descripcion: descripcion.trim(),
-        orden: Math.max(0, ...niveles.map((n) => n.orden)) + 1,
-      });
-    }
+    await actualizarNivel(nivel.id, { codigo: cod, nombre: nombre.trim(), descripcion: descripcion.trim() });
     onListo();
   };
 
   return (
     <div className="bg-app border border-borderCustom rounded-control p-4 flex flex-col gap-3">
-      <h3 className="font-display text-2xl font-semibold text-primary">{nivel ? 'Editar nivel' : 'Nuevo nivel'}</h3>
+      <h3 className="font-display text-2xl font-semibold text-primary">Editar nivel</h3>
       {error && <p className="text-sm font-bold text-statusDanger">{error}</p>}
       <div className="grid grid-cols-[5rem_1fr] gap-3">
         <input className={campo} placeholder="Código" maxLength={2} value={codigo} onChange={(e) => setCodigo(e.target.value)} aria-label="Código del nivel" />
@@ -79,8 +71,25 @@ const CuentosDeNivel: React.FC<{ nivel: Nivel; onVolver: () => void }> = ({ nive
   const cuentos = useCuentosDeNivel(nivel.id);
   const [modo, setModo] = useState<'lista' | 'nuevo' | { editar: Cuento }>('lista');
 
+  const user = useAuthStore((s) => s.user);
+  const [errorDeAccion, setErrorDeAccion] = useState('');
+  // Los cuentos del servidor se editan y eliminan solo en borrador (su autora o el admin); los incluidos en la app, nunca.
+  const puedeCambiar = (c: Cuento) =>
+    esCuentoLocal(c) || (c.origen === 'servidor' && c.estado === 'borrador' && (user?.role === 'admin' || c.autor?.id === user?.id));
+
   const eliminar = async (c: Cuento) => {
-    if (!c.id || !window.confirm(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`)) return;
+    if (!c.id) return;
+    setErrorDeAccion('');
+    if (c.origen === 'servidor') {
+      if (!window.confirm(`¿Eliminar «${c.titulo}»? No se puede deshacer.`)) return;
+      try {
+        await borrarCuento(c.id);
+      } catch (e) {
+        setErrorDeAccion(e instanceof Error ? e.message : 'No se pudo eliminar el cuento.');
+      }
+      return;
+    }
+    if (!window.confirm(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`)) return;
     await eliminarCuento(c.id);
   };
 
@@ -115,6 +124,10 @@ const CuentosDeNivel: React.FC<{ nivel: Nivel; onVolver: () => void }> = ({ nive
         />
       )}
 
+      <div role="alert" className="empty:absolute">
+        {errorDeAccion && <p className="rounded-control bg-statusDanger-bg px-3 py-2 text-sm font-bold text-statusDanger">{errorDeAccion}</p>}
+      </div>
+
       {modo === 'lista' && (
         <div className="overflow-x-auto">
           <table className="w-full text-left">
@@ -140,9 +153,15 @@ const CuentosDeNivel: React.FC<{ nivel: Nivel; onVolver: () => void }> = ({ nive
                     <EstadoCuento estado={c.estado} />
                   </td>
                   <td className="py-3">
-                    <div className="flex justify-end gap-2">
-                      <BotonAccion onClick={() => setModo({ editar: c })} icono={<Pencil className="w-3.5 h-3.5" />} texto="Editar" />
-                      <BotonAccion onClick={() => eliminar(c)} icono={<Trash2 className="w-3.5 h-3.5" />} texto="Eliminar" peligro />
+                    <div className="flex items-center justify-end gap-2">
+                      {puedeCambiar(c) ? (
+                        <>
+                          <BotonAccion onClick={() => setModo({ editar: c })} icono={<Pencil className="w-3.5 h-3.5" />} texto="Editar" />
+                          <BotonAccion onClick={() => eliminar(c)} icono={<Trash2 className="w-3.5 h-3.5" />} texto="Eliminar" peligro />
+                        </>
+                      ) : (
+                        <span className="text-xs text-secondary">{c.origen === 'servidor' ? 'Se cambia desde Cuentos' : 'Incluido en la app'}</span>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -163,45 +182,25 @@ export const NivelesPanel: React.FC = () => {
   const niveles = useNiveles();
   const cuentos = useCuentos();
   const [abierto, setAbierto] = useState<string | null>(null);
-  const [formulario, setFormulario] = useState<'nuevo' | string | null>(null); // 'nuevo' o id del nivel a editar
+  const [editando, setEditando] = useState<string | null>(null); // id del nivel cuyo nombre se cambia
 
   if (!niveles || !cuentos) return <p className="text-secondary font-semibold">Cargando niveles…</p>;
 
   const nivelAbierto = niveles.find((n) => n.id === abierto);
   if (nivelAbierto) return <CuentosDeNivel nivel={nivelAbierto} onVolver={() => setAbierto(null)} />;
 
-  const eliminarNivel = async (n: Nivel) => {
-    const ids = cuentos.filter((c) => c.nivelId === n.id).map((c) => c.id as string);
-    const aviso = ids.length
-      ? `¿Eliminar el nivel ${n.codigo}? También se eliminarán sus ${ids.length} cuento(s) y el avance asociado.`
-      : `¿Eliminar el nivel ${n.codigo}?`;
-    if (!window.confirm(aviso)) return;
-    await eliminarNivelConCuentos(n.id, ids);
-  };
-
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-primary">Niveles y cuentos</h2>
-          <p className="text-sm font-semibold text-secondary">
-            Entra a un nivel para editar sus cuentos, o cambia el nombre del nivel.
-          </p>
-        </div>
-        {formulario === null && (
-          <Button onClick={() => setFormulario('nuevo')}>
-            <Plus className="w-4 h-4" /> Nuevo nivel
-          </Button>
-        )}
+      <div>
+        <h2 className="text-2xl font-bold text-primary">Niveles y cuentos</h2>
+        <p className="text-sm font-semibold text-secondary">Entra a un nivel para ver sus cuentos, o cambia el nombre del nivel.</p>
       </div>
-
-      {formulario === 'nuevo' && <NivelForm niveles={niveles} onListo={() => setFormulario(null)} />}
 
       <ul className="flex flex-col gap-3">
         {niveles.map((n) =>
-          formulario === n.id ? (
+          editando === n.id ? (
             <li key={n.id}>
-              <NivelForm nivel={n} niveles={niveles} onListo={() => setFormulario(null)} />
+              <NivelForm nivel={n} niveles={niveles} onListo={() => setEditando(null)} />
             </li>
           ) : (
             <li key={n.id} className="flex flex-wrap items-center gap-3 bg-app border border-borderCustom rounded-control p-3">
@@ -221,8 +220,7 @@ export const NivelesPanel: React.FC = () => {
                 <ChevronRight className="w-5 h-5 text-secondary shrink-0" />
               </button>
               <div className="flex gap-2">
-                <BotonAccion onClick={() => setFormulario(n.id)} icono={<Pencil className="w-3.5 h-3.5" />} texto="Editar" />
-                <BotonAccion onClick={() => eliminarNivel(n)} icono={<Trash2 className="w-3.5 h-3.5" />} texto="Eliminar" peligro />
+                <BotonAccion onClick={() => setEditando(n.id)} icono={<Pencil className="w-3.5 h-3.5" />} texto="Editar" />
               </div>
             </li>
           ),

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarCheck, ClipboardList, Trash2 } from 'lucide-react';
-import { useAlumnos, useCuentos, useRegistros } from '@/api';
+import { useAlumnos, useCuentos, useNiveles, useRegistros } from '@/api';
 import { usePlanSemanal } from '@/features/docente/components/usePlanSemanal';
 import { CrearActividad } from '@/features/docente/components/CrearActividad';
 import { EtiquetaTarea } from '@/features/docente/components/BloquesActividad';
@@ -10,6 +10,7 @@ import { palabrasDificiles, resultadosDeRegistros } from '@/features/docente/com
 import { destinatarios, estadoTarea, formatearLimite, resultadoDeTarea } from '@/features/tareas/estadoTarea';
 import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
 import { Button } from '@/shared/ui';
+import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { Cuento } from '@/types';
 
 const CAMPO = 'w-full min-h-12 rounded-control border border-borderStrong bg-surface px-3 text-sm text-primary';
@@ -26,8 +27,11 @@ const proximoViernes = () => {
 
 /** Actividades: dejar un cuento con sus juegos como tarea, ver cómo va cada niño y qué palabras cuestan más. */
 export const ActividadesPanel: React.FC = () => {
+  const nombreCurso = useEtiquetaCurso();
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
+  // El id del nivel no siempre coincide con su letra (p. ej. 'nivel-b' es el nivel D): se muestra el código.
+  const codigoDeNivel = new Map((useNiveles() ?? []).map((n) => [n.id, n.codigo]));
   const registros = useRegistros();
   const { asignaciones, asignar, quitar } = useAsignacionesStore();
   const [params] = useSearchParams();
@@ -90,7 +94,7 @@ export const ActividadesPanel: React.FC = () => {
   return (
     <>
       <EncabezadoPagina
-        etiqueta="Kínder A"
+        etiqueta={nombreCurso}
         titulo="Actividades"
         descripcion="Deja un cuento con sus juegos como tarea para todo el curso o para algunos niños, y mira quién la hizo y cómo le fue."
       />
@@ -153,7 +157,7 @@ export const ActividadesPanel: React.FC = () => {
                 {publicados.map((c) => (
                   <option key={c.id} value={c.id}>
                     {sugeridos.cuentos.has(c.id ?? '') ? '★ ' : ''}
-                    {c.titulo} · Nivel {c.nivelId.replace('nivel-', '').toUpperCase()}
+                    {c.titulo} · Nivel {codigoDeNivel.get(c.nivelId) ?? '?'}
                     {sugeridos.cuentos.has(c.id ?? '') ? ` · incluye: ${sugeridos.cuentos.get(c.id ?? '')?.join(', ')}` : ''}
                   </option>
                 ))}

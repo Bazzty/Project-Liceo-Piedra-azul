@@ -7,9 +7,11 @@ import { AccionesDiscretas } from '@/features/acceso/components/AccionesDiscreta
 import { CasillasCodigo } from '@/features/acceso/components/CasillasCodigo';
 import { TarjetaIlustrada } from '@/features/acceso/components/TarjetaIlustrada';
 import { TecladoCodigo } from '@/features/acceso/components/TecladoCodigo';
+import { leerBloqueo, registrarFallo, reiniciarBloqueo } from '@/features/acceso/bloqueoDeIntentos';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
 import { LARGO_CODIGO } from '@/mocks/tarjetas';
+import { DATOS_DEMO } from '@/shared/config/demo';
 import { Creditos } from '@/shared/components/Creditos';
 import { FondoPaisaje } from '@/shared/components/FondoPaisaje';
 import type { ClaveAudio } from '@/shared/config/audiosInterfaz';
@@ -30,9 +32,6 @@ const ESTRELLAS = [
   { pos: 'bottom-52 left-8', tam: 'w-6 h-6' },
   { pos: 'bottom-60 right-10', tam: 'w-8 h-8' },
 ];
-
-const MAX_INTENTOS = 5;
-const SEGUNDOS_BLOQUEO = 30;
 
 /** Muestra el nombre y la foto de cada tarjeta de ejemplo, para presentar el prototipo. */
 const TarjetasDeEjemplo: React.FC<{ onElegir: (codigo: string) => void; nombres: Record<string, string> }> = ({
@@ -79,8 +78,10 @@ export const LoginAlumnoCasaView: React.FC = () => {
 
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState(false);
-  const [intentos, setIntentos] = useState(0);
-  const [bloqueadoHasta, setBloqueadoHasta] = useState<number | null>(null);
+  const [bloqueadoHasta, setBloqueadoHasta] = useState<number | null>(() => {
+    const { bloqueadoHasta: guardado } = leerBloqueo();
+    return guardado !== null && guardado > Date.now() ? guardado : null;
+  });
   const [ahora, setAhora] = useState(() => Date.now());
   const [alumno, setAlumno] = useState<Alumno | null>(null);
   const [nombres, setNombres] = useState<Record<string, string>>({});
@@ -98,15 +99,16 @@ export const LoginAlumnoCasaView: React.FC = () => {
       setAhora(t);
       if (t >= bloqueadoHasta) {
         setBloqueadoHasta(null);
-        setIntentos(0);
+        reiniciarBloqueo();
         setError(false);
       }
     }, 500);
     return () => clearInterval(id);
   }, [bloqueadoHasta]);
 
-  // Nombres de las tarjetas de ejemplo
+  // Nombres de las tarjetas de ejemplo (solo modo demo)
   useEffect(() => {
+    if (!DATOS_DEMO) return;
     let activo = true;
     Promise.all(tarjetas.map((t) => obtenerAlumno(t.alumnoId))).then((lista) => {
       if (!activo) return;
@@ -137,20 +139,19 @@ export const LoginAlumnoCasaView: React.FC = () => {
     if (bloqueado || alumno || codigo.length < LARGO_CODIGO) return;
     const tarjeta = buscarTarjeta(codigo);
     if (tarjeta) {
+      reiniciarBloqueo();
       const a = await obtenerAlumno(tarjeta.alumnoId);
       setAlumno(a ?? { id: tarjeta.alumnoId, nombre: 'amigo', apellido: '', temaId: 'suave', fechaCreacion: '' });
       return;
     }
-    const total = intentos + 1;
-    setIntentos(total);
+    const estado = registrarFallo();
     setError(true);
     setCodigo('');
-    if (total >= MAX_INTENTOS) {
-      const hasta = Date.now() + SEGUNDOS_BLOQUEO * 1000;
+    if (estado.bloqueadoHasta !== null) {
       setAhora(Date.now());
-      setBloqueadoHasta(hasta);
+      setBloqueadoHasta(estado.bloqueadoHasta);
     }
-  }, [alumno, bloqueado, buscarTarjeta, codigo, intentos]);
+  }, [alumno, bloqueado, buscarTarjeta, codigo]);
 
   // Teclado físico: números, borrar y Enter
   useEffect(() => {
@@ -297,7 +298,7 @@ export const LoginAlumnoCasaView: React.FC = () => {
                 />
 
                 <div className="flex flex-col items-center gap-1 border-t-2 border-borderCustom pt-3">
-                  <TarjetasDeEjemplo onElegir={(c) => { setError(false); setCodigo(c); }} nombres={nombres} />
+                  {DATOS_DEMO && <TarjetasDeEjemplo onElegir={(c) => { setError(false); setCodigo(c); }} nombres={nombres} />}
                   <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.aulaEspera)}>
                     <School className="w-4 h-4" aria-hidden />
                     Estoy en el laboratorio
@@ -307,7 +308,7 @@ export const LoginAlumnoCasaView: React.FC = () => {
             )}
           </div>
           <div className="text-center text-sm font-semibold text-secondary">
-            <p>Prototipo de demostración · Datos ficticios</p>
+            {DATOS_DEMO && <p>Prototipo de demostración · Datos ficticios</p>}
             <Creditos />
           </div>
         </div>

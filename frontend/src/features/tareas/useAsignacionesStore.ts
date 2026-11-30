@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { DATOS_DEMO } from '@/shared/config/demo';
 import { idUnico } from '@/shared/idUnico';
 
 /** Tarea que la docente deja a todo el curso o a algunos niños: un cuento y sus actividades. */
@@ -35,7 +36,7 @@ const DEMO: Asignacion[] = [
 export const useAsignacionesStore = create<AsignacionesState>()(
   persist(
     (set) => ({
-      asignaciones: DEMO,
+      asignaciones: DATOS_DEMO ? DEMO : [],
       asignar: (datos) =>
         set((s) => ({
           asignaciones: [{ ...datos, id: `tarea-${idUnico().slice(0, 8)}`, creada: new Date().toISOString() }, ...s.asignaciones],

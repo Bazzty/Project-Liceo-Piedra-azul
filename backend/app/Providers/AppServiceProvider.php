@@ -72,6 +72,21 @@ class AppServiceProvider extends ServiceProvider
         // El calentamiento no genera nada, pero cada pedido llega al servidor de IA: cupo aparte para no gastar el de los cuentos.
         RateLimiter::for('cuento-calentar', fn (Request $request) => Limit::perMinute(6)->by((string) $request->user()?->getKey()));
 
+        // La administración de usuarios es poco frecuente: un cupo por usuario autenticado basta contra abusos.
+        RateLimiter::for('usuarios', fn (Request $request) => Limit::perMinute(30)->by((string) ($request->user()?->getKey() ?? $request->ip())));
+
+        // Estudiantes: el panel los pide al abrirse y al agregar; 60 por minuto cubre el uso normal.
+        RateLimiter::for('estudiantes', fn (Request $request) => Limit::perMinute(60)->by((string) ($request->user()?->getKey() ?? $request->ip())));
+
+        // Cuentos de la docente: el editor los guarda y los pide con frecuencia moderada.
+        RateLimiter::for('cuentos', fn (Request $request) => Limit::perMinute(60)->by((string) ($request->user()?->getKey() ?? $request->ip())));
+
+        // Catálogo público de las tablets: sin sesión, así que se limita por IP.
+        RateLimiter::for('cuentos-publicos', fn (Request $request) => Limit::perMinute(30)->by((string) $request->ip()));
+
+        // Cerrar o reabrir un semestre pide la contraseña: pocos intentos por minuto.
+        RateLimiter::for('confirmar-clave', fn (Request $request) => Limit::perMinute(5)->by((string) $request->user()?->getKey()));
+
         // Una cuenta desactivada pierde sus tokens vigentes de inmediato, no cuando vencen.
         Sanctum::authenticateAccessTokensUsing(
             fn (PersonalAccessToken $token, bool $valido) => $valido && $token->tokenable instanceof User && $token->tokenable->activo,

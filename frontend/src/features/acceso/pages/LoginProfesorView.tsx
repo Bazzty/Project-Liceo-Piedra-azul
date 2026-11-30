@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, BookOpen, CreditCard, UserRound } from 'lucide-react';
+import { BarChart3, BookOpen, CreditCard } from 'lucide-react';
 import { ROUTES } from '@/app/routes';
 import { iniciarSesionEnServidor } from '@/api/servidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { MarcaPiedra } from '@/features/docente/components/MarcaPiedra';
 import { useThemeStore } from '@/shared/store/useThemeStore';
 
-type Rol = 'docente' | 'revisor';
-
-// Solo en desarrollo (frontend/.env.development.local, que `npm run build` no carga): la cuenta de demostración del servidor local.
-const cuentaDemo = () => ({ correo: import.meta.env.VITE_DEMO_CORREO as string | undefined, clave: import.meta.env.VITE_DEMO_CLAVE as string | undefined });
+const MENSAJES = {
+  credenciales: 'Correo o contraseña incorrectos.',
+  'sin-conexion': 'No hay conexión con el servidor. Intenta de nuevo.',
+  demasiados: 'Demasiados intentos. Espera un minuto y vuelve a intentar.',
+} as const;
 
 const CAMPO =
   'min-h-12 w-full rounded-control border border-borderStrong bg-surface px-4 text-base text-primary focus-visible:border-brand';
@@ -21,15 +22,15 @@ const BENEFICIOS = [
   { icono: BookOpen, texto: 'Crea cuentos con pictogramas y envíalos a revisión.' },
 ];
 
-/** Ingreso al panel docente: sobrio, con campos vacíos y una cuenta de demostración para presentar. */
+/** Ingreso al panel docente: sobrio, con campos vacíos. Solo entra quien el servidor reconoce, y el servidor decide su rol. */
 export const LoginProfesorView: React.FC = () => {
   const navigate = useNavigate();
   const login = useAuthStore((s) => s.login);
-  const [rol, setRol] = useState<Rol>('docente');
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [verClave, setVerClave] = useState(false);
   const [error, setError] = useState('');
+  const [ingresando, setIngresando] = useState(false);
 
   // Paleta sobria del panel docente también en el ingreso
   useEffect(() => {
@@ -39,25 +40,24 @@ export const LoginProfesorView: React.FC = () => {
     };
   }, []);
 
-  const entrar = (email: string) => {
-    login({
-      id: rol === 'docente' ? 'prof-1' : 'rev-1',
-      nombre: rol === 'docente' ? 'Profesora PIE' : 'Revisor PIE',
-      email,
-      role: rol,
-    });
-    navigate(ROUTES.profesorPanel);
-  };
-
-  const alEnviar = (e: React.FormEvent) => {
+  const alEnviar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (ingresando) return;
     if (!correo.trim() || !clave) {
       setError('Escribe tu correo y tu contraseña.');
       return;
     }
-    // El panel sigue funcionando sin servidor: esta sesión solo habilita funciones como generar audio.
-    void iniciarSesionEnServidor(correo.trim(), clave);
-    entrar(correo.trim());
+    setError('');
+    setIngresando(true);
+    const resultado = await iniciarSesionEnServidor(correo.trim(), clave);
+    setIngresando(false);
+    if (!resultado.ok) {
+      setError(MENSAJES[resultado.motivo]);
+      return;
+    }
+    const { usuario } = resultado;
+    login({ id: usuario.id, nombre: usuario.nombre, email: usuario.email, role: usuario.rol, debeCambiarClave: usuario.debeCambiarClave, revisaCuentos: usuario.revisaCuentos });
+    navigate(usuario.debeCambiarClave ? ROUTES.profesorCambiarClave : ROUTES.profesorPanel);
   };
 
   return (
@@ -91,30 +91,13 @@ export const LoginProfesorView: React.FC = () => {
       </aside>
 
       <main className="flex items-center justify-center px-5 py-10">
-        <form onSubmit={alEnviar} noValidate className="w-full max-w-md flex flex-col gap-5" aria-labelledby="titulo-ingreso">
+        <form onSubmit={(e) => void alEnviar(e)} noValidate className="w-full max-w-md flex flex-col gap-5" aria-labelledby="titulo-ingreso">
           <div>
             <h2 id="titulo-ingreso" className="font-display text-3xl font-semibold tracking-tight">
               Ingresar
             </h2>
             <p className="mt-1 text-sm text-secondary">Usa tu cuenta del Liceo Piedra Azul.</p>
           </div>
-
-          <fieldset className="border-0 p-0 m-0">
-            <legend className="mb-2 text-sm font-semibold">Ingreso como</legend>
-            <div role="radiogroup" aria-label="Rol" className="grid grid-cols-2 gap-3">
-              {(['docente', 'revisor'] as Rol[]).map((r) => (
-                <label
-                  key={r}
-                  className={`min-h-[3.25rem] flex items-center gap-3 px-4 rounded-control cursor-pointer text-sm font-semibold border ${
-                    rol === r ? 'border-2 border-brand bg-brand/10' : 'border-borderStrong bg-surface'
-                  }`}
-                >
-                  <input type="radio" name="rol" checked={rol === r} onChange={() => setRol(r)} className="w-[1.1rem] h-[1.1rem] accent-[var(--brand-primary)]" />
-                  {r === 'docente' ? 'Docente' : 'Revisor'}
-                </label>
-              ))}
-            </div>
-          </fieldset>
 
           {error && (
             <p role="alert" className="rounded-control border border-statusDanger bg-statusDanger-bg px-4 py-3 text-sm font-semibold text-statusDanger">
@@ -133,14 +116,14 @@ export const LoginProfesorView: React.FC = () => {
             <label htmlFor="clave" className="text-sm font-semibold">
               Contraseña
             </label>
-            <div className="flex items-center rounded-control border border-borderStrong bg-surface pr-2 focus-within:border-brand">
+            <div className="flex items-center rounded-control border border-borderStrong bg-surface pr-2 focus-within:border-brand has-[input:focus-visible]:outline has-[input:focus-visible]:outline-[3px] has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-brand">
               <input
                 id="clave"
                 type={verClave ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={clave}
                 onChange={(e) => setClave(e.target.value)}
-                className="min-h-12 flex-1 min-w-0 bg-transparent px-4 text-base text-primary outline-none"
+                className="min-h-12 flex-1 min-w-0 rounded-l-control bg-transparent px-4 text-base text-primary outline-none focus-visible:shadow-none"
               />
               <button
                 type="button"
@@ -155,30 +138,11 @@ export const LoginProfesorView: React.FC = () => {
 
           <button
             type="submit"
-            className="min-h-[3.25rem] rounded-control bg-brand text-onBrand text-base font-bold cursor-pointer hover:bg-brand-hover transition-colors"
+            disabled={ingresando}
+            className="min-h-[3.25rem] rounded-control bg-brand text-onBrand text-base font-bold cursor-pointer hover:bg-brand-hover transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
           >
-            Ingresar
+            {ingresando ? 'Ingresando…' : 'Ingresar'}
           </button>
-
-          <div className="flex items-center gap-3 text-xs text-secondary" aria-hidden>
-            <span className="flex-1 h-px bg-borderCustom" />o<span className="flex-1 h-px bg-borderCustom" />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const { correo: correoDemo, clave: claveDemo } = cuentaDemo();
-                if (correoDemo && claveDemo) void iniciarSesionEnServidor(correoDemo, claveDemo);
-                entrar('profesora@piedraazul.cl');
-              }}
-              className="min-h-12 inline-flex items-center justify-center gap-2 rounded-control border border-borderStrong bg-surface text-sm font-semibold text-primary cursor-pointer hover:border-brand"
-            >
-              <UserRound className="w-4 h-4" aria-hidden />
-              Usar cuenta de demostración
-            </button>
-            <p className="text-center text-xs text-secondary">Solo para presentar el prototipo. Los datos son ficticios.</p>
-          </div>
 
           <button
             type="button"

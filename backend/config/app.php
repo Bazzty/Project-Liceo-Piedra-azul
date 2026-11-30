@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Nombre del curso que se crea para cada docente al agregar su primer estudiante (p. ej. "Kínder A").
+    'nombre_curso' => env('NOMBRE_CURSO', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

@@ -13,6 +13,8 @@ export const ROUTES = {
   profesorTarjetas: '/profesor/tarjetas',
   profesorAula: '/profesor/aula',
   profesorTablero: '/profesor/tablero',
+  profesorUsuarios: '/profesor/usuarios',
+  profesorCambiarClave: '/profesor/cambiar-clave',
 
   aulaEspera: '/aula/espera',
   aulaAlumnos: '/aula/alumnos',

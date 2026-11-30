@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, CreditCard, Gauge, GraduationCap, LayoutGrid, ListChecks, Menu, MessageSquare, Users, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, CreditCard, KeyRound, Gauge, GraduationCap, LayoutGrid, ListChecks, Menu, MessageSquare, Users, X, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { BotonHablar } from '@/shared/components/BotonHablar';
 import { MarcaPiedra } from '@/features/docente/components/MarcaPiedra';
 import { useThemeStore } from '@/shared/store/useThemeStore';
+import { sincronizarCuentosSiHaceFalta, sincronizarEstudiantesSiHaceFalta } from '@/api';
+import { etiquetaDeCurso, useCursoStore } from '@/features/docente/useCursoStore';
 
-export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero';
+export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero' | 'usuarios';
 
 const NAV_ITEMS: { id: AdminSection; icono: LucideIcon; etiqueta: string; ruta: string }[] = [
   { id: 'dashboard', icono: LayoutGrid, etiqueta: 'Resumen', ruta: ROUTES.profesorPanel },
@@ -18,6 +20,7 @@ const NAV_ITEMS: { id: AdminSection; icono: LucideIcon; etiqueta: string; ruta: 
   { id: 'tarjetas', icono: CreditCard, etiqueta: 'Tarjetas de acceso', ruta: ROUTES.profesorTarjetas },
   { id: 'aula', icono: Gauge, etiqueta: 'Control de aula', ruta: ROUTES.profesorAula },
   { id: 'tablero', icono: MessageSquare, etiqueta: 'Tablero de comunicaciones', ruta: ROUTES.profesorTablero },
+  { id: 'usuarios', icono: KeyRound, etiqueta: 'Cuentas', ruta: ROUTES.profesorUsuarios },
 ];
 
 interface AdminLayoutProps {
@@ -44,7 +47,39 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
     terminarSupervision();
   }, [terminarSupervision]);
 
+  // Los cursos y sus estudiantes viven en el servidor: al abrir el panel se traen a este navegador.
+  const { cursos, cursoId, cargado, cargadoPara, cargar, refrescar, elegir } = useCursoStore();
+  const usuarioId = user?.id;
+  useEffect(() => {
+    if (!usuarioId) return;
+    // Otra cuenta en esta pestaña no hereda la lista de la anterior.
+    if (!cargado || cargadoPara !== usuarioId) void cargar(usuarioId);
+  }, [usuarioId, cargado, cargadoPara, cargar]);
+  // Un curso que el admin asignó mientras el panel estaba abierto aparece al volver a la ventana.
+  useEffect(() => {
+    if (!usuarioId) return;
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void refrescar(usuarioId);
+    };
+    window.addEventListener('focus', alVolver);
+    document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      window.removeEventListener('focus', alVolver);
+      document.removeEventListener('visibilitychange', alVolver);
+    };
+  }, [usuarioId, refrescar]);
+  useEffect(() => {
+    if (user && cargado) void sincronizarEstudiantesSiHaceFalta(cursoId);
+  }, [user, cargado, cursoId]);
+
+  // Los cuentos de las docentes también viven en el servidor.
+  useEffect(() => {
+    if (user) void sincronizarCuentosSiHaceFalta();
+  }, [user]);
+
   const cerrarSesion = () => {
+    // Otra cuenta en este equipo debe ver sus propios cursos.
+    useCursoStore.setState({ cursos: [], cargado: false, cargadoPara: null, cargadoEn: 0, error: null });
     logout();
     navigate(ROUTES.inicio);
   };
@@ -84,8 +119,38 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
             </div>
           </div>
 
+          {cursos.length > 0 && (
+            <div className="px-5 pb-4">
+              {cursos.length === 1 ? (
+                <p className="text-sm font-semibold text-primary">
+                  <span className="block text-xs font-semibold text-rail-muted">Curso</span>
+                  {etiquetaDeCurso(cursos[0])}
+                </p>
+              ) : (
+                <>
+                <label htmlFor="curso-actual" className="block text-xs font-semibold text-rail-muted">
+                  Curso
+                </label>
+                <select
+                  id="curso-actual"
+                  value={cursoId ?? ''}
+                  onChange={(e) => elegir(e.target.value)}
+                  className="mt-1 min-h-11 w-full rounded-control border border-rail-line bg-surface px-3 text-sm font-semibold text-primary"
+                >
+                  {cursos.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {etiquetaDeCurso(c)}
+                      {c.docente && user?.role !== 'docente' ? ` (${c.docente.nombre})` : ''}
+                    </option>
+                  ))}
+                </select>
+                </>
+              )}
+            </div>
+          )}
+
           <nav aria-label="Secciones del panel docente" className="px-3 flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => item.id !== 'usuarios' || user?.role === 'admin').map((item) => {
               const activo = item.id === activeSection;
               return (
                 <button
@@ -112,8 +177,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
         <div className="px-4 flex flex-col gap-3">
           <div className="pt-4 border-t border-rail-line">
             <p className="text-xs text-rail-muted">Sesión</p>
-            <p className="mt-1 text-base font-medium text-primary truncate">{user?.nombre ?? 'Profesora PIE'}</p>
-            <p className="text-xs text-rail-muted">{user?.role === 'revisor' ? 'Revisor' : 'Docente'} · Kínder A</p>
+            <p className="mt-1 text-base font-medium text-primary truncate">{user?.nombre}</p>
+            <p className="text-xs text-rail-muted">{user?.role === 'admin' ? 'Administración' : user?.revisaCuentos ? 'Docente · revisa cuentos' : 'Docente'}</p>
           </div>
           <button
             type="button"

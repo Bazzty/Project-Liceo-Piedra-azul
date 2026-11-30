@@ -7,10 +7,11 @@ import { ErrorDeServidor } from '@/api/servidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import type { Cuento } from '@/types';
 
-const { actualizarCuento, calentarIaDeCuentos, crearCuento, generarAudio, generarCuentoConIa, listarPictogramas } = vi.hoisted(() => ({
+const { actualizarCuento, calentarIaDeCuentos, enviarCuento, guardarCuento, generarAudio, generarCuentoConIa, listarPictogramas } = vi.hoisted(() => ({
   generarCuentoConIa: vi.fn(),
   calentarIaDeCuentos: vi.fn(),
-  crearCuento: vi.fn(),
+  guardarCuento: vi.fn(),
+  enviarCuento: vi.fn(),
   actualizarCuento: vi.fn(),
   generarAudio: vi.fn(),
   listarPictogramas: vi.fn(async () => []),
@@ -22,7 +23,8 @@ vi.mock('@/api', () => ({
     { id: 'nivel-c', codigo: 'C', nombre: 'Palabras' },
   ],
   listarPictogramas,
-  crearCuento,
+  guardarCuento,
+  enviarCuento,
   actualizarCuento,
 }));
 vi.mock('@/features/tablero/arasaac', async (original) => ({
@@ -48,7 +50,7 @@ const renderForm = () => render(<CuentoForm cuento={cuento} onGuardado={vi.fn()}
 
 describe('CuentoForm: audio del cuento', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false } });
     actualizarCuento.mockReset();
     generarAudio.mockReset();
     generarAudio.mockImplementation(async (texto: string) => ({ url: `/audio-generado/${texto.length}.mp3`, voz: 'elevenlabs', enCache: false, respaldo: false }));
@@ -91,7 +93,7 @@ describe('CuentoForm: audio del cuento', () => {
 
 describe('CuentoForm: casos de borde del audio', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false } });
     generarAudio.mockReset();
     generarAudio.mockImplementation(async (texto: string) => ({ url: `/audio-generado/${texto.length}.mp3`, voz: 'elevenlabs', enCache: false, respaldo: false }));
   });
@@ -194,14 +196,6 @@ describe('CuentoForm: casos de borde del audio', () => {
     await screen.findByText(/Audio listo/);
   });
 
-  it('el revisor no ve el botón de generar audio', () => {
-    useAuthStore.setState({ user: { id: 'rev-1', nombre: 'Revisor PIE', email: 'revisor@piedraazul.cl', role: 'revisor' } });
-
-    render(<CuentoForm cuento={cuento} onGuardado={vi.fn()} onCancelar={vi.fn()} />);
-
-    expect(screen.queryByRole('button', { name: 'Generar audio' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Probar voz' })).toBeInTheDocument();
-  });
 });
 
 describe('CuentoForm: crear con IA', () => {
@@ -213,7 +207,7 @@ describe('CuentoForm: crear con IA', () => {
   const renderNuevo = () => render(<CuentoForm onGuardado={vi.fn()} onCancelar={vi.fn()} />);
 
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false } });
     generarCuentoConIa.mockReset();
     generarCuentoConIa.mockResolvedValue(borrador);
     listarPictogramas.mockReset();
@@ -487,28 +481,16 @@ describe('CuentoForm: crear con IA', () => {
     expect(campoPalabras).toHaveAccessibleDescription(/«ca5a» no sirve/);
     expect(screen.getByRole('button', { name: /Crear borrador/ })).toBeDisabled();
   });
-
-  it('no se ofrece al revisor, que solo valida cuentos', () => {
-    useAuthStore.setState({ user: { id: 'rev-1', nombre: 'Revisora', email: 'rev@piedraazul.cl', role: 'revisor' } });
-    renderNuevo();
-
-    expect(screen.queryByRole('button', { name: /Crear borrador/ })).not.toBeInTheDocument();
-  });
-
-  it('al abrir un cuento nuevo como revisor no carga el modelo de la IA', () => {
-    useAuthStore.setState({ user: { id: 'rev-1', nombre: 'Revisora', email: 'rev@piedraazul.cl', role: 'revisor' } });
-    calentarIaDeCuentos.mockClear();
-    renderNuevo();
-
-    expect(calentarIaDeCuentos).not.toHaveBeenCalled();
-  });
 });
 
 describe('CuentoForm: guardar', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: { id: 'prof-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente' } });
-    crearCuento.mockReset();
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false } });
+    guardarCuento.mockReset();
+    enviarCuento.mockReset();
     actualizarCuento.mockReset();
+    guardarCuento.mockResolvedValue({ id: 'srv-1' });
+    enviarCuento.mockResolvedValue({ id: 'srv-1' });
   });
 
   const llenarNuevo = async () => {
@@ -516,41 +498,88 @@ describe('CuentoForm: guardar', () => {
     await userEvent.type(screen.getByLabelText('Texto: una frase por página'), 'El oso lee');
   };
 
-  it('un doble clic crea un solo cuento', async () => {
-    let terminar!: () => void;
-    crearCuento.mockReturnValueOnce(new Promise<void>((resolver) => (terminar = resolver)));
+  it('«Enviar a revisión» de un cuento nuevo lo guarda en el servidor y luego lo envía', async () => {
     const onGuardado = vi.fn();
     render(<CuentoForm onGuardado={onGuardado} onCancelar={vi.fn()} />);
     await llenarNuevo();
 
-    const enviar = screen.getByRole('button', { name: 'Enviar a revisión' });
-    await userEvent.dblClick(enviar);
-    terminar();
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar a revisión' }));
 
     await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
-    expect(crearCuento).toHaveBeenCalledTimes(1);
+    expect(guardarCuento).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Mi cuento', nivelId: 'nivel-b' }), undefined);
+    expect(enviarCuento).toHaveBeenCalledWith('srv-1');
+    expect(guardarCuento.mock.invocationCallOrder[0]).toBeLessThan(enviarCuento.mock.invocationCallOrder[0]);
   });
 
-  it('si falla el guardado muestra el error, conserva el texto y deja volver a intentar', async () => {
-    crearCuento.mockRejectedValueOnce(new Error('base llena'));
+  it('«Guardar borrador» de un cuento nuevo guarda y no lo envía', async () => {
     const onGuardado = vi.fn();
     render(<CuentoForm onGuardado={onGuardado} onCancelar={vi.fn()} />);
     await llenarNuevo();
 
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
-    expect(await screen.findByText(/No se pudo guardar el cuento/)).toBeInTheDocument();
+    await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
+    expect(guardarCuento).toHaveBeenCalledTimes(1);
+    expect(enviarCuento).not.toHaveBeenCalled();
+  });
+
+  it('al editar un borrador del servidor lo guarda con su id', async () => {
+    const onGuardado = vi.fn();
+    render(<CuentoForm cuento={{ ...cuento, id: 'srv-9', origen: 'servidor' }} onGuardado={onGuardado} onCancelar={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
+    expect(guardarCuento).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'El oso' }), 'srv-9');
+    expect(actualizarCuento).not.toHaveBeenCalled();
+  });
+
+  it('un doble clic crea un solo cuento', async () => {
+    let terminar!: () => void;
+    guardarCuento.mockReturnValueOnce(new Promise((resolver) => (terminar = () => resolver({ id: 'srv-1' }))));
+    const onGuardado = vi.fn();
+    render(<CuentoForm onGuardado={onGuardado} onCancelar={vi.fn()} />);
+    await llenarNuevo();
+
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Enviar a revisión' }));
+    terminar();
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
+    expect(guardarCuento).toHaveBeenCalledTimes(1);
+  });
+
+  it('si falla el guardado muestra el error del servidor, conserva el texto y deja volver a intentar', async () => {
+    guardarCuento.mockRejectedValueOnce(new ErrorDeServidor('No hay conexión con el servidor.', 0));
+    const onGuardado = vi.fn();
+    render(<CuentoForm onGuardado={onGuardado} onCancelar={vi.fn()} />);
+    await llenarNuevo();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No hay conexión con el servidor/);
     expect(onGuardado).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Título del cuento')).toHaveValue('Mi cuento');
     expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled();
 
-    crearCuento.mockResolvedValueOnce(undefined);
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
   });
 
+  it('si falla el envío, el reintento edita el mismo cuento en vez de crear otro', async () => {
+    enviarCuento.mockRejectedValueOnce(new ErrorDeServidor('No se pudo enviar el cuento a revisión.', 500));
+    const onGuardado = vi.fn();
+    render(<CuentoForm onGuardado={onGuardado} onCancelar={vi.fn()} />);
+    await llenarNuevo();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar a revisión' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No se pudo enviar/);
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar a revisión' }));
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
+    expect(guardarCuento).toHaveBeenLastCalledWith(expect.anything(), 'srv-1');
+  });
+
   it('avisa cuántas páginas no tienen audio, sin impedir el envío', async () => {
-    crearCuento.mockResolvedValue(undefined);
     const onGuardado = vi.fn();
     const conUnAudio = { ...cuento, paginas: [{ ...cuento.paginas[0], audioPaginaUrl: '/audio/a.mp3' }, cuento.paginas[1]] };
     render(<CuentoForm cuento={conUnAudio} onGuardado={onGuardado} onCancelar={vi.fn()} />);

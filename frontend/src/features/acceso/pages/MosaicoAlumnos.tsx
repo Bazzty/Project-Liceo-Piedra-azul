@@ -49,6 +49,10 @@ export const MosaicoAlumnos: React.FC = () => {
           </p>
         </div>
 
+        {alumnos && alumnos.length === 0 && (
+          <p className="text-center text-lg font-semibold text-secondary">Aún no hay estudiantes. La docente puede agregarlos.</p>
+        )}
+
         {/* Mosaico de Estudiantes */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 w-full">
           {alumnos?.map((a: Alumno) => (

@@ -1,0 +1,48 @@
+# Imagen de producción de la API: el código va dentro de la imagen (sin volúmenes de código).
+# Contexto de build: la raíz del repositorio. Mismas extensiones y voz de respaldo que docker/php/Dockerfile.
+FROM php:8.4-fpm
+
+COPY --from=ghcr.io/mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && install-php-extensions pdo_pgsql pgsql pcntl intl zip gd opcache
+
+ARG PIPER_VERSION=1.8.0
+ARG PIPER_VOICES_REV=e7229f7d33a10e145e109b886d661984201ac3c4
+ARG PIPER_VOICE=es_MX-claude-high
+ARG PIPER_VOICE_PATH=es/es_MX/claude/high
+ARG PIPER_VOICE_SHA256=3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 python3-venv lame curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/piper \
+    && /opt/piper/bin/pip install --no-cache-dir "piper-tts==${PIPER_VERSION}" \
+    && mkdir -p /opt/piper/voces \
+    && base="https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_VOICES_REV}/${PIPER_VOICE_PATH}/${PIPER_VOICE}" \
+    && curl -fsSL -o "/opt/piper/voces/${PIPER_VOICE}.onnx" "${base}.onnx" \
+    && curl -fsSL -o "/opt/piper/voces/${PIPER_VOICE}.onnx.json" "${base}.onnx.json" \
+    && echo "${PIPER_VOICE_SHA256}  /opt/piper/voces/${PIPER_VOICE}.onnx" | sha256sum -c -
+
+ENV PIPER_BINARIO=/opt/piper/bin/piper \
+    PIPER_VOZ=/opt/piper/voces/${PIPER_VOICE}.onnx \
+    HOME=/tmp \
+    COMPOSER_HOME=/tmp/composer
+
+WORKDIR /var/www/html
+
+# Primero las dependencias (se cachea mientras no cambie composer.lock) y después el código.
+COPY backend/composer.json backend/composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
+COPY backend/ ./
+# config/scribe.php usa clases de knuckleswtf/scribe (require-dev): sin ellas, Laravel falla al leer la configuración.
+# La documentación de la API solo se genera en desarrollo, así que en la imagen de producción se quita.
+RUN rm -f config/scribe.php \
+    && composer dump-autoload --no-dev --optimize --no-interaction \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+COPY docker/php/entrypoint.prod.sh /usr/local/bin/entrypoint-prod
+ENTRYPOINT ["entrypoint-prod"]
+CMD ["php-fpm"]

@@ -7,6 +7,8 @@ import { GraficoEvolucion } from '@/features/docente/components/GraficoEvolucion
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
 import { useFichaAlumno } from '@/features/docente/components/useFichaAlumno';
 import { UMBRALES } from '@/features/docente/components/umbrales';
+import { DATOS_DEMO } from '@/shared/config/demo';
+import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import { Button } from '@/shared/ui';
 
 const Titulo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -25,6 +27,7 @@ const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode }> = ({ etiqueta
  * Se arma con los mismos datos de la ficha; las orientaciones salen de ellos, y la docente decide qué hacer.
  */
 export const InformeAlumno: React.FC<{ alumnoId: string }> = ({ alumnoId }) => {
+  const nombreCurso = useEtiquetaCurso();
   const navigate = useNavigate();
   const ficha = useFichaAlumno(alumnoId);
   const [conObservaciones, setConObservaciones] = useState(false);
@@ -77,13 +80,14 @@ export const InformeAlumno: React.FC<{ alumnoId: string }> = ({ alumnoId }) => {
             <p className="text-xs font-semibold uppercase tracking-[0.1em] text-secondary">Liceo Piedra Azul · Puerto Montt</p>
             <h1 className="font-display text-4xl font-semibold tracking-tight text-primary leading-tight">Informe de avance</h1>
             <p className="mt-1 text-lg text-primary">
-              <strong>{alumno.nombre} {alumno.apellido}</strong> · Kínder A
+              <strong>{alumno.nombre} {alumno.apellido}</strong>
+              {nombreCurso && ` · ${nombreCurso}`}
             </p>
           </div>
           <div className="text-right text-sm text-secondary">
             <p>{hoy}</p>
             <p>Leer para Todos</p>
-            <p className="font-semibold">Datos de demostración</p>
+            {DATOS_DEMO && <p className="font-semibold">Datos de demostración</p>}
           </div>
         </header>
 

@@ -96,7 +96,8 @@ export function useFichaAlumno(alumnoId: string) {
       cuentosPublicados: publicados.length,
       palabrasEscuchadas: registros.reduce((t, r) => t + (r.palabrasEscuchadas ?? 0), 0),
       calmaSemana: registros.filter((r) => r.tipo === 'calma' && esDeLosUltimosDias(r.fecha, 7)).length,
-      sesionesSemana: registros.filter((r) => r.tipo === 'sesion' && esDeLosUltimosDias(r.fecha, 7)).length,
+      // Un día con actividad = una sesión (la app no registra el inicio de sesión por separado).
+      sesionesSemana: actividadPorDia.filter((d) => d.valor > 0).length,
       ultimoAcceso: [...fechas].sort((a, b) => b.localeCompare(a))[0] ?? null,
     };
   }, [alumno, alumnoId, cuentos, progresos, registros, asignaciones]);

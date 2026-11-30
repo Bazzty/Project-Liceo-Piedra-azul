@@ -3,16 +3,36 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { GestionCuentos, TarjetaRevision } from '@/features/docente/components/GestionCuentos';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 import type { Cuento } from '@/types';
 
-const { actualizarCuento } = vi.hoisted(() => ({ actualizarCuento: vi.fn() }));
+const { subirCuentoLocal } = vi.hoisted(() => ({ subirCuentoLocal: vi.fn() }));
+vi.mock('@/api/cuentosServidor', async (original) => ({
+  ...(await original<typeof import('@/api/cuentosServidor')>()),
+  subirCuentoLocal,
+}));
+
+const { actualizarCuento, aprobar, devolver, borrarCuento, reabrirEdicion, lista } = vi.hoisted(() => ({
+  actualizarCuento: vi.fn(),
+  aprobar: vi.fn(),
+  devolver: vi.fn(),
+  borrarCuento: vi.fn(),
+  reabrirEdicion: vi.fn(),
+  lista: { cuentos: [] as Cuento[] },
+}));
 
 vi.mock('@/api', () => ({
   actualizarCuento,
+  aprobar,
+  devolver,
+  borrarCuento,
+  reabrirEdicion,
   eliminarCuento: vi.fn(),
-  crearCuento: vi.fn(),
+  guardarCuento: vi.fn(),
+  enviarCuento: vi.fn(),
   listarPictogramas: vi.fn(async () => []),
-  useCuentos: () => [],
+  useCuentos: () => lista.cuentos,
+  useCuentosDeNivel: () => [],
   useNiveles: () => [{ id: 'nivel-b', codigo: 'D', nombre: 'Cuentos' }],
 }));
 
@@ -101,11 +121,159 @@ describe('TarjetaRevision', () => {
     expect(screen.getByRole('button', { name: 'Aprobar' })).toBeEnabled();
   });
 
-  it('quien no es revisor no ve botones de resolver', () => {
+  it('quien no puede revisar no ve botones de resolver', () => {
     renderTarjeta(false);
 
     expect(screen.queryByRole('button', { name: 'Aprobar' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Solo el revisor puede aprobar/)).toBeInTheDocument();
+    expect(screen.getByText(/Solo una docente con permiso de revisión/)).toBeInTheDocument();
+  });
+});
+
+const sesion = (id: string, revisaCuentos: boolean, role: 'admin' | 'docente' = 'docente') =>
+  useAuthStore.setState({ user: { id, nombre: `Usuaria ${id}`, email: `${id}@piedraazul.cl`, role, debeCambiarClave: false, revisaCuentos } });
+
+const delServidor = (extra: Partial<Cuento> = {}): Cuento => ({
+  ...cuento,
+  id: 'srv-1',
+  origen: 'servidor',
+  autor: { id: 'ana', nombre: 'Ana' },
+  ...extra,
+});
+
+const renderGestion = () =>
+  render(
+    <MemoryRouter initialEntries={['/profesor/cuentos']}>
+      <GestionCuentos />
+    </MemoryRouter>,
+  );
+
+describe('GestionCuentos: cuentos del servidor y revisión', () => {
+  beforeEach(() => {
+    aprobar.mockReset();
+    devolver.mockReset();
+    borrarCuento.mockReset();
+    reabrirEdicion.mockReset();
+    lista.cuentos = [];
+  });
+
+  it('la autora, aunque revise, no ve «Aprobar» en su propio cuento en revisión y ve el aviso', () => {
+    sesion('ana', true);
+    lista.cuentos = [delServidor()];
+    renderGestion();
+
+    expect(screen.queryByRole('button', { name: 'Aprobar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Devolver' })).not.toBeInTheDocument();
+    expect(screen.getByText('Lo revisa otra docente con permiso de revisión o el admin.')).toBeInTheDocument();
+  });
+
+  it('otra docente con permiso de revisión ve «Aprobar» y al pulsarlo se aprueba en el servidor', async () => {
+    sesion('bea', true);
+    aprobar.mockResolvedValue(undefined);
+    lista.cuentos = [delServidor()];
+    renderGestion();
+
+    await marcarLista();
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar' }));
+
+    await waitFor(() => expect(aprobar).toHaveBeenCalledWith('srv-1'));
+    expect(actualizarCuento).not.toHaveBeenCalled();
+  });
+
+  it('devolver usa el servidor y, sin comentario, el texto por defecto', async () => {
+    sesion('bea', true);
+    devolver.mockResolvedValue(undefined);
+    lista.cuentos = [delServidor()];
+    renderGestion();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Devolver' }));
+
+    await waitFor(() => expect(devolver).toHaveBeenCalledWith('srv-1', 'Revisar y volver a enviar.'));
+  });
+
+  it('muestra el error del servidor con role alert', async () => {
+    const { ErrorDeServidor } = await import('@/api/servidor');
+    sesion('bea', true);
+    aprobar.mockRejectedValue(new ErrorDeServidor('Tu cuenta no puede aprobar el cuento.', 403));
+    lista.cuentos = [delServidor()];
+    renderGestion();
+
+    await marcarLista();
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar' }));
+
+    const mensaje = await screen.findByText('Tu cuenta no puede aprobar el cuento.');
+    expect(mensaje.closest('[role="alert"]')).not.toBeNull();
+  });
+
+  it('un cuento sin origen muestra «Incluido en la app» y no se puede eliminar ni editar', () => {
+    sesion('ana', false);
+    lista.cuentos = [{ ...cuento, id: 'base-1', estado: 'publicado' }];
+    renderGestion();
+
+    expect(screen.getByText('Incluido en la app')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Eliminar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Editar/ })).not.toBeInTheDocument();
+  });
+
+  it('la autora ve «Por Ana», puede eliminar su borrador y volver a editar su cuento publicado', async () => {
+    sesion('ana', false);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    borrarCuento.mockResolvedValue(undefined);
+    reabrirEdicion.mockResolvedValue(undefined);
+    lista.cuentos = [
+      delServidor({ id: 'srv-b', titulo: 'Borrador mío', estado: 'borrador' }),
+      delServidor({ id: 'srv-p', titulo: 'Publicado mío', estado: 'publicado' }),
+    ];
+    renderGestion();
+
+    expect(screen.getAllByText('Por Ana')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar Borrador mío' }));
+    await waitFor(() => expect(borrarCuento).toHaveBeenCalledWith('srv-b'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a editar Publicado mío' }));
+    expect(window.confirm).toHaveBeenLastCalledWith('Dejará de verse para los niños hasta que se apruebe de nuevo. ¿Continuar?');
+    await waitFor(() => expect(reabrirEdicion).toHaveBeenCalledWith('srv-p'));
+  });
+
+  it('una actividad local se sigue pudiendo eliminar en este navegador', () => {
+    sesion('ana', false);
+    lista.cuentos = [{ ...cuento, id: 'act-1', estado: 'publicado', origen: 'local' }];
+    renderGestion();
+
+    expect(screen.getByRole('button', { name: 'Eliminar El oso' })).toBeInTheDocument();
+    expect(screen.queryByText('Incluido en la app')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Subir/ })).not.toBeInTheDocument();
+  });
+
+  it('los cuentos viejos del navegador se marcan y se suben todos con un botón', async () => {
+    sesion('ana', false);
+    subirCuentoLocal.mockReset().mockResolvedValue({ cuento: {} });
+    lista.cuentos = [
+      { ...cuento, id: 'viejo-1', titulo: 'Uno', estado: 'en_revision' },
+      { ...cuento, id: 'viejo-2', titulo: 'Dos', estado: 'borrador' },
+    ];
+    renderGestion();
+
+    expect(screen.getAllByText('Solo en este navegador')).toHaveLength(2);
+    expect(screen.getByText(/Hay 2 cuentos solo en este navegador/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Subir los 2/ }));
+
+    await waitFor(() => expect(subirCuentoLocal).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('Se subieron 2 cuentos al servidor.')).toBeInTheDocument();
+  });
+
+  it('si un cuento no se puede subir, se avisa y se sigue con los demás', async () => {
+    sesion('ana', false);
+    subirCuentoLocal.mockReset().mockRejectedValueOnce(new Error('x')).mockResolvedValue({ cuento: {} });
+    lista.cuentos = [
+      { ...cuento, id: 'viejo-1', titulo: 'Uno', estado: 'borrador' },
+      { ...cuento, id: 'viejo-2', titulo: 'Dos', estado: 'borrador' },
+    ];
+    renderGestion();
+
+    await userEvent.click(screen.getByRole('button', { name: /Subir los 2/ }));
+
+    expect(await screen.findByText('Se subió 1 cuento al servidor.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('no se pudo subir');
   });
 });
 

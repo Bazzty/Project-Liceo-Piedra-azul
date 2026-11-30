@@ -123,7 +123,7 @@ export const CatalogoCuentos: React.FC = () => {
   const navigate = useNavigate();
   const activeStudentId = useAuthStore((s) => s.activeStudentId);
   const nivel = useNivel(nivelId);
-  // Los niños solo ven los cuentos validados por el revisor
+  // Los niños solo ven los cuentos validados por la revisora
   const cuentos = useCuentosDeNivel(nivelId)?.filter((c) => c.estado === 'publicado');
   const progresos = useProgresosDeAlumno(activeStudentId);
   const tareas = useTareasPendientes(activeStudentId);

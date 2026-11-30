@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { actualizarCuento, eliminarCuento, useCuentos, useNiveles } from '@/api';
+import { CloudUpload, Pencil, Plus, Trash2 } from 'lucide-react';
+import { actualizarCuento, aprobar, borrarCuento, devolver, eliminarCuento, reabrirEdicion, useCuentos, useNiveles } from '@/api';
+import { ErrorDeServidor } from '@/api/servidor';
+import { esCuentoLocal, esCuentoPorSubir, subirCuentoLocal } from '@/api/cuentosServidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { CuentoForm } from '@/features/docente/components/CuentoForm';
 import { EstadoCuento } from '@/features/docente/components/EstadoCuento';
@@ -29,13 +31,17 @@ const LISTA_REVISION = [
   'Lenguaje simple y apropiado para el nivel',
 ];
 
-/** Un cuento enviado a revisión: el revisor lo aprueba o lo devuelve con un comentario. */
-export const TarjetaRevision: React.FC<{ cuento: Cuento; puedeRevisar: boolean; abierta: boolean; onAbrir: () => void }> = ({
-  cuento,
-  puedeRevisar,
-  abierta,
-  onAbrir,
-}) => {
+const DEVOLUCION_POR_DEFECTO = 'Revisar y volver a enviar.';
+
+/** Un cuento enviado a revisión: la revisora lo aprueba o lo devuelve con un comentario. */
+export const TarjetaRevision: React.FC<{
+  cuento: Cuento;
+  puedeRevisar: boolean;
+  /** La usuaria es la autora del cuento: nadie revisa su propio cuento. */
+  esAutora?: boolean;
+  abierta: boolean;
+  onAbrir: () => void;
+}> = ({ cuento, puedeRevisar, esAutora = false, abierta, onAbrir }) => {
   const [marcas, setMarcas] = useState<boolean[]>(LISTA_REVISION.map(() => false));
   const [comentario, setComentario] = useState('');
   // Qué botón está guardando (null = ninguno) y el error si no se pudo
@@ -48,7 +54,7 @@ export const TarjetaRevision: React.FC<{ cuento: Cuento; puedeRevisar: boolean; 
       <article className="flex items-center justify-between gap-3 rounded-control border border-borderCustom px-4 py-3">
         <div className="min-w-0">
           <p className="font-display text-lg font-semibold text-primary truncate">{cuento.titulo}</p>
-          <p className="text-xs text-secondary">{cuento.paginas.length} páginas · enviado {formatearFecha(cuento.fechaCambio ?? cuento.fechaCreacion)}</p>
+          <p className="text-xs text-secondary">{cuento.paginas.length} {cuento.paginas.length === 1 ? 'página' : 'páginas'}{cuento.autor ? ` · de ${cuento.autor.nombre}` : ''} · enviado {formatearFecha(cuento.fechaCambio ?? cuento.fechaCreacion)}</p>
         </div>
         <Button variant="secondary" size="sm" onClick={onAbrir}>
           Abrir
@@ -57,18 +63,24 @@ export const TarjetaRevision: React.FC<{ cuento: Cuento; puedeRevisar: boolean; 
     );
   }
 
-  const resolver = async (aprobar: boolean) => {
-    if (!cuento.id || resolviendo || (aprobar && !listaCompleta)) return;
+  const resolver = async (aprobando: boolean) => {
+    if (!cuento.id || resolviendo || (aprobando && !listaCompleta)) return;
     setError('');
-    setResolviendo(aprobar ? 'aprobar' : 'devolver');
+    setResolviendo(aprobando ? 'aprobar' : 'devolver');
     try {
-      await actualizarCuento(cuento.id, {
-        estado: aprobar ? 'publicado' : 'borrador',
-        comentarioRevision: aprobar ? undefined : comentario.trim() || 'Revisar y volver a enviar.',
-        fechaCambio: new Date().toISOString(),
-      });
-    } catch {
-      setError(`No se pudo ${aprobar ? 'aprobar' : 'devolver'} el cuento. Intenta de nuevo.`);
+      if (cuento.origen === 'servidor') {
+        // El servidor decide si la usuaria puede revisar este cuento (nunca la autora)
+        if (aprobando) await aprobar(cuento.id);
+        else await devolver(cuento.id, comentario.trim() || DEVOLUCION_POR_DEFECTO);
+      } else {
+        await actualizarCuento(cuento.id, {
+          estado: aprobando ? 'publicado' : 'borrador',
+          comentarioRevision: aprobando ? undefined : comentario.trim() || DEVOLUCION_POR_DEFECTO,
+          fechaCambio: new Date().toISOString(),
+        });
+      }
+    } catch (e) {
+      setError(e instanceof ErrorDeServidor ? e.message : `No se pudo ${aprobando ? 'aprobar' : 'devolver'} el cuento. Intenta de nuevo.`);
       setResolviendo(null);
     }
   };
@@ -78,12 +90,12 @@ export const TarjetaRevision: React.FC<{ cuento: Cuento; puedeRevisar: boolean; 
       <div>
         <p className="font-display text-xl font-semibold text-primary">{cuento.titulo}</p>
         <p className="text-xs text-secondary">
-          Enviado por la docente · {formatearFecha(cuento.fechaCambio ?? cuento.fechaCreacion)} · {cuento.paginas.length}{' '}
+          Enviado por {cuento.autor?.nombre ?? 'la docente'} · {formatearFecha(cuento.fechaCambio ?? cuento.fechaCreacion)} · {cuento.paginas.length}{' '}
           {cuento.paginas.length === 1 ? 'página' : 'páginas'}
         </p>
       </div>
 
-      {/* El revisor ve y escucha todo el cuento antes de aprobarlo, tal como lo verán los niños */}
+      {/* La revisora ve y escucha todo el cuento antes de aprobarlo, tal como lo verán los niños */}
       <ol className="flex flex-col gap-2 list-none p-0 m-0" aria-label="Páginas del cuento">
         {cuento.paginas.map((pagina) => (
           <li key={pagina.numeroPagina} className="rounded-control bg-app border border-borderCustom px-3 py-2.5 flex flex-col gap-2">
@@ -162,7 +174,9 @@ export const TarjetaRevision: React.FC<{ cuento: Cuento; puedeRevisar: boolean; 
         </>
       ) : (
         <p className="rounded-control bg-statusInfo-bg px-3 py-2 text-xs font-semibold text-statusInfo">
-          Solo el revisor puede aprobar o devolver. Ingresa como Revisor para probarlo.
+          {esAutora
+            ? 'Lo revisa otra docente con permiso de revisión o el admin.'
+            : 'Solo una docente con permiso de revisión o el admin puede aprobar o devolver.'}
         </p>
       )}
     </article>
@@ -173,7 +187,9 @@ export const TarjetaRevision: React.FC<{ cuento: Cuento; puedeRevisar: boolean; 
 export const GestionCuentos: React.FC = () => {
   const cuentos = useCuentos();
   const niveles = useNiveles();
-  const puedeRevisar = useAuthStore((s) => s.user?.role === 'revisor');
+  const user = useAuthStore((s) => s.user);
+  const tienePermisoDeRevision = user?.role === 'admin' || !!user?.revisaCuentos;
+  const [errorDeAccion, setErrorDeAccion] = useState('');
   const [pestana, setPestana] = useState<'cuentos' | 'niveles'>('cuentos');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   // La ficha de un estudiante puede traer palabras para practicar: se abre el formulario con ellas cargadas
@@ -183,6 +199,8 @@ export const GestionCuentos: React.FC = () => {
   const [palabrasIniciales] = useState(palabrasDeLaFicha);
   const [formulario, setFormulario] = useState<'nuevo' | Cuento | null>(palabrasDeLaFicha?.length ? 'nuevo' : null);
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const [avisoDeSubida, setAvisoDeSubida] = useState('');
 
   // Ya leídas, las palabras se sacan del historial para que recargar o volver atrás no reabra el formulario.
   const hayPalabrasEnLaNavegacion = palabrasDeLaFicha !== undefined;
@@ -204,12 +222,73 @@ export const GestionCuentos: React.FC = () => {
         PRIORIDAD[a.estado] - PRIORIDAD[b.estado] ||
         (b.fechaCambio ?? b.fechaCreacion).localeCompare(a.fechaCambio ?? a.fechaCreacion),
     );
-  const enRevision = cuentos.filter((c) => c.estado === 'en_revision');
+  // Un cuento local en revisión no se puede revisar desde otro equipo: la bandeja muestra solo los del servidor.
+  const enRevision = cuentos.filter((c) => c.estado === 'en_revision' && c.origen === 'servidor');
   const abiertoId = abierto ?? enRevision[0]?.id ?? null;
 
+  const esAutora = (c: Cuento) => !!user && c.autor?.id === user.id;
+  // Nadie revisa su propio cuento, aunque tenga el permiso de revisión
+  const puedeRevisar = (c: Cuento) => tienePermisoDeRevision && !esAutora(c);
+  const mensajeDeError = (e: unknown, porDefecto: string) => (e instanceof ErrorDeServidor ? e.message : porDefecto);
+
   const eliminar = async (c: Cuento) => {
-    if (!c.id || !window.confirm(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`)) return;
+    if (!c.id) return;
+    setErrorDeAccion('');
+    if (c.origen === 'servidor') {
+      if (!window.confirm(`¿Eliminar «${c.titulo}»? No se puede deshacer.`)) return;
+      try {
+        await borrarCuento(c.id);
+      } catch (e) {
+        setErrorDeAccion(mensajeDeError(e, 'No se pudo eliminar el cuento. Intenta de nuevo.'));
+      }
+      return;
+    }
+    if (!window.confirm(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`)) return;
     await eliminarCuento(c.id);
+  };
+
+  const porSubir = cuentos.filter(esCuentoPorSubir);
+
+  /** Sube uno o varios cuentos de este navegador; sigue con el resto si uno falla y resume lo que pasó. */
+  const subir = async (lista: Cuento[]) => {
+    if (lista.length === 0 || subiendo) return;
+    setErrorDeAccion('');
+    setAvisoDeSubida('');
+    setSubiendo(true);
+    const avisos: string[] = [];
+    let subidos = 0;
+    for (const c of lista) {
+      try {
+        const { aviso } = await subirCuentoLocal(c);
+        subidos += 1;
+        if (aviso) avisos.push(aviso);
+      } catch (e) {
+        avisos.push(`«${c.titulo}»: ${mensajeDeError(e, 'no se pudo subir. Intenta de nuevo.')}`);
+      }
+    }
+    setSubiendo(false);
+    if (subidos > 0) setAvisoDeSubida(subidos === 1 ? 'Se subió 1 cuento al servidor.' : `Se subieron ${subidos} cuentos al servidor.`);
+    if (avisos.length > 0) setErrorDeAccion(avisos.join(' '));
+  };
+
+  const volverAEditar = async (c: Cuento) => {
+    if (!c.id || !window.confirm('Dejará de verse para los niños hasta que se apruebe de nuevo. ¿Continuar?')) return;
+    setErrorDeAccion('');
+    try {
+      await reabrirEdicion(c.id);
+    } catch (e) {
+      setErrorDeAccion(mensajeDeError(e, 'No se pudo volver a editar el cuento. Intenta de nuevo.'));
+    }
+  };
+
+  /** Qué puede hacer la usuaria con un cuento según de dónde viene y en qué estado está. */
+  const accionesDe = (c: Cuento): { editar: boolean; eliminar: boolean; volverAEditar: boolean; incluido: boolean } => {
+    if (c.origen === 'servidor') {
+      const puedeEnBorrador = c.estado === 'borrador' && (esAutora(c) || user?.role === 'admin');
+      return { editar: puedeEnBorrador, eliminar: puedeEnBorrador, volverAEditar: c.estado === 'publicado' && esAutora(c), incluido: false };
+    }
+    if (esCuentoLocal(c)) return { editar: true, eliminar: true, volverAEditar: false, incluido: false };
+    return { editar: false, eliminar: false, volverAEditar: false, incluido: true };
   };
 
   return (
@@ -282,6 +361,24 @@ export const GestionCuentos: React.FC = () => {
               ))}
             </div>
 
+            {porSubir.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-statusWarn bg-statusWarn-bg px-4 py-3">
+                <p className="text-sm leading-relaxed text-statusWarn">
+                  <strong>{porSubir.length === 1 ? 'Hay 1 cuento' : `Hay ${porSubir.length} cuentos`} solo en este navegador.</strong>{' '}
+                  Súbelos al servidor para no perderlos y para que otra docente pueda revisarlos. Quedarán a tu nombre.
+                </p>
+                <Button size="sm" onClick={() => void subir(porSubir)} disabled={subiendo}>
+                  <CloudUpload className="w-4 h-4" aria-hidden /> {subiendo ? 'Subiendo…' : porSubir.length === 1 ? 'Subir al servidor' : `Subir los ${porSubir.length}`}
+                </Button>
+              </div>
+            )}
+            <p role="status" className="empty:hidden mb-3 text-sm font-semibold text-statusOk">
+              {avisoDeSubida}
+            </p>
+
+            <div role="alert" className="empty:absolute">
+              {errorDeAccion && <p className="mb-3 rounded-control bg-statusDanger-bg px-3 py-2 text-sm font-bold text-statusDanger">{errorDeAccion}</p>}
+            </div>
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-secondary">
@@ -303,6 +400,8 @@ export const GestionCuentos: React.FC = () => {
                         <PictoImg src={c.portadaUrl} alt="" className="w-10 h-10" />
                         <div className="min-w-0">
                           <p className="font-display text-lg font-semibold text-primary leading-tight">{c.titulo}</p>
+                          {c.origen === 'servidor' && c.autor && <p className="text-xs text-secondary">Por {c.autor.nombre}</p>}
+                          {esCuentoPorSubir(c) && <p className="text-xs text-statusWarn">Solo en este navegador</p>}
                           {c.comentarioRevision && (
                             <p className="text-xs text-statusWarn">Devuelto: {c.comentarioRevision}</p>
                           )}
@@ -316,23 +415,38 @@ export const GestionCuentos: React.FC = () => {
                     </td>
                     <td className="py-3 pr-3 text-xs text-secondary whitespace-nowrap">{formatearFecha(c.fechaCambio ?? c.fechaCreacion)}</td>
                     <td className="py-3">
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setFormulario(c)}
-                          aria-label={`Editar ${c.titulo}`}
-                          className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-control border border-borderStrong text-primary cursor-pointer hover:border-brand"
-                        >
-                          <Pencil className="w-4 h-4" aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => eliminar(c)}
-                          aria-label={`Eliminar ${c.titulo}`}
-                          className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-control border border-borderStrong text-statusDanger cursor-pointer hover:border-statusDanger"
-                        >
-                          <Trash2 className="w-4 h-4" aria-hidden />
-                        </button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        {accionesDe(c).incluido && <span className="text-xs text-secondary">Incluido en la app</span>}
+                        {esCuentoPorSubir(c) && (
+                          <Button variant="secondary" size="sm" onClick={() => void subir([c])} disabled={subiendo} aria-label={`Subir ${c.titulo} al servidor`}>
+                            <CloudUpload className="w-4 h-4" aria-hidden /> Subir
+                          </Button>
+                        )}
+                        {accionesDe(c).volverAEditar && (
+                          <Button variant="secondary" size="sm" onClick={() => volverAEditar(c)} aria-label={`Volver a editar ${c.titulo}`}>
+                            Volver a editar
+                          </Button>
+                        )}
+                        {accionesDe(c).editar && (
+                          <button
+                            type="button"
+                            onClick={() => setFormulario(c)}
+                            aria-label={`Editar ${c.titulo}`}
+                            className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-control border border-borderStrong text-primary cursor-pointer hover:border-brand"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden />
+                          </button>
+                        )}
+                        {accionesDe(c).eliminar && (
+                          <button
+                            type="button"
+                            onClick={() => eliminar(c)}
+                            aria-label={`Eliminar ${c.titulo}`}
+                            className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-control border border-borderStrong text-statusDanger cursor-pointer hover:border-statusDanger"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -354,7 +468,7 @@ export const GestionCuentos: React.FC = () => {
               <p className="text-sm text-secondary">No hay cuentos esperando revisión.</p>
             ) : (
               enRevision.map((c) => (
-                <TarjetaRevision key={c.id} cuento={c} puedeRevisar={puedeRevisar} abierta={c.id === abiertoId} onAbrir={() => setAbierto(c.id ?? null)} />
+                <TarjetaRevision key={c.id} cuento={c} puedeRevisar={puedeRevisar(c)} esAutora={esAutora(c)} abierta={c.id === abiertoId} onAbrir={() => setAbierto(c.id ?? null)} />
               ))
             )}
           </Hoja>

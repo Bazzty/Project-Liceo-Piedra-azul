@@ -140,13 +140,12 @@ it('valida el tema, el nivel y las páginas', function (array $cambios, string $
     'veinte páginas' => [['paginas' => 20], 'paginas'],
 ]);
 
-it('pide ingresar y no deja usarlo al revisor', function () {
+it('pide ingresar y deja usarlo a la docente con permiso de revisión', function () {
     $this->postJson('/api/v1/cuentos/generar', peticionDeCuento())->assertUnauthorized();
 
-    Sanctum::actingAs(User::factory()->create(['rol' => 'revisor']));
-    Http::fake();
-    $this->postJson('/api/v1/cuentos/generar', peticionDeCuento())->assertForbidden();
-    Http::assertNothingSent();
+    Sanctum::actingAs(User::factory()->create(['rol' => 'docente', 'revisa_cuentos' => true]));
+    config(['services.ollama.url' => null]);
+    $this->postJson('/api/v1/cuentos/generar', peticionDeCuento())->assertStatus(503);
 });
 
 it('pide al modelo usar las palabras para practicar, sin repetirlas', function () {
@@ -278,13 +277,8 @@ it('calentar no hace nada sin dirección configurada', function () {
     Http::assertNothingSent();
 });
 
-it('calentar pide ingresar, no deja usarlo al revisor y tiene su propio cupo', function () {
+it('calentar pide ingresar y tiene su propio cupo', function () {
     $this->postJson('/api/v1/cuentos/calentar')->assertUnauthorized();
-
-    Sanctum::actingAs(User::factory()->create(['rol' => 'revisor']));
-    Http::fake();
-    $this->postJson('/api/v1/cuentos/calentar')->assertForbidden();
-    Http::assertNothingSent();
 
     Sanctum::actingAs(User::factory()->create());
     config(['services.ollama.url' => null]);
@@ -305,11 +299,11 @@ it('calentar manda el trabajo a la cola y responde 204 sin esperar a la IA', fun
     Queue::assertPushed(CalentarModeloDeCuentos::class, 1);
 });
 
-it('calentar no encola nada para el revisor', function () {
+it('calentar encola también para la docente con permiso de revisión', function () {
     Queue::fake();
-    Sanctum::actingAs(User::factory()->create(['rol' => 'revisor']));
+    Sanctum::actingAs(User::factory()->create(['rol' => 'docente', 'revisa_cuentos' => true]));
 
-    $this->postJson('/api/v1/cuentos/calentar')->assertForbidden();
+    $this->postJson('/api/v1/cuentos/calentar')->assertNoContent();
 
-    Queue::assertNothingPushed();
+    Queue::assertPushed(CalentarModeloDeCuentos::class, 1);
 });
