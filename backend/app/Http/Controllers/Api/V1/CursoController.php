@@ -42,7 +42,7 @@ class CursoController extends Controller
             'nombre' => ['required', 'string', 'max:60'],
             'anio' => ['required', 'integer', 'between:2020,2100'],
             // Solo el admin puede crear un curso a nombre de otra docente.
-            'docente_id' => [$usuario->rol === 'admin' ? 'sometimes' : 'prohibited', Rule::exists('usuarios', 'id')->where('rol', 'docente')],
+            'docente_id' => [$usuario->rol === 'admin' ? 'sometimes' : 'prohibited', Rule::exists('usuarios', 'id')->where('rol', 'docente')->where('activo', true)],
         ], $this->mensajesCurso());
         $datos['docente_id'] ??= $usuario->getKey();
 
@@ -88,8 +88,14 @@ class CursoController extends Controller
     public function editarPeriodo(Request $request, string $periodo): JsonResponse
     {
         $modelo = $this->periodoVisible($request->user(), $periodo);
+        if ($modelo->cerrado_en) {
+            throw ValidationException::withMessages(['periodo' => 'Este semestre está cerrado: deshaz el cierre para cambiar sus fechas.']);
+        }
         $datos = $this->validarPeriodo($request, false, $modelo);
-        $modelo->update($datos);
+        DB::transaction(function () use ($modelo, $datos, $request) {
+            $modelo->update($datos);
+            $this->registrar($request, 'periodo.editar', ['curso_id' => $modelo->curso_id, 'periodo_id' => $modelo->id]);
+        });
 
         return response()->json($this->presentarPeriodo($modelo));
     }
@@ -182,13 +188,23 @@ class CursoController extends Controller
             'titulo.max' => 'El texto no puede pasar de 80 caracteres.',
         ]);
 
-        return response()->json($this->presentarFecha($modelo->fechas()->create($datos)), 201);
+        $fecha = DB::transaction(function () use ($modelo, $datos, $request) {
+            $fecha = $modelo->fechas()->create($datos);
+            $this->registrar($request, 'fecha.crear', ['curso_id' => $modelo->id, 'fecha_id' => $fecha->id]);
+
+            return $fecha;
+        });
+
+        return response()->json($this->presentarFecha($fecha), 201);
     }
 
     public function borrarFecha(Request $request, string $fecha): JsonResponse
     {
         $modelo = FechaCurso::whereIn('curso_id', Curso::visiblesPara($request->user())->select('id'))->findOrFail($fecha);
-        $modelo->delete();
+        DB::transaction(function () use ($modelo, $request) {
+            $modelo->delete();
+            $this->registrar($request, 'fecha.borrar', ['curso_id' => $modelo->curso_id, 'fecha_id' => $modelo->id]);
+        });
 
         return response()->json(null, 204);
     }

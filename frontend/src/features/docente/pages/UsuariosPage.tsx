@@ -168,8 +168,11 @@ export const UsuariosPage: React.FC = () => {
       : `${u.nombre} podrá volver a ingresar. ¿Activar la cuenta?`;
     if (!window.confirm(pregunta)) return;
     setError('');
+    setAvisoCursos('');
     try {
-      reemplazar(await cambiarActivo(u.id, !u.activo));
+      const { cursosSinDocente, ...cambiado } = await cambiarActivo(u.id, !u.activo);
+      reemplazar(cambiado);
+      if (cursosSinDocente?.length) setAvisoCursos(`${u.nombre} quedó desactivada. Sin ninguna docente activa: ${cursosSinDocente.join(', ')}.`);
     } catch (err) {
       setError(mensajeDe(err, 'No se pudo cambiar la cuenta.'));
     }

@@ -82,6 +82,8 @@ interface UsuarioCrudo {
   debe_cambiar_clave?: boolean;
   revisa_cuentos?: boolean;
   curso_ids?: string[];
+  /** Al desactivar: cursos que quedaron sin ninguna docente activa. */
+  cursos_sin_docente?: string[];
 }
 
 const aUsuario = (u: UsuarioCrudo): UsuarioDelServidor => ({
@@ -333,6 +335,8 @@ export interface UsuarioAdministrado extends UsuarioDelServidor {
   activo: boolean;
   /** Cursos asignados (solo docentes: el admin ve todos). */
   cursoIds: string[];
+  /** Solo al desactivar: cursos que quedaron sin ninguna docente activa. */
+  cursosSinDocente?: string[];
 }
 
 export interface UsuarioConClave {
@@ -341,7 +345,12 @@ export interface UsuarioConClave {
   clave: string;
 }
 
-const aAdministrado = (u: UsuarioCrudo): UsuarioAdministrado => ({ ...aUsuario(u), activo: u.activo !== false, cursoIds: u.curso_ids ?? [] });
+const aAdministrado = (u: UsuarioCrudo): UsuarioAdministrado => ({
+  ...aUsuario(u),
+  activo: u.activo !== false,
+  cursoIds: u.curso_ids ?? [],
+  ...(u.cursos_sin_docente?.length ? { cursosSinDocente: u.cursos_sin_docente } : {}),
+});
 
 const conClave = ({ usuario, clave }: { usuario: UsuarioCrudo; clave: string }): UsuarioConClave => ({
   usuario: aAdministrado(usuario),

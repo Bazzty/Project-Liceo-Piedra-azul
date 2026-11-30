@@ -250,8 +250,15 @@ class CuentoGestionController extends Controller
             'descripcion' => ['nullable', 'string'],
             'orden' => ['nullable', 'integer', 'min:1', 'max:32767'],
             'contenido' => [$obligatorio, 'array'],
-            'contenido.paginas' => ['required_with:contenido', 'array'],
-            'contenido.portadaUrl' => ['nullable', 'string', 'max:2048'],
+            'contenido.paginas' => ['required_with:contenido', 'array', 'max:60'],
+            'contenido.paginas.*.palabras' => ['sometimes', 'array', 'max:40'],
+            'contenido.paginas.*.palabras.*.silabas' => ['sometimes', 'array', 'max:10'],
+            // Solo archivos de la app, de ARASAAC o dibujos guardados (data:image): las tablets no deben pedir nada a terceros.
+            'contenido.portadaUrl' => ['nullable', 'string', 'max:300000', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*|data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$#'],
+            'contenido.paginas.*.audioPaginaUrl' => ['nullable', 'string', 'max:2048', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*)$#'],
+            'contenido.paginas.*.palabras.*.pictogramaUrl' => ['nullable', 'string', 'max:300000', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*|data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$#'],
+            'contenido.paginas.*.palabras.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*)$#'],
+            'contenido.paginas.*.palabras.*.silabas.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*)$#'],
         ], [
             'nivel_codigo.required' => 'Elige el nivel.',
             'nivel_codigo.exists' => 'El nivel elegido no existe.',
@@ -265,13 +272,17 @@ class CuentoGestionController extends Controller
             'contenido.paginas.required_with' => 'El cuento necesita sus páginas.',
             'contenido.paginas.array' => 'Las páginas del cuento no son válidas.',
             'contenido.portadaUrl.max' => 'La dirección de la portada es demasiado larga.',
+            'contenido.paginas.max' => 'El cuento no puede tener más de 60 páginas.',
+            'contenido.paginas.*.palabras.max' => 'Una página no puede tener más de 40 palabras.',
+            'contenido.*.regex' => 'Las imágenes y audios deben ser de la app o de ARASAAC.',
         ]);
 
         if (isset($datos['titulo']) && $datos['titulo'] === '') {
             throw ValidationException::withMessages(['titulo' => 'Escribe el título.']);
         }
         if (isset($datos['contenido'])) {
-            $datos['contenido'] = Arr::only($datos['contenido'], ['paginas', 'portadaUrl']);
+            // validated() recorta lo que no tiene regla propia (texto de las páginas): se guarda la entrada ya validada.
+            $datos['contenido'] = Arr::only((array) $request->input('contenido'), ['paginas', 'portadaUrl']);
         }
 
         return $datos;
