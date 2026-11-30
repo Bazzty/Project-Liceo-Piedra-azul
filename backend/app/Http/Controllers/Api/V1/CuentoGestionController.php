@@ -186,7 +186,11 @@ class CuentoGestionController extends Controller
         }
     }
 
-    /** Lo que la usuaria alcanza a ver: el admin todo; la docente lo suyo, lo publicado y, si revisa, lo que está en revisión. */
+    /**
+     * Lo que la usuaria alcanza a ver: el admin todo; la docente lo suyo, lo publicado y, si revisa, lo que está en revisión.
+     *
+     * @return Builder<Cuento>
+     */
     private function visiblesPara(User $usuario): Builder
     {
         $consulta = Cuento::query();

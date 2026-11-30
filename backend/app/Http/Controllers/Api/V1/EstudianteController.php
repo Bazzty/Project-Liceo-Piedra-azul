@@ -70,7 +70,7 @@ class EstudianteController extends Controller
             }
             $accion = match (true) {
                 array_key_exists('activo', $datos) && ! $datos['activo'] => 'estudiante.desactivar',
-                array_key_exists('activo', $datos) && $datos['activo'] => 'estudiante.reactivar',
+                array_key_exists('activo', $datos) => 'estudiante.reactivar',
                 default => 'estudiante.editar',
             };
             $this->registrar($request, $accion, $modelo);
@@ -79,7 +79,11 @@ class EstudianteController extends Controller
         return response()->json($this->presentar($modelo));
     }
 
-    /** La docente solo alcanza a los estudiantes de sus cursos; el admin, a todos. */
+    /**
+     * La docente solo alcanza a los estudiantes de sus cursos; el admin, a todos.
+     *
+     * @return Builder<Estudiante>
+     */
     private function visibles(User $usuario): Builder
     {
         $consulta = Estudiante::query();

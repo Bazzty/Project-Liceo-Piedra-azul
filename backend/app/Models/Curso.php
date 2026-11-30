@@ -18,13 +18,21 @@ class Curso extends Model
 
     protected $fillable = ['nombre', 'anio', 'docente_id'];
 
-    /** Titular: quien creó el curso. */
+    /**
+     * Titular: quien creó el curso.
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function docente(): BelongsTo
     {
         return $this->belongsTo(User::class, 'docente_id');
     }
 
-    /** Todas las docentes asignadas (incluida la titular, salvo que el admin la quite). */
+    /**
+     * Todas las docentes asignadas (incluida la titular, salvo que el admin la quite).
+     *
+     * @return BelongsToMany<User, $this>
+     */
     public function docentes(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'curso_docente', 'curso_id', 'usuario_id');
@@ -36,25 +44,32 @@ class Curso extends Model
         static::created(fn (Curso $curso) => $curso->docentes()->syncWithoutDetaching([$curso->docente_id]));
     }
 
+    /** @return HasMany<Estudiante, $this> */
     public function estudiantes(): HasMany
     {
         return $this->hasMany(Estudiante::class);
     }
 
+    /** @return HasMany<Periodo, $this> */
     public function periodos(): HasMany
     {
         return $this->hasMany(Periodo::class);
     }
 
+    /** @return HasMany<FechaCurso, $this> */
     public function fechas(): HasMany
     {
         return $this->hasMany(FechaCurso::class);
     }
 
-    /** La docente alcanza solo sus cursos; el admin, todos. */
+    /**
+     * La docente alcanza solo sus cursos; el admin, todos.
+     *
+     * @return Builder<Curso>
+     */
     public static function visiblesPara(User $usuario): Builder
     {
-        $consulta = static::query();
+        $consulta = self::query();
         if ($usuario->rol === 'docente') {
             $consulta->whereIn('id', DB::table('curso_docente')->where('usuario_id', $usuario->getKey())->select('curso_id'));
         }

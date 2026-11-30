@@ -23,21 +23,25 @@ class Cuento extends Model
         return ['contenido' => 'array'];
     }
 
+    /** @return BelongsTo<Nivel, $this> */
     public function nivel(): BelongsTo
     {
         return $this->belongsTo(Nivel::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function autor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'autor_id');
     }
 
+    /** @return HasMany<Validacion, $this> */
     public function validaciones(): HasMany
     {
         return $this->hasMany(Validacion::class);
     }
 
+    /** @return HasOne<Validacion, $this> */
     public function ultimaValidacion(): HasOne
     {
         return $this->hasOne(Validacion::class)->latestOfMany();

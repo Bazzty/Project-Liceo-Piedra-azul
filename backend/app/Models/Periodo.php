@@ -6,7 +6,13 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon $inicio
+ * @property Carbon $fin
+ * @property Carbon|null $cerrado_en
+ */
 class Periodo extends Model
 {
     use HasUlids;
