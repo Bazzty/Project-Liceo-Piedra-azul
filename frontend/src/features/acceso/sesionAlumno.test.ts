@@ -45,6 +45,15 @@ describe('entrarComoAlumno', () => {
     expect(useThemeStore.getState().currentTheme).toBe('alto-contraste');
   });
 
+  it('guarda la calma que dejó la docente (actividades y sugerida); sin ella, null = todas', async () => {
+    const calma = { actividades: ['respirar', 'sonidos'] as ('respirar' | 'sonidos')[], sugerida: 'sonidos' };
+    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante: { ...estudiante, calma } }, 'casa');
+    expect((await db.alumnos.get('est-1'))?.calma).toEqual(calma);
+
+    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante: { ...estudiante, calma: null } }, 'casa');
+    expect((await db.alumnos.get('est-1'))?.calma).toBeNull();
+  });
+
   it('en el aula: sessionType aula y, si había una docente, su rol no se pisa', async () => {
     useAuthStore.setState({ user: { id: 'u', nombre: 'Profe', email: 'p@l.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false }, role: 'docente' });
     await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante }, 'aula');

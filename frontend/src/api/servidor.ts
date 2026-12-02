@@ -435,6 +435,14 @@ export const cambiarPermisoRevision = async (id: string, revisaCuentos: boolean)
 
 // --- Estudiantes del curso (datos mínimos: nombre e inicial del apellido) ---
 
+export type ActividadDeCalmaId = 'respirar' | 'burbujas' | 'luciernagas' | 'dibujar' | 'sonidos';
+
+/** Qué actividades de la zona de calma ve el niño y cuál se le sugiere primero. */
+export interface ConfigDeCalma {
+  actividades: ActividadDeCalmaId[];
+  sugerida: ActividadDeCalmaId | null;
+}
+
 export interface EstudianteDelServidor {
   id: string;
   curso_id: string;
@@ -446,6 +454,8 @@ export interface EstudianteDelServidor {
   /** Observaciones de la docente: solo las ve el personal del liceo. */
   nota_docente: string | null;
   apoyos: Partial<Record<'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones', { activo: boolean; motivo: string | null; desde: string | null }>>;
+  /** Zona de calma de este niño: null o ausente = todas las actividades. */
+  calma?: ConfigDeCalma | null;
   activo: boolean;
   /** Fecha de alta (ISO). */
   creado: string | null;
@@ -480,6 +490,8 @@ export interface AjustesParaServidor {
   voz?: string | null;
   nota_docente?: string | null;
   apoyos?: { apoyo: string; activo: boolean; motivo?: string; desde?: string }[];
+  /** null = todas las actividades. */
+  calma?: ConfigDeCalma | null;
 }
 
 /** Guarda color, personaje, voz, nota y apoyos de un estudiante. Devuelve cómo quedó. */

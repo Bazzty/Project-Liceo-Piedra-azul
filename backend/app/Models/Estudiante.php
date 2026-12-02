@@ -20,13 +20,13 @@ class Estudiante extends Model
 
     protected $table = 'estudiantes';
 
-    protected $fillable = ['curso_id', 'nombre', 'inicial_apellido', 'tema_visual', 'personaje', 'voz', 'nota_docente', 'activo'];
+    protected $fillable = ['curso_id', 'nombre', 'inicial_apellido', 'tema_visual', 'personaje', 'voz', 'calma', 'nota_docente', 'activo'];
 
     protected $hidden = ['codigo_acceso_hash', 'intentos_fallidos', 'bloqueado_hasta', 'nota_docente'];
 
     protected function casts(): array
     {
-        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'osito' => 'array'];
+        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'osito' => 'array', 'calma' => 'array'];
     }
 
     public function curso(): BelongsTo
@@ -57,6 +57,7 @@ class Estudiante extends Model
             'personaje' => $this->personaje,
             'voz' => $this->voz,
             'osito' => $this->osito,
+            'calma' => $this->calma,
             'apoyos' => $this->apoyosActivos(),
         ];
     }

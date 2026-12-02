@@ -655,7 +655,7 @@ export const ActividadesView: React.FC = () => {
 							setOfreceDescanso(false);
 							if (descansar) {
 								setHuboDescanso(true);
-								abrirCalma();
+								abrirCalma('descanso');
 							}
 						}}
 					/>

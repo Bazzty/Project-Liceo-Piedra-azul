@@ -12,8 +12,8 @@ describe('esquema de la base local', () => {
       )?._cfg.storesSource ?? {},
     ).sort();
 
-  it('está en la versión 7', () => {
-    expect(base.verno).toBe(7);
+  it('está en la versión 8', () => {
+    expect(base.verno).toBe(8);
   });
 
   it('conserva las tablas anteriores y suma «misCuentos», categorías y tableros', () => {
@@ -22,6 +22,7 @@ describe('esquema de la base local', () => {
       'alumnos',
       'categorias',
       'cuentos',
+      'dibujosPendientes',
       'misCuentos',
       'niveles',
       'pendientes',
@@ -40,6 +41,8 @@ describe('esquema de la base local', () => {
     expect(declaradoPorVersion(6)).toEqual([]);
     // La v7 solo suma la cola de pendientes por enviar al servidor
     expect(declaradoPorVersion(7)).toEqual(['pendientes']);
+    // La v8 suma los dibujos de calma que esperan conexión
+    expect(declaradoPorVersion(8)).toEqual(['dibujosPendientes']);
   });
 
   it('los tableros se buscan por niño y por plantilla', () => {

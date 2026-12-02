@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useAlumno, useCuentos } from '@/api';
-import { mensajeDeError, useActividadDeEstudiante, useTareasDelCurso, type ActividadDelServidor, type TareaDelServidor } from '@/api/docenteServidor';
+import { mensajeDeError, useActividadDeEstudiante, useTareasDelCurso, type ActividadDelServidor, type CalmaDelServidor, type TareaDelServidor } from '@/api/docenteServidor';
 import { NIVELES_CAMINO } from '@/shared/config/niveles';
 import { evolucionDe, palabrasDificiles, promedioReciente, resultadosDeJuegos, type ResultadoActividad } from '@/features/docente/components/resultados';
 import { estadoParaPantalla, resultadoDeTarea, type EstadoTarea } from '@/features/docente/components/tareas';
@@ -102,6 +102,8 @@ export interface FichaDeAlumno {
   cuentosPublicados: number;
   palabrasEscuchadas: number;
   calmaSemana: number;
+  /** Momentos de calma del niño (los de los últimos 60 días que trae el servidor). */
+  calma: CalmaDelServidor[];
   sesionesSemana: number;
   ultimoAcceso: string | null;
 }
@@ -166,6 +168,7 @@ export function useFichaAlumno(alumnoId: string) {
       cuentosCompletados: completados.size,
       cuentosPublicados: publicados.length,
       palabrasEscuchadas: actividad.lecturas.reduce((t, l) => t + (l.palabras_escuchadas ?? 0), 0),
+      calma: actividad.calma,
       calmaSemana: actividad.calma.filter((c) => haceDias(c.ocurrido_at, 7)).length,
       // Un día con actividad = una sesión.
       sesionesSemana: actividadPorDia.filter((d) => d.valor > 0).length,

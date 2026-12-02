@@ -6,7 +6,7 @@
  * el código del panel. Quien necesite reaccionar a un token vencido se registra con `alVencerLaSesionDelAlumno`.
  */
 
-import type { OsitoDelAlumno } from '@/types';
+import type { CalmaDelAlumno, OsitoDelAlumno } from '@/types';
 
 const BASE = '/api/v1';
 const CLAVE_SESION_ALUMNO = 'alumno.sesion';
@@ -79,6 +79,8 @@ export interface EstudianteAlumno {
   voz?: string | null;
   /** Color, ropa y compras del osito (null = aún sin tocar la tienda). */
   osito?: OsitoDelAlumno | null;
+  /** Actividades de calma que le dejó la docente y la sugerida (null = todas, sin sugerencia). */
+  calma?: CalmaDelAlumno | null;
   /** Solo los apoyos activos, como banderas: el niño nunca recibe motivos ni notas. */
   apoyos?: Partial<Record<'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones', boolean>>;
 }
@@ -157,7 +159,7 @@ export interface CuerpoDeRegistros {
   progresos?: { cuento: string; pagina_actual?: number; completado: boolean; ultimo_acceso_at: string }[];
   lecturas?: { id: string; cuento: string; pagina_hasta: number; palabras_escuchadas: number; ocurrido_at: string; ingreso_id?: string }[];
   juegos?: { id: string; cuento: string; aciertos: number; total: number; descanso: boolean; dificiles?: string[]; ocurrido_at: string; ingreso_id?: string }[];
-  calma?: { id: string; animo?: 'peor' | 'igual' | 'mejor'; segundos: number; actividades?: string[]; ocurrido_at: string; ingreso_id?: string }[];
+  calma?: { id: string; animo?: 'peor' | 'igual' | 'mejor'; emocion?: string; origen?: string; segundos: number; actividades?: string[]; ocurrido_at: string; ingreso_id?: string }[];
   tablero?: { id: string; pictogramas: string[]; ocurrido_at: string; ingreso_id?: string }[];
 }
 
@@ -183,7 +185,7 @@ interface Respuesta<T> {
 }
 
 interface Opciones {
-  metodo?: 'GET' | 'POST' | 'PUT';
+  metodo?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   cuerpo?: object;
   /** Token a usar (el del niño o el de la docente). */
   token?: string | null;
@@ -375,4 +377,37 @@ export async function enviarRegistros(token: string, cuerpo: CuerpoDeRegistros):
   // Solo un 400/422 dice que el contenido está mal y reintentar no ayuda; 403/404/405 pueden ser del servidor o de despliegue.
   const definitivo = r.estado === 400 || r.estado === 422;
   return { ok: false, estado: r.estado, sinSesion: r.estado === 401, definitivo };
+}
+
+// --- Dibujos del niño ---
+
+export interface DibujoDelServidor {
+  id: string;
+  creado: string;
+  /** data:image/webp;base64,... */
+  imagen: string;
+}
+
+export type ResultadoDeGuardarDibujo =
+  | { ok: true; dibujo: DibujoDelServidor }
+  /** `definitivo`: 400/413/422, reintentar no ayuda. Sin eso (sin red, 5xx, 401) conviene reintentar más tarde. */
+  | { ok: false; definitivo: boolean };
+
+/** Sube un dibujo (webp en base64). El id es un ULID: reenviarlo no lo duplica. */
+export async function guardarDibujo(id: string, imagen: string, token: string | null = tokenDelAlumno()): Promise<ResultadoDeGuardarDibujo> {
+  if (!token) return { ok: false, definitivo: false };
+  const r = await pedir<DibujoDelServidor>('/alumno/dibujos', { metodo: 'POST', cuerpo: { id, imagen }, token });
+  if ((r.estado === 200 || r.estado === 201) && r.datos?.id) return { ok: true, dibujo: r.datos };
+  return { ok: false, definitivo: r.estado === 400 || r.estado === 413 || r.estado === 422 };
+}
+
+/** Los dibujos del niño, el más nuevo primero. */
+export const dibujos = () => leerDelAlumno<DibujoDelServidor[]>('/alumno/dibujos', Array.isArray);
+
+/** Borra un dibujo del niño. `true` también si ya no existía (404). */
+export async function borrarDibujo(id: string): Promise<boolean> {
+  const token = tokenDelAlumno();
+  if (!token) return false;
+  const r = await pedir<unknown>(`/alumno/dibujos/${encodeURIComponent(id)}`, { metodo: 'DELETE', token });
+  return (r.estado >= 200 && r.estado < 300) || r.estado === 404;
 }

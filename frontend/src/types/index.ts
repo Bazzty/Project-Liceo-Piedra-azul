@@ -46,6 +46,7 @@ export interface Alumno {
   notaDocente?: string; // Observaciones de la docente (visibles solo para el personal del liceo)
   apoyos?: Partial<Record<ApoyoId, Apoyo>>; // Apoyos del PIE: se aplican solos cuando el niño entra
   osito?: OsitoDelAlumno; // Color y ropa del osito, comprados en la tienda con sus monedas
+  calma?: CalmaDelAlumno | null; // Actividades de calma permitidas y la sugerida (null o sin valor = todas)
   fechaCreacion: string;
 }
 
@@ -186,12 +187,26 @@ export interface Progreso {
 }
 
 // 6. Bitácora de actividad (alimenta el panel docente: sesiones, palabras escuchadas, registro)
-export type ActividadCalma = 'respirar' | 'burbujas' | 'luciernagas' | 'dibujar';
+/** Lo que se elige en el menú de calma. */
+export type ActividadDeMenuCalma = 'respirar' | 'burbujas' | 'luciernagas' | 'dibujar' | 'sonidos';
+/** Lo que queda en el registro: la respiración lleva su variante. */
+export type ActividadCalma = ActividadDeMenuCalma | 'respirar-flor' | 'respirar-globo' | 'respirar-cuadrada';
+export type EmocionCalma = 'enojado' | 'triste' | 'asustado' | 'cansado' | 'nervioso' | 'bien';
+
+/** Qué actividades de calma le dejó la docente al niño (null = todas) y cuál le sugiere. */
+export interface CalmaDelAlumno {
+  actividades: ActividadDeMenuCalma[];
+  sugerida: string | null;
+}
 
 /** Un momento de calma: qué hizo el niño, cuánto duró y cómo dijo sentirse al salir (con caritas). */
 export interface RegistroCalma {
   actividades: ActividadCalma[];
   animo?: 'peor' | 'igual' | 'mejor';
+  /** Cómo dijo sentirse al entrar a la calma. */
+  emocion?: EmocionCalma;
+  /** Desde dónde abrió la calma (ej. 'menu', 'boton', 'descanso'). */
+  origen?: string;
   segundos: number;
 }
 

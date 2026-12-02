@@ -41,6 +41,7 @@ export async function guardarEstudianteLocal(e: EstudianteAlumno): Promise<void>
     personajeId: e.personaje ?? 'oso',
     vozId: (e.voz ?? undefined) as VozId | undefined,
     apoyos,
+    calma: e.calma ?? null,
   };
   const existente = await db.alumnos.get(e.id);
   if (existente) await db.alumnos.update(e.id, cambios);

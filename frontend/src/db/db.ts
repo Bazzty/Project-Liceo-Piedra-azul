@@ -12,6 +12,18 @@ import type {
   Tablero,
 } from '@/types';
 
+/** Un dibujo de calma guardado sin conexión (o que falló al subir): se reintenta hasta que el servidor lo reciba. */
+export interface DibujoPendiente {
+  /** ULID: el mismo con que viaja al servidor. */
+  id: string;
+  alumnoId: string;
+  /** data:image/webp;base64,... */
+  imagen: string;
+  creado: string;
+  /** Token del niño que lo dibujó. */
+  token: string;
+}
+
 /** Algo que el niño hizo y todavía no llegó al servidor. `payload` es el ítem tal como lo recibe `POST /alumno/registros`. */
 export interface Pendiente {
   id?: number;
@@ -37,6 +49,7 @@ export class LeerParaTodosDB extends Dexie {
   categorias!: Table<CategoriaTablero, string>;
   tableros!: Table<Tablero, string>;
   pendientes!: Table<Pendiente, number>;
+  dibujosPendientes!: Table<DibujoPendiente, string>;
 
   constructor() {
     super('LeerParaTodosDB');
@@ -81,6 +94,11 @@ export class LeerParaTodosDB extends Dexie {
     // Las demás tablas no cambian: no hay datos que migrar.
     this.version(7).stores({
       pendientes: '++id, tipo, creado',
+    });
+
+    // v8: dibujos de la zona de calma que aún no llegaron al servidor
+    this.version(8).stores({
+      dibujosPendientes: 'id, alumnoId, creado',
     });
   }
 }

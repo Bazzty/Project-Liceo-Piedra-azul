@@ -121,7 +121,13 @@ export interface JuegoDelServidor extends EventoDelServidor {
   dificiles: string[];
 }
 
+export type EmocionDeCalma = 'enojado' | 'triste' | 'asustado' | 'cansado' | 'nervioso' | 'bien';
+
 export interface CalmaDelServidor extends EventoDelServidor {
+  /** Cómo dijo sentirse al entrar (con caritas); null si no quiso decirlo o es un registro antiguo. */
+  emocion?: EmocionDeCalma | null;
+  /** Desde qué pantalla pidió calma (lectura, actividades, menu, tablero…). */
+  origen?: string | null;
   animo: 'peor' | 'igual' | 'mejor' | null;
   segundos: number;
   actividades: string[];
@@ -148,6 +154,24 @@ export const fechaDeHace = (dias: number, ahora = new Date()): string => {
   d.setDate(d.getDate() - dias);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+export interface DibujoDelServidor {
+  id: string;
+  /** ISO de cuándo lo hizo. */
+  creado: string;
+  /** Imagen como data URL. */
+  imagen: string;
+}
+
+export const obtenerDibujos = (estudianteId: string): Promise<DibujoDelServidor[]> =>
+  pedirConSesion<DibujoDelServidor[]>(
+    `/estudiantes/${ruta(estudianteId)}/dibujos`,
+    undefined,
+    accion('ver los dibujos', 'No se pudieron cargar los dibujos del estudiante.'),
+    Array.isArray,
+    undefined,
+    'GET',
+  );
 
 export const obtenerActividad = (estudianteId: string, desde?: string): Promise<ActividadDelServidor> =>
   pedirConSesion<ActividadDelServidor>(
@@ -427,6 +451,7 @@ export async function listarNivelesDelServidor(): Promise<NivelDelServidor[]> {
 export const claves = {
   tareas: (cursoId: string) => ['docente', 'tareas', cursoId] as const,
   actividad: (estudianteId: string, desde?: string) => ['docente', 'actividad', estudianteId, desde ?? null] as const,
+  dibujos: (estudianteId: string) => ['docente', 'dibujos', estudianteId] as const,
   resumen: (cursoId: string, dias: number) => ['docente', 'resumen', cursoId, dias] as const,
   resumenes: (cursoId: string) => ['docente', 'resumen', cursoId] as const,
   tableroDelNino: (estudianteId: string) => ['docente', 'tablero', 'nino', estudianteId] as const,
@@ -472,6 +497,9 @@ export const useActividadDeEstudiante = (estudianteId: string | null, desde?: st
     queryFn: () => obtenerActividad(estudianteId as string, desde),
     enabled: Boolean(estudianteId),
   });
+
+export const useDibujosDeEstudiante = (estudianteId: string | null) =>
+  useQuery({ queryKey: claves.dibujos(estudianteId ?? ''), queryFn: () => obtenerDibujos(estudianteId as string), enabled: Boolean(estudianteId) });
 
 const combinarActividades = (resultados: UseQueryResult<ActividadDelServidor>[]) => ({
   /** En el mismo orden que los ids; `undefined` mientras ese niño no llega. */
