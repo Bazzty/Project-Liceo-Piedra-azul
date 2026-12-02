@@ -26,7 +26,7 @@ class Estudiante extends Model
 
     protected function casts(): array
     {
-        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime'];
+        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'osito' => 'array'];
     }
 
     public function curso(): BelongsTo
@@ -56,6 +56,7 @@ class Estudiante extends Model
             'tema_visual' => $this->tema_visual,
             'personaje' => $this->personaje,
             'voz' => $this->voz,
+            'osito' => $this->osito,
             'apoyos' => $this->apoyosActivos(),
         ];
     }

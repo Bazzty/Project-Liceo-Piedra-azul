@@ -9,6 +9,7 @@ use App\Models\SesionAula;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\TransientToken;
@@ -18,7 +19,8 @@ use Laravel\Sanctum\TransientToken;
  *
  * El código identifica al niño, así que un intento fallido no se puede atribuir a ningún niño en concreto:
  * `intentos_fallidos` y `bloqueado_hasta` solo se LEEN aquí (la docente puede bloquear a un niño). El freno
- * real contra adivinar códigos son el límite `alumno-login` (por IP) y el tope global de fallos (300 por hora, sin importar la IP).
+ * real contra adivinar códigos son el límite `alumno-login` (por IP) y el tope global de fallos (300 por hora, sin importar la IP), que al superarse
+ * solo deja pasar a las IP con un ingreso correcto en los últimos 30 días.
  */
 class AlumnoAccesoController extends Controller
 {
@@ -31,13 +33,28 @@ class AlumnoAccesoController extends Controller
 
     public const VENTANA_FALLOS = 3600;
 
+    /** Días que una IP queda como conocida tras un ingreso correcto. */
+    public const DIAS_IP_CONOCIDA = 30;
+
+    public static function claveIpConocida(Request $request): string
+    {
+        return 'alumno-login:ip-conocida:'.hash('sha256', (string) $request->ip());
+    }
+
+    private static function ipConocida(Request $request): bool
+    {
+        return Cache::has(self::claveIpConocida($request));
+    }
+
     public function login(Request $request): JsonResponse
     {
         if (! Estudiante::claveDeCodigoConfigurada()) {
             return response()->json(['message' => 'El ingreso con código no está disponible por ahora.'], 503);
         }
 
-        if (RateLimiter::tooManyAttempts(self::CLAVE_FALLOS, self::MAX_FALLOS)) {
+        // Con el tope global superado solo entran las IP desde las que ya hubo un ingreso correcto (la tablet de siempre);
+        // así un ataque no deja sin ingreso a todos los niños. Esas IP siguen sujetas al límite por IP `alumno-login`.
+        if (! self::ipConocida($request) && RateLimiter::tooManyAttempts(self::CLAVE_FALLOS, self::MAX_FALLOS)) {
             $segundos = RateLimiter::availableIn(self::CLAVE_FALLOS);
 
             return response()->json(['message' => 'Hay demasiados intentos. Intenta más tarde.', 'segundos' => $segundos], 429, ['Retry-After' => $segundos]);
@@ -66,6 +83,8 @@ class AlumnoAccesoController extends Controller
         if ($alumno->intentos_fallidos !== 0 || $alumno->bloqueado_hasta !== null) {
             $alumno->forceFill(['intentos_fallidos' => 0, 'bloqueado_hasta' => null])->save();
         }
+
+        Cache::put(self::claveIpConocida($request), true, now()->addDays(self::DIAS_IP_CONOCIDA));
 
         return response()->json(self::abrirIngreso($alumno, 'casa'));
     }

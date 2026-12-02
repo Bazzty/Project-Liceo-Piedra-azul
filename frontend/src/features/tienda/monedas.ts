@@ -25,7 +25,7 @@ export const calcularMonedas = (
 ): CuentaMonedas => {
   const cuentos = new Set(progresos.filter((p) => p.alumnoId === alumnoId && p.completado).map((p) => p.cuentoId)).size;
   const actividades = new Set(
-    registros.filter((r) => r.alumnoId === alumnoId && r.tipo === 'actividad' && r.cuentoId).map((r) => r.cuentoId as string),
+    registros.filter((r) => r.alumnoId === alumnoId && r.tipo === 'actividad' && r.cuentoId && (r.aciertos ?? 0) > 0).map((r) => r.cuentoId as string),
   ).size;
   const tareas = Math.max(0, tareasHechas);
 

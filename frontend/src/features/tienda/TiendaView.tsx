@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Check, Volume2 } from 'lucide-react';
 import { actualizarAlumno, useAlumno } from '@/api';
+import { guardarOsito } from '@/api/alumno';
 import { ROUTES } from '@/app/routes';
 import { useMonedas } from '@/features/tienda/useMonedas';
 import { sonarToque } from '@/shared/audio/sonidos';
@@ -45,7 +46,7 @@ type Estado = 'puesto' | 'comprado' | 'alcanza' | 'falta';
 export const TiendaView: React.FC = () => {
   const navigate = useNavigate();
   const hablar = useHablar();
-  const { activeStudentId, supervision } = useAuthStore();
+  const { activeStudentId, supervision, alumnoToken } = useAuthStore();
   const alumno = useAlumno(activeStudentId);
   const monedas = useMonedas(activeStudentId);
   const [categoria, setCategoria] = useState<CategoriaTienda>('colores');
@@ -57,9 +58,21 @@ export const TiendaView: React.FC = () => {
   const { look, compradas } = osito;
   const saldo = monedas?.saldo ?? 0;
 
+  /** Se ve al instante en la tablet; si el servidor no lo guarda, se devuelve a como estaba y se le avisa al niño. */
   const guardar = (cambios: Partial<OsitoDelAlumno>) => {
     if (!alumno?.id) return;
-    void actualizarAlumno(alumno.id, { osito: { ...osito, ...cambios } });
+    const id = alumno.id;
+    const anterior = osito;
+    const nuevo = { ...osito, ...cambios };
+    void (async () => {
+      await actualizarAlumno(id, { osito: nuevo });
+      if (!alumnoToken) return; // supervisión: la docente solo prueba ropa, sin cuenta del niño
+      const guardado = await guardarOsito(alumnoToken, nuevo);
+      if (!guardado) {
+        await actualizarAlumno(id, { osito: anterior });
+        hablar('No pude guardar. Intenta otra vez.');
+      }
+    })();
   };
 
   const estadoDe = (a: ArticuloTienda): Estado => {

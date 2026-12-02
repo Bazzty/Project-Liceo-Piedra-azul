@@ -45,6 +45,11 @@ export async function encolar(item: ItemParaEncolar): Promise<boolean> {
       ? { token: delStore.alumnoToken, ingresoId: delStore.ingresoId ?? '', estudianteId: delStore.activeStudentId }
       : null);
   if (!sesion || sesion.estudianteId !== item.estudianteId) return false;
+  // Sin ingreso el servidor rechaza todo salvo el progreso («ingreso no válido»): mejor no encolarlo que perderlo después.
+  if (item.tipo !== 'progreso' && !sesion.ingresoId) {
+    console.warn(`No se guardó un registro «${item.tipo}» del niño para enviar: la sesión no tiene ingreso.`);
+    return false;
+  }
   const payload = { ...item.payload };
   // El progreso no lleva ingreso (el servidor lo guarda por niño y cuento); lo demás sí.
   if (item.tipo !== 'progreso' && sesion.ingresoId) payload.ingreso_id = sesion.ingresoId;
@@ -96,6 +101,13 @@ async function descartarCaducados(ahora = Date.now()): Promise<void> {
   }
 }
 
+/** Un rechazo no se reintenta; el de «ingreso no válido» se destaca porque es un registro del niño que se pierde. */
+function avisarRechazo(r: unknown): void {
+  const motivo = typeof r === 'object' && r !== null ? (r as { motivo?: unknown }).motivo : undefined;
+  if (motivo === 'ingreso no válido') console.error('Se pierde un registro del niño: el servidor no reconoce su ingreso («ingreso no válido»).', r);
+  else console.warn('El servidor rechazó un registro del niño; no se reintenta:', r);
+}
+
 async function vaciar(): Promise<number> {
   let salieron = 0;
   const sinSesion = new Set<string>();
@@ -109,7 +121,7 @@ async function vaciar(): Promise<number> {
 
       const resultado = await enviarRegistros(siguiente.token, aCuerpo(lote));
       if (resultado.ok) {
-        for (const r of resultado.respuesta.rechazados) console.warn('El servidor rechazó un registro del niño; no se reintenta:', r);
+        for (const r of resultado.respuesta.rechazados) avisarRechazo(r);
       } else if (resultado.sinSesion) {
         sinSesion.add(siguiente.token);
         // Se anota desde cuándo: pasada la gracia se descartan. Los de otros niños siguen su curso.
@@ -122,7 +134,7 @@ async function vaciar(): Promise<number> {
           const uno = lote.length === 1 ? resultado : await enviarRegistros(item.token, aCuerpo([item]));
           if (!uno.ok && !uno.definitivo) return salieron;
           if (!uno.ok) console.warn(`El servidor no aceptó un registro del niño (estado ${uno.estado}); se descarta.`);
-          else for (const r of uno.respuesta.rechazados) console.warn('El servidor rechazó un registro del niño; no se reintenta:', r);
+          else for (const r of uno.respuesta.rechazados) avisarRechazo(r);
           await db.pendientes.delete(item.id as number);
           salieron += 1;
         }

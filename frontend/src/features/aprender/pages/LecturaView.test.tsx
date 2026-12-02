@@ -52,6 +52,15 @@ describe('LecturaView', () => {
     expect(screen.getByRole('button', { name: 'Página anterior' })).toBeEnabled();
   });
 
+  it('antes de la última página no hay elogio ni se guarda como terminado', () => {
+    renderLectura();
+
+    expect(screen.queryByRole('button', { name: 'Terminar' })).not.toBeInTheDocument();
+    expect(screen.queryByText('¡Muy bien!')).not.toBeInTheDocument();
+    expect(registrarProgreso).not.toHaveBeenCalled();
+    expect(crearRegistro).not.toHaveBeenCalled();
+  });
+
   it('en la última página la flecha termina el cuento y guarda el avance', async () => {
     renderLectura();
 

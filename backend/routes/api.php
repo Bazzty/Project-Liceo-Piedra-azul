@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AlumnoAccesoController;
+use App\Http\Controllers\Api\V1\AlumnoOsitoController;
 use App\Http\Controllers\Api\V1\AudioController;
 use App\Http\Controllers\Api\V1\AutenticacionController;
 use App\Http\Controllers\Api\V1\CuentoController;
@@ -25,6 +26,7 @@ Route::prefix('v1')->group(function () {
     // Rutas del alumno: solo un token de alumno (los de personal reciben 403).
     Route::middleware(['auth:sanctum', 'alumno', 'throttle:alumno'])->group(function () {
         Route::get('/alumno/yo', [AlumnoAccesoController::class, 'yo']);
+        Route::put('/alumno/osito', [AlumnoOsitoController::class, 'guardar']);
         Route::post('/alumno/salir', [AlumnoAccesoController::class, 'salir']);
     });
 
