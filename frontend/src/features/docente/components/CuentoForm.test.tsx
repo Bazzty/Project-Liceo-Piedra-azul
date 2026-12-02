@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CuentoForm } from '@/features/docente/components/CuentoForm';
@@ -7,7 +7,8 @@ import { ErrorDeServidor } from '@/api/servidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import type { Cuento } from '@/types';
 
-const { actualizarCuento, calentarIaDeCuentos, enviarCuento, guardarCuento, generarAudio, generarCuentoConIa, listarPictogramas } = vi.hoisted(() => ({
+const { actualizarCuento, calentarIaDeCuentos, descartarCopiaLocal, enviarCuento, guardarCuento, generarAudio, generarCuentoConIa, listarPictogramas } = vi.hoisted(() => ({
+  descartarCopiaLocal: vi.fn(),
   generarCuentoConIa: vi.fn(),
   calentarIaDeCuentos: vi.fn(),
   guardarCuento: vi.fn(),
@@ -17,7 +18,12 @@ const { actualizarCuento, calentarIaDeCuentos, enviarCuento, guardarCuento, gene
   listarPictogramas: vi.fn(async () => []),
 }));
 
-vi.mock('@/api', () => ({
+vi.mock('@/api', async () => {
+  const real = await vi.importActual<typeof import('@/api/cuentosServidor')>('@/api/cuentosServidor');
+  return {
+  esCuentoLocal: real.esCuentoLocal,
+  tipoDe: real.tipoDe,
+  descartarCopiaLocal,
   useNiveles: () => [
     { id: 'nivel-b', codigo: 'D', nombre: 'Cuentos' },
     { id: 'nivel-c', codigo: 'C', nombre: 'Palabras' },
@@ -26,6 +32,16 @@ vi.mock('@/api', () => ({
   guardarCuento,
   enviarCuento,
   actualizarCuento,
+  };
+});
+vi.mock('@/api/temas', async (original) => ({
+  ...(await original<typeof import('@/api/temas')>()),
+  useTemas: () => [
+    { id: 'tema-animales', nombre: 'Animales' },
+    { id: 'tema-familia', nombre: 'Familia' },
+    { id: 'tema-comida', nombre: 'Comida' },
+    { id: 'tema-juegos', nombre: 'Juegos' },
+  ],
 }));
 vi.mock('@/features/tablero/arasaac', async (original) => ({
   ...(await original<typeof import('@/features/tablero/arasaac')>()),
@@ -52,6 +68,8 @@ describe('CuentoForm: audio del cuento', () => {
   beforeEach(() => {
     useAuthStore.setState({ user: { id: 'u-1', nombre: 'Profesora PIE', email: 'profesora@piedraazul.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false } });
     actualizarCuento.mockReset();
+    guardarCuento.mockReset().mockResolvedValue({ id: 'srv-1' });
+    enviarCuento.mockReset().mockResolvedValue({ id: 'srv-1' });
     generarAudio.mockReset();
     generarAudio.mockImplementation(async (texto: string) => ({ url: `/audio-generado/${texto.length}.mp3`, voz: 'elevenlabs', enCache: false, respaldo: false }));
   });
@@ -66,7 +84,8 @@ describe('CuentoForm: audio del cuento', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
-    const guardado = actualizarCuento.mock.calls[0][1] as Pick<Cuento, 'paginas'>;
+    await waitFor(() => expect(guardarCuento).toHaveBeenCalled());
+    const guardado = guardarCuento.mock.calls[0][0] as Pick<Cuento, 'paginas'>;
     expect(guardado.paginas.map((p) => p.audioPaginaUrl)).toEqual(['/audio-generado/10.mp3', '/audio-generado/11.mp3']);
   });
 
@@ -360,7 +379,7 @@ describe('CuentoForm: crear con IA', () => {
     let terminar!: (lista: []) => void;
     listarPictogramas.mockReturnValueOnce(new Promise((resolver) => (terminar = resolver)));
     const onGuardado = vi.fn();
-    actualizarCuento.mockReset();
+    guardarCuento.mockReset().mockResolvedValue({ id: 'srv-1' });
     render(<CuentoForm cuento={{ ...cuento, paginas: [] }} onGuardado={onGuardado} onCancelar={vi.fn()} />);
 
     await pedirBorrador();
@@ -372,7 +391,8 @@ describe('CuentoForm: crear con IA', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
-    const guardado = actualizarCuento.mock.calls[0][1] as Pick<Cuento, 'paginas'>;
+    await waitFor(() => expect(guardarCuento).toHaveBeenCalled());
+    const guardado = guardarCuento.mock.calls[0][0] as Pick<Cuento, 'paginas'>;
     expect(guardado.paginas.map((p) => p.textoCompleto)).toEqual(['Otra frase']);
   });
 
@@ -532,6 +552,53 @@ describe('CuentoForm: guardar', () => {
     await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
     expect(guardarCuento).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'El oso' }), 'srv-9');
     expect(actualizarCuento).not.toHaveBeenCalled();
+  });
+
+  it('«Enviar a revisión» de un cuento que solo estaba en este navegador lo sube al servidor, lo envía y descarta la copia local', async () => {
+    actualizarCuento.mockReset();
+    descartarCopiaLocal.mockReset().mockResolvedValue(undefined);
+    const onGuardado = vi.fn();
+    render(<CuentoForm cuento={cuento} onGuardado={onGuardado} onCancelar={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar a revisión' }));
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
+    // Sin id del servidor: lo crea allá; el cambio de estado también pasa por el servidor, nunca solo por IndexedDB
+    expect(guardarCuento).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'El oso', tipo: 'cuento' }), undefined);
+    expect(enviarCuento).toHaveBeenCalledWith('srv-1');
+    expect(descartarCopiaLocal).toHaveBeenCalledWith('cuento-1');
+    expect(actualizarCuento).not.toHaveBeenCalled();
+    expect(guardarCuento.mock.invocationCallOrder[0]).toBeLessThan(enviarCuento.mock.invocationCallOrder[0]);
+  });
+
+  it('un cuento local con el envío fallido queda en el servidor como borrador y el reintento lo edita allá', async () => {
+    descartarCopiaLocal.mockReset().mockResolvedValue(undefined);
+    enviarCuento.mockRejectedValueOnce(new ErrorDeServidor('No se pudo enviar el cuento a revisión.', 500));
+    const onGuardado = vi.fn();
+    render(<CuentoForm cuento={cuento} onGuardado={onGuardado} onCancelar={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar a revisión' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No se pudo enviar/);
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar a revisión' }));
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1));
+    expect(guardarCuento).toHaveBeenLastCalledWith(expect.anything(), 'srv-1');
+  });
+
+  it('manda los temas elegidos (hasta 3) y bloquea el cuarto', async () => {
+    render(<CuentoForm onGuardado={vi.fn()} onCancelar={vi.fn()} />);
+    await llenarNuevo();
+    const grupo = screen.getByRole('group', { name: /Temas/ });
+
+    for (const nombre of ['Animales', 'Familia', 'Comida']) await userEvent.click(within(grupo).getByRole('checkbox', { name: nombre }));
+    expect(within(grupo).getByRole('checkbox', { name: 'Juegos' })).toBeDisabled();
+    await userEvent.click(within(grupo).getByRole('checkbox', { name: 'Familia' }));
+    expect(within(grupo).getByRole('checkbox', { name: 'Juegos' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    await waitFor(() => expect(guardarCuento).toHaveBeenCalled());
+    expect(guardarCuento).toHaveBeenCalledWith(expect.objectContaining({ temaIds: ['tema-animales', 'tema-comida'] }), undefined);
   });
 
   it('un doble clic crea un solo cuento', async () => {

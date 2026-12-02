@@ -52,7 +52,7 @@ export async function guardarTableroDelServidor(alumnoId: string, arbol: Paramet
   });
 }
 
-let ultimoRefresco = 0;
+const ultimoRefresco = new Map<string, number>();
 let ultimosCuentos = Date.now(); // main.tsx ya los trae al arrancar
 
 /** Trae los cuentos publicados, pero no más de una vez cada 5 minutos. */
@@ -62,7 +62,8 @@ export async function refrescarCuentosSiHaceFalta(ahora = Date.now()): Promise<v
   await sincronizarCuentosPublicados();
 }
 
-let enCurso: Promise<void> | null = null;
+/** Un refresco por niño: si no, el que sigue en vuelo de un niño le quita sus datos y su color al siguiente. */
+const enCurso = new Map<string, Promise<void>>();
 
 /**
  * Trae del servidor lo del niño que está usando la tablet: progreso, tareas y tablero; y, como mucho cada 5 minutos,
@@ -70,14 +71,15 @@ let enCurso: Promise<void> | null = null;
  * Sin conexión no cambia nada: la app sigue con lo último que guardó. Sin `forzar`, no repite antes de 15 segundos.
  */
 export function refrescarDatosDelAlumno(forzar = false, ahora = Date.now()): Promise<void> {
-  if (enCurso) return enCurso;
   const { alumnoToken, activeStudentId, supervision } = useAuthStore.getState();
   if (!alumnoToken || !activeStudentId || supervision) return Promise.resolve();
-  if (!forzar && ahora - ultimoRefresco < ENTRE_REFRESCOS_MS) return Promise.resolve();
-  ultimoRefresco = ahora;
   const alumnoId = activeStudentId;
+  const enMarcha = enCurso.get(alumnoId);
+  if (enMarcha) return enMarcha;
+  if (!forzar && ahora - (ultimoRefresco.get(alumnoId) ?? 0) < ENTRE_REFRESCOS_MS) return Promise.resolve();
+  ultimoRefresco.set(alumnoId, ahora);
 
-  enCurso = (async () => {
+  const promesa = (async () => {
     await enviarPendientes();
     const [prog, tar, tab, quien] = await Promise.all([progresos(), tareas(), tablero(), yo()]);
     if (useAuthStore.getState().activeStudentId !== alumnoId) return; // mientras tanto salió o entró otro niño
@@ -93,9 +95,10 @@ export function refrescarDatosDelAlumno(forzar = false, ahora = Date.now()): Pro
   })()
     .catch((error) => console.warn('No se pudieron traer los datos del niño:', error))
     .finally(() => {
-      enCurso = null;
+      enCurso.delete(alumnoId);
     });
-  return enCurso;
+  enCurso.set(alumnoId, promesa);
+  return promesa;
 }
 
 /** Al volver la pestaña a primer plano se refrescan los cuentos (cada 5 min como máximo) y los datos del niño (cada 15 s como máximo). */

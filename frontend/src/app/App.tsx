@@ -13,6 +13,7 @@ import { ActividadesView } from '@/features/aprender/actividades/ActividadesView
 import { MiCuentoView } from '@/features/micuento/MiCuentoView';
 import { MiCuentoGuardadoView, MisCuentosView } from '@/features/micuento/MisCuentosView';
 import { LecturaView } from '@/features/aprender/pages/LecturaView';
+import { TiendaView } from '@/features/tienda/TiendaView';
 import { TableroGlobal } from '@/features/tablero/components/TableroGlobal';
 
 // El panel docente se descarga solo cuando se entra a él: el alumno no carga ese código.
@@ -71,6 +72,7 @@ export const App: React.FC = () => (
       <Route path={ROUTES.miCuento} element={<MiCuentoView />} />
       <Route path={ROUTES.misCuentos} element={<MisCuentosView />} />
       <Route path={ROUTES.miCuentoGuardado(':cuentoId')} element={<MiCuentoGuardadoView />} />
+      <Route path={ROUTES.tienda} element={<TiendaView />} />
       <Route path={ROUTES.aprender} element={<NivelesView />} />
       <Route path={`${ROUTES.aprender}/:nivelId`} element={<CatalogoCuentos />} />
       <Route path={`${ROUTES.aprender}/:nivelId/:cuentoId`} element={<LecturaView />} />

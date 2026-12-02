@@ -21,6 +21,7 @@ export const ROUTES = {
   menu: '/menu',
   miCuento: '/mi-cuento',
   misCuentos: '/mis-cuentos',
+  tienda: '/tienda',
   miCuentoGuardado: (id: number | string) => `/mis-cuentos/${id}`,
   aprender: '/aprender',
   catalogo: (nivelId: string) => `/aprender/${nivelId}`,

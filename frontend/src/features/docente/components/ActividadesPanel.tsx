@@ -2,10 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarCheck, ClipboardList, Pencil, Trash2 } from 'lucide-react';
 import { useAlumnos, useCuentos, useNiveles } from '@/api';
+import { tipoDe } from '@/api/cuentosServidor';
 import { mensajeDeError, useActividadDeEstudiante, useBorrarTarea, useCrearTarea, useTareasDelCurso, type DatosDeTarea } from '@/api/docenteServidor';
 import { usePlanSemanal } from '@/features/docente/components/usePlanSemanal';
 import { CrearActividad } from '@/features/docente/components/CrearActividad';
 import { EtiquetaTarea } from '@/features/docente/components/BloquesActividad';
+import { BuscadorDeCuentos } from '@/features/docente/components/BuscadorDeCuentos';
+import { EstadoCuento } from '@/features/docente/components/EstadoCuento';
+import { agruparPorTema, filtrarCuentos, hayFiltro, SIN_FILTRO, temasDe, type FiltroDeCuentos } from '@/features/docente/components/filtrarCuentos';
 import { Cargando, ErrorDeCarga } from '@/features/docente/components/estadoDeCarga';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { palabrasDificiles, resultadosDeJuegos } from '@/features/docente/components/resultados';
@@ -13,6 +17,7 @@ import { estadoParaPantalla } from '@/features/docente/components/tareas';
 import { useActividadesDelCurso, useDesdeDeActividad } from '@/features/docente/components/useActividadesDelCurso';
 import { formatearLimite } from '@/features/tareas/estadoTarea';
 import { Button } from '@/shared/ui';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useCursoStore, useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { Cuento } from '@/types';
 
@@ -41,9 +46,16 @@ export const ActividadesPanel: React.FC = () => {
   const borrarTarea = useBorrarTarea(cursoId);
   const [params] = useSearchParams();
   const refuerzoDe = params.get('alumno');
+  const user = useAuthStore((st) => st.user);
+  const [filtro, setFiltro] = useState<FiltroDeCuentos>(SIN_FILTRO);
 
-  const plan = usePlanSemanal();
-  const publicados = useMemo(() => (cuentos ?? []).filter((c) => c.estado === 'publicado'), [cuentos]);
+  const { propuestas: plan, error: errorDelPlan, reintentar: reintentarPlan } = usePlanSemanal();
+  // Solo se asigna lo publicado que el servidor conoce: las actividades de antes que siguen solo en este navegador (origen 'local')
+  // se rechazarían, y lo que está en borrador o en revisión todavía no pasa a los niños.
+  const publicados = useMemo(() => (cuentos ?? []).filter((c) => c.estado === 'publicado' && c.origen !== 'local'), [cuentos]);
+  const elegibles = useMemo(() => filtrarCuentos(publicados, filtro), [publicados, filtro]);
+  const grupos = useMemo(() => agruparPorTema(elegibles, filtro.temaId), [elegibles, filtro.temaId]);
+  const temasConocidos = useMemo(() => temasDe(publicados), [publicados]);
   const idsDelCurso = useMemo(() => (alumnos ?? []).map((a) => a.id ?? '').filter(Boolean), [alumnos]);
   const actividadesDelCurso = useActividadesDelCurso(idsDelCurso);
   const desde = useDesdeDeActividad();
@@ -62,10 +74,13 @@ export const ActividadesPanel: React.FC = () => {
     return { palabras, cuentos: mapa };
   }, [refuerzoDe, actividadDelRefuerzo, publicados]);
 
-  // Actividades que la docente creó (solo en este navegador): únicas que se pueden editar aquí
-  const propias = useMemo(() => (cuentos ?? []).filter((c) => c.origen === 'local' && c.id?.startsWith('actividad-propia-')), [cuentos]);
+  // Actividades de la docente: las del servidor (se editan mientras son borrador) y las de antes que siguen solo en este navegador
+  const propias = useMemo(
+    () => (cuentos ?? []).filter((c) => tipoDe(c) === 'actividad' && (c.origen === 'local' || (c.origen === 'servidor' && !!user && c.autor?.id === user.id))),
+    [cuentos, user],
+  );
   const [editando, setEditando] = useState<string | null>(null);
-  const cuentoEnEdicion = propias.find((c) => c.id === editando);
+  const cuentoEnEdicion = propias.find((c) => c.id === editando && c.origen === 'servidor' && c.estado === 'borrador');
 
   const [cuentoElegido, setCuentoElegido] = useState<string | null>(null);
   const [destino, setDestino] = useState<'todos' | 'algunos'>(refuerzoDe ? 'algunos' : 'todos');
@@ -76,7 +91,12 @@ export const ActividadesPanel: React.FC = () => {
 
   // Por defecto, el cuento que más palabras difíciles incluye
   const masAdecuado = [...sugeridos.cuentos.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[0];
-  const cuentoId = cuentoElegido ?? masAdecuado ?? publicados[0]?.id ?? '';
+  const idsElegibles = new Set(elegibles.map((c) => c.id));
+  const cuentoId =
+    (cuentoElegido && idsElegibles.has(cuentoElegido) ? cuentoElegido : null) ??
+    (masAdecuado && idsElegibles.has(masAdecuado) ? masAdecuado : null) ??
+    elegibles[0]?.id ??
+    '';
   const nombreDe = (id: string) => alumnos?.find((a) => a.id === id)?.nombre ?? 'Estudiante';
 
   const dificultadCurso = useMemo(
@@ -140,6 +160,8 @@ export const ActividadesPanel: React.FC = () => {
         descripcion="Deja un cuento con sus juegos como tarea para todo el curso o para algunos niños, y mira quién la hizo y cómo le fue."
       />
 
+      {errorDelPlan && <ErrorDeCarga mensaje={`No se pudo armar el plan sugerido: ${errorDelPlan}`} onReintentar={reintentarPlan} />}
+
       {plan && plan.length > 0 && (
         <Hoja aria-label="Plan sugerido para la semana">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -189,13 +211,27 @@ export const ActividadesPanel: React.FC = () => {
       {propias.length > 0 && !cuentoEnEdicion && (
         <Hoja aria-label="Mis actividades propias">
           <h2 className="font-display text-2xl font-semibold text-primary">Mis actividades propias</h2>
+          <p className="mt-1 text-sm text-secondary">Solo las aprobadas por otra docente se pueden asignar como tarea. Un borrador se puede editar; para cambiar una aprobada, usa «Volver a editar» en Cuentos.</p>
           <ul className="mt-2 flex flex-col">
             {propias.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-borderCustom py-3">
-                <p className="font-display text-xl font-semibold text-primary">{c.titulo}</p>
-                <Button variant="secondary" size="md" onClick={() => setEditando(c.id ?? null)} aria-label={`Editar ${c.titulo}`}>
-                  <Pencil className="w-4 h-4" aria-hidden /> Editar
-                </Button>
+                <div className="min-w-0">
+                  <p className="font-display text-xl font-semibold text-primary">{c.titulo}</p>
+                  {c.origen === 'local' ? (
+                    <p className="text-xs text-statusWarn">Solo en este equipo: súbela desde «Cuentos» para que otra docente la revise y se pueda asignar.</p>
+                  ) : (
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-secondary">
+                      <EstadoCuento estado={c.estado} />
+                      {(c.temas ?? []).length > 0 && <span>{(c.temas ?? []).map((t) => t.nombre).join(', ')}</span>}
+                    </p>
+                  )}
+                  {c.comentarioRevision && <p className="text-xs text-statusWarn">Devuelta: {c.comentarioRevision}</p>}
+                </div>
+                {c.origen === 'servidor' && c.estado === 'borrador' && (
+                  <Button variant="secondary" size="md" onClick={() => setEditando(c.id ?? null)} aria-label={`Editar ${c.titulo}`}>
+                    <Pencil className="w-4 h-4" aria-hidden /> Editar
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -214,17 +250,39 @@ export const ActividadesPanel: React.FC = () => {
             </p>
           )}
           <form onSubmit={(e) => void enviar(e)} className="mt-3 flex flex-col gap-4">
+            <BuscadorDeCuentos
+              idBase="tarea"
+              etiquetaBusqueda="Buscar cuento o actividad"
+              filtro={filtro}
+              onChange={setFiltro}
+              conocidos={temasConocidos}
+              resultados={elegibles.length}
+            />
             <div className="flex flex-col gap-1.5">
               <label htmlFor="tarea-cuento" className="text-sm font-semibold text-primary">Cuento y juegos</label>
               <select id="tarea-cuento" value={cuentoId} onChange={(e) => setCuentoElegido(e.target.value)} className={CAMPO}>
-                {publicados.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {sugeridos.cuentos.has(c.id ?? '') ? '★ ' : ''}
-                    {c.titulo} · Nivel {codigoDeNivel.get(c.nivelId) ?? '?'}
-                    {sugeridos.cuentos.has(c.id ?? '') ? ` · incluye: ${sugeridos.cuentos.get(c.id ?? '')?.join(', ')}` : ''}
-                  </option>
-                ))}
+                {grupos.map((g) => {
+                  const opciones = g.cuentos.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {sugeridos.cuentos.has(c.id ?? '') ? '★ ' : ''}
+                      {tipoDe(c) === 'actividad' ? 'Actividad · ' : ''}
+                      {c.titulo} · Nivel {codigoDeNivel.get(c.nivelId) ?? '?'}
+                      {sugeridos.cuentos.has(c.id ?? '') ? ` · incluye: ${sugeridos.cuentos.get(c.id ?? '')?.join(', ')}` : ''}
+                    </option>
+                  ));
+                  // Sin ningún tema en la lista no hace falta agrupar
+                  return grupos.length === 1 && g.tema === null ? opciones : (
+                    <optgroup key={g.tema?.id ?? 'sin-tema'} label={g.tema?.nombre ?? 'Sin tema'}>
+                      {opciones}
+                    </optgroup>
+                  );
+                })}
               </select>
+              {elegibles.length === 0 && (
+                <p role="status" className="text-xs font-semibold text-statusWarn">
+                  {hayFiltro(filtro) ? 'Ningún cuento ni actividad aprobado coincide con la búsqueda.' : 'Aún no hay cuentos ni actividades aprobados para asignar.'}
+                </p>
+              )}
             </div>
 
             <fieldset className="flex flex-col gap-2">

@@ -28,4 +28,15 @@ describe('useAjustesStore por alumno', () => {
 
     expect(useAjustesStore.getState().agenda).toEqual(['estrellas', 'leer']);
   });
+
+  it('la agenda que deja la docente no se guarda a nombre del último niño que usó el equipo', () => {
+    const { cargarAlumno, setAgenda } = useAjustesStore.getState();
+    cargarAlumno('ana'); // la docente entra en el mismo equipo sin que se descargue a Ana
+    setAgenda(['hablar', 'estrellas']);
+
+    expect(useAjustesStore.getState().agendaClase).toEqual(['hablar', 'estrellas']);
+    expect(useAjustesStore.getState().porAlumno['ana']).toBeUndefined();
+    cargarAlumno('beto');
+    expect(useAjustesStore.getState().agenda).toEqual(['hablar', 'estrellas']);
+  });
 });

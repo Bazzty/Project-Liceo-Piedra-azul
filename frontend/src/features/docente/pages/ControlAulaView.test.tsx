@@ -73,4 +73,14 @@ describe('ControlAulaView con el servidor', () => {
     expect(await screen.findByText('Activa')).toBeInTheDocument();
     expect(api.sesionAulaVigente).toHaveBeenCalledWith('c1');
   });
+
+  it('si este computador no sabe el id de la clase y no se puede consultar al servidor, no la da por terminada', async () => {
+    useAuthStore.getState().activarSesionAula(1.5);
+    api.sesionAulaVigente.mockResolvedValue({ ok: false });
+    renderVista();
+    await userEvent.click(await screen.findByRole('button', { name: /Terminar la clase/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo terminar la clase');
+    expect(api.cerrarSesionAula).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().isClassroomSessionActive).toBe(true);
+  });
 });

@@ -64,6 +64,16 @@ it('desactivar un apoyo borra su fila y conserva el desde de los demás', functi
     expect(DB::table('estudiante_apoyos')->where('estudiante_id', $alumno->id)->pluck('apoyo')->all())->toBe(['barrido']);
 });
 
+it('la docente puede ocultarle la tienda del osito a un niño (apoyo sinTienda)', function () {
+    [$docente, $alumno] = aulaDeAjustes();
+    Sanctum::actingAs($docente);
+
+    $this->patchJson("/api/v1/estudiantes/{$alumno->id}", ['apoyos' => [['apoyo' => 'sinTienda', 'activo' => true]]])
+        ->assertOk()->assertJsonPath('apoyos.sinTienda.activo', true);
+
+    expect(DB::table('estudiante_apoyos')->where('estudiante_id', $alumno->id)->pluck('apoyo')->all())->toBe(['sinTienda']);
+});
+
 it('el niño ve tema, voz y apoyos como flags y nunca la nota ni los motivos', function () {
     [$docente, $alumno] = aulaDeAjustes();
     Sanctum::actingAs($docente);

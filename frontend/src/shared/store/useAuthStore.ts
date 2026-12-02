@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { alVencerLaSesionDelAlumno, borrarSesionAlumno, guardarSesionAlumno, type PasoDeAgenda } from '@/api/alumno';
+import { alVencerLaSesionDelAlumno, borrarSesionAlumno, guardarSesionAlumno, leerSesionAlumno, salir, type PasoDeAgenda } from '@/api/alumno';
 import { olvidarSesionDelServidor } from '@/api/servidor';
+import { decir } from '@/shared/hooks/useHablar';
 
 export type Role = 'admin' | 'docente' | 'estudiante' | null;
 export type SessionType = 'aula' | 'casa' | null;
@@ -219,6 +220,16 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set((estado) => (estado.user ? { user: { ...estado.user, debeCambiarClave: false } } : {}));
   },
   logout: () => {
+    // Si había un niño con sesión, se cierra también en el servidor (antes se manda lo pendiente: después su token ya no vale).
+    const tokenDelNino = get().alumnoToken ?? leerSesionAlumno()?.token ?? null;
+    if (tokenDelNino) {
+      borrarSesionAlumno();
+      // Import dinámico: la cola importa este store.
+      void import('@/sync/colaAlumno')
+        .then((m) => m.enviarPendientes())
+        .catch(() => 0)
+        .finally(() => void salir(tokenDelNino));
+    }
     olvidarSesionDelServidor();
     set({
       activeStudentId: null,
@@ -237,5 +248,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
 // Si el servidor dice que el token del niño ya no vale, se cierra su sesión: las guardas lo llevan al inicio o al mosaico del aula.
 alVencerLaSesionDelAlumno(() => {
-  if (useAuthStore.getState().alumnoToken) useAuthStore.getState().cerrarSesionAlumno();
+  if (useAuthStore.getState().alumnoToken) {
+    // El niño no lee: se le dice con voz por qué volvió a la entrada.
+    decir('Vuelve a entrar con tu código.');
+    useAuthStore.getState().cerrarSesionAlumno();
+  }
 });

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -28,66 +29,34 @@ class AlumnoActividadController extends Controller
 
     private const CLAVES = ['progresos', 'lecturas', 'juegos', 'calma', 'tablero'];
 
+    /** Nombre en singular de cada clave, como aparece en `rechazados[].tipo`. */
+    private const TIPOS = ['progresos' => 'progreso', 'lecturas' => 'lectura', 'juegos' => 'juego', 'calma' => 'calma', 'tablero' => 'tablero'];
+
     public function registrar(Request $request): JsonResponse
     {
         /** @var Estudiante $alumno */
         $alumno = $request->user();
         $this->limitarTamano($request);
 
-        $datos = $request->validate([
-            'progresos' => ['sometimes', 'array'],
-            'progresos.*.cuento' => ['required', 'string', 'max:100'],
-            'progresos.*.pagina_actual' => ['nullable', 'integer', 'min:1', 'max:32000'],
-            'progresos.*.completado' => ['required', 'boolean'],
-            'progresos.*.ultimo_acceso_at' => ['required', 'date'],
+        $request->validate(array_fill_keys(self::CLAVES, ['sometimes', 'nullable', 'array']));
 
-            'lecturas' => ['sometimes', 'array'],
-            'lecturas.*.id' => ['required', 'ulid'],
-            'lecturas.*.ingreso_id' => ['nullable', 'ulid'],
-            'lecturas.*.cuento' => ['required', 'string', 'max:100'],
-            'lecturas.*.pagina_hasta' => ['required', 'integer', 'min:1', 'max:32000'],
-            'lecturas.*.palabras_escuchadas' => ['required', 'integer', 'min:0', 'max:1000000'],
-            'lecturas.*.ocurrido_at' => ['required', 'date'],
+        // Cada ítem se valida por separado: uno mal formado se rechaza (y se informa) sin tumbar el resto del lote.
+        $invalidos = [];
+        $datos = [];
+        foreach (self::CLAVES as $clave) {
+            foreach ((array) $request->input($clave, []) as $item) {
+                $valido = is_array($item) ? $this->validarItem($clave, $item) : null;
+                if ($valido === null) {
+                    $invalidos[] = ['tipo' => self::TIPOS[$clave], ...$this->referencia($item), 'motivo' => 'datos no válidos'];
 
-            'juegos' => ['sometimes', 'array'],
-            'juegos.*.id' => ['required', 'ulid'],
-            'juegos.*.ingreso_id' => ['nullable', 'ulid'],
-            'juegos.*.cuento' => ['required', 'string', 'max:100'],
-            'juegos.*.aciertos' => ['required', 'integer', 'min:0', 'max:32000'],
-            'juegos.*.total' => ['required', 'integer', 'min:1', 'max:32000'],
-            'juegos.*.descanso' => ['required', 'boolean'],
-            'juegos.*.dificiles' => ['nullable', 'array', 'max:20'],
-            'juegos.*.dificiles.*' => ['string', 'max:60'],
-            'juegos.*.ocurrido_at' => ['required', 'date'],
-
-            'calma' => ['sometimes', 'array'],
-            'calma.*.id' => ['required', 'ulid'],
-            'calma.*.ingreso_id' => ['nullable', 'ulid'],
-            'calma.*.animo' => ['nullable', 'in:peor,igual,mejor'],
-            'calma.*.segundos' => ['required', 'integer', 'min:0', 'max:3600'],
-            'calma.*.actividades' => ['nullable', 'array', 'max:4'],
-            'calma.*.actividades.*' => ['in:respirar,burbujas,luciernagas,dibujar'],
-            'calma.*.ocurrido_at' => ['required', 'date'],
-
-            'tablero' => ['sometimes', 'array'],
-            'tablero.*.id' => ['required', 'ulid'],
-            'tablero.*.ingreso_id' => ['nullable', 'ulid'],
-            'tablero.*.pictogramas' => ['required', 'array', 'min:1', 'max:30'],
-            'tablero.*.pictogramas.*' => ['string', 'max:100'],
-            'tablero.*.ocurrido_at' => ['required', 'date'],
-        ], [
-            'lecturas.*.id.ulid' => 'El identificador de la lectura no es válido.',
-            'tablero.*.pictogramas.min' => 'Cada frase del tablero necesita al menos un pictograma.',
-        ]);
-
-        foreach ($datos['juegos'] ?? [] as $i => $juego) {
-            if ($juego['aciertos'] > $juego['total']) {
-                throw ValidationException::withMessages(["juegos.$i.aciertos" => 'Los aciertos no pueden superar el total.']);
+                    continue;
+                }
+                $datos[$clave][] = $valido;
             }
         }
 
-        return DB::transaction(function () use ($request, $alumno, $datos) {
-            $rechazados = [];
+        return DB::transaction(function () use ($request, $alumno, $datos, $invalidos) {
+            $rechazados = $invalidos;
             $aceptados = 0;
             $limite = now()->addMinutes(self::TOLERANCIA_RELOJ_MIN);
             $ingresosValidos = $this->ingresosDelAlumno($request, $alumno, $datos);
@@ -197,7 +166,7 @@ class AlumnoActividadController extends Controller
                     'ocurrido_at' => Carbon::parse($j['ocurrido_at'])->toIso8601String(),
                 ]);
                 if ($nuevo) {
-                    $palabras = collect($j['dificiles'] ?? [])->map(fn ($w) => trim($w))->filter()->unique()->values();
+                    $palabras = collect($j['dificiles'] ?? [])->map(fn ($w) => trim((string) $w))->filter()->unique()->values();
                     if ($palabras->isNotEmpty()) {
                         DB::table('juego_palabras_dificiles')->insert($palabras->map(fn ($w) => ['sesion_juego_id' => $j['id'], 'palabra' => $w])->all());
                     }
@@ -308,6 +277,80 @@ class AlumnoActividadController extends Controller
             'nota' => $f->nota,
             'hecha' => (bool) $f->hecha,
         ])->all());
+    }
+
+    /**
+     * Valida un ítem suelto del lote. Devuelve sus datos limpios, o null si no son válidos.
+     *
+     * @param  array<mixed>  $item
+     * @return array<string, mixed>|null
+     */
+    private function validarItem(string $clave, array $item): ?array
+    {
+        $reglas = match ($clave) {
+            'progresos' => [
+                'cuento' => ['required', 'string', 'max:100'],
+                'pagina_actual' => ['nullable', 'integer', 'min:1', 'max:32000'],
+                'completado' => ['required', 'boolean'],
+                'ultimo_acceso_at' => ['required', 'date'],
+            ],
+            'lecturas' => [
+                'id' => ['required', 'ulid'],
+                'ingreso_id' => ['nullable', 'ulid'],
+                'cuento' => ['required', 'string', 'max:100'],
+                'pagina_hasta' => ['required', 'integer', 'min:1', 'max:32000'],
+                'palabras_escuchadas' => ['required', 'integer', 'min:0', 'max:1000000'],
+                'ocurrido_at' => ['required', 'date'],
+            ],
+            'juegos' => [
+                'id' => ['required', 'ulid'],
+                'ingreso_id' => ['nullable', 'ulid'],
+                'cuento' => ['required', 'string', 'max:100'],
+                'aciertos' => ['required', 'integer', 'min:0', 'max:32000', 'lte:total'],
+                'total' => ['required', 'integer', 'min:1', 'max:32000'],
+                'descanso' => ['required', 'boolean'],
+                'dificiles' => ['nullable', 'array', 'max:20'],
+                'dificiles.*' => ['nullable', 'string', 'max:60'],
+                'ocurrido_at' => ['required', 'date'],
+            ],
+            'calma' => [
+                'id' => ['required', 'ulid'],
+                'ingreso_id' => ['nullable', 'ulid'],
+                'animo' => ['nullable', 'in:peor,igual,mejor'],
+                'segundos' => ['required', 'integer', 'min:0', 'max:3600'],
+                'actividades' => ['nullable', 'array', 'max:4'],
+                'actividades.*' => ['in:respirar,burbujas,luciernagas,dibujar'],
+                'ocurrido_at' => ['required', 'date'],
+            ],
+            default => [
+                'id' => ['required', 'ulid'],
+                'ingreso_id' => ['nullable', 'ulid'],
+                'pictogramas' => ['required', 'array', 'min:1', 'max:30'],
+                'pictogramas.*' => ['string', 'max:100'],
+                'ocurrido_at' => ['required', 'date'],
+            ],
+        };
+
+        $validador = Validator::make($item, $reglas);
+
+        return $validador->fails() ? null : $validador->validated();
+    }
+
+    /**
+     * Cómo identifica el cliente un ítem rechazado: por `id` (ULID) o, en el progreso, por `cuento`.
+     *
+     * @return array<string, string>
+     */
+    private function referencia(mixed $item): array
+    {
+        if (is_array($item) && isset($item['id']) && is_string($item['id']) && mb_strlen($item['id']) <= 40) {
+            return ['id' => $item['id']];
+        }
+        if (is_array($item) && isset($item['cuento']) && is_string($item['cuento']) && mb_strlen($item['cuento']) <= 100) {
+            return ['cuento' => $item['cuento']];
+        }
+
+        return [];
     }
 
     private function limitarTamano(Request $request): void

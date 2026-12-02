@@ -2,7 +2,29 @@
 export type VozId = 'catalina-cl';
 
 /** Ajustes de apoyo que la docente del PIE deja configurados para un niño. */
-export type ApoyoId = 'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones';
+export type ApoyoId = 'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones' | 'sinTienda';
+
+// Tienda del osito: el color y la ropa que el niño compra con las monedas que gana leyendo
+export type OsitoColorId = 'celeste' | 'cafe' | 'rosado' | 'verde' | 'miel';
+export type GorroId = 'lana' | 'gorra';
+export type LentesId = 'redondos' | 'estrella';
+export type PoleraId = 'estrella' | 'rayas';
+export type ZapatillasId = 'roja' | 'azul';
+
+/** Cómo se ve el osito de un niño: su color y lo que lleva puesto (sin prenda = undefined). */
+export interface LookOsito {
+  color: OsitoColorId;
+  gorro?: GorroId;
+  lentes?: LentesId;
+  polera?: PoleraId;
+  zapatillas?: ZapatillasId;
+}
+
+/** El osito de un niño: lo que lleva puesto y los artículos que ya compró (ids de ARTICULOS_TIENDA). */
+export interface OsitoDelAlumno {
+  look: LookOsito;
+  compradas: string[];
+}
 
 export interface Apoyo {
   activo: boolean;
@@ -23,6 +45,7 @@ export interface Alumno {
   vozId?: VozId; // Voz asignada por el docente (si no existe, se usa la voz por defecto)
   notaDocente?: string; // Observaciones de la docente (visibles solo para el personal del liceo)
   apoyos?: Partial<Record<ApoyoId, Apoyo>>; // Apoyos del PIE: se aplican solos cuando el niño entra
+  osito?: OsitoDelAlumno; // Color y ropa del osito, comprados en la tienda con sus monedas
   fechaCreacion: string;
 }
 
@@ -135,11 +158,21 @@ export interface Cuento {
 	fechaCambio?: string;
 	/**
 	 * De dónde viene (no se indexa). Sin valor: cuento incluido en la app (los sembrados). 'local': actividad de palabras
-	 * que la docente crea y que sigue solo en este navegador. 'servidor': copia de un cuento guardado en el servidor.
+	 * creada antes de que las actividades pasaran al servidor; sigue solo en este navegador hasta que se sube. 'servidor': copia de un cuento guardado en el servidor.
 	 */
 	origen?: 'app' | 'servidor' | 'local';
 	/** Docente que lo creó (solo en los cuentos del servidor). */
 	autor?: { id: string; nombre: string };
+	/** 'cuento' (por defecto) o 'actividad' de palabras sueltas con pictogramas. */
+	tipo?: 'cuento' | 'actividad';
+	/** Temas con que se agrupa (hasta 3). Solo los del servidor los traen; no se indexa. */
+	temas?: Tema[];
+}
+
+/** Tema con que se agrupan cuentos y actividades (Animales, Familia…). */
+export interface Tema {
+	id: string;
+	nombre: string;
 }
 
 // 5. Registro de Progreso Individual por Alumno

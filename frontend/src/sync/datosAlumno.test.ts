@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '@/shared/store/useAuthStore';
+import { useTareasDelServidor } from '@/sync/tareasDelServidor';
 import type { TableroDelServidor } from '@/api/alumno';
 import { db } from '@/db/db';
-import { fusionarProgresos, guardarTableroDelServidor } from '@/sync/datosAlumno';
+import { fusionarProgresos, guardarTableroDelServidor, refrescarDatosDelAlumno } from '@/sync/datosAlumno';
 import { tableroPrincipalDe, tablerosDe } from '@/api/tableros';
 
 beforeEach(async () => {
@@ -61,5 +63,39 @@ describe('guardarTableroDelServidor', () => {
     expect((await db.tableros.where('alumnoId').equals('est-1').toArray()).map((t) => t.id)).toEqual(['tab-1']);
     expect(await db.tableros.get('de-otro')).toBeTruthy();
     expect((await db.pictogramas.get('pic-nuevo'))?.palabra).toBe('Original');
+  });
+});
+
+describe('refrescarDatosDelAlumno por niño', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('un refresco en curso de un niño no impide el del siguiente', async () => {
+    const respuestaDe = (cuerpo: unknown) => Promise.resolve(new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    let soltar: () => void = () => {};
+    const frenado = new Promise<void>((r) => (soltar = r));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: { headers: { Authorization: string } }) => {
+        const token = init.headers.Authorization;
+        if (token === 'Bearer tok-a') await frenado; // el primer niño tarda
+        if (url.endsWith('/alumno/tareas')) return respuestaDe([{ id: `t-${token}`, cuento: 'c', titulo: 'x', limite: null, nota: null, hecha: false }]);
+        if (url.endsWith('/alumno/progresos')) return respuestaDe([]);
+        return new Response('{}', { status: 503 });
+      }),
+    );
+    localStorage.setItem('alumno.sesion', JSON.stringify({ token: 'tok-a', ingresoId: 'i', estudianteId: 'a', lugar: 'casa' }));
+    useAuthStore.setState({ activeStudentId: 'a', alumnoToken: 'tok-a', supervision: false });
+    const primero = refrescarDatosDelAlumno(true);
+
+    localStorage.setItem('alumno.sesion', JSON.stringify({ token: 'tok-b', ingresoId: 'i', estudianteId: 'b', lugar: 'casa' }));
+    useAuthStore.setState({ activeStudentId: 'b', alumnoToken: 'tok-b' });
+    const segundo = refrescarDatosDelAlumno(true);
+
+    expect(segundo).not.toBe(primero);
+    await segundo;
+    expect(useTareasDelServidor.getState().porAlumno['b']?.[0].id).toBe('t-Bearer tok-b');
+    soltar();
+    await primero;
+    useAuthStore.setState({ activeStudentId: null, alumnoToken: null });
   });
 });

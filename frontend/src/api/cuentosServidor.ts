@@ -29,10 +29,13 @@ import {
 export const esCuentoLocal = (c: Pick<Cuento, 'origen' | 'estado'>) => c.origen === 'local' || (!c.origen && c.estado !== 'publicado');
 
 /**
- * Cuento creado en este navegador antes de que los cuentos pasaran al servidor (sin origen y sin publicar):
- * nadie más lo ve y se puede subir. Las actividades de la docente (`origen: 'local'`) siguen locales por ahora.
+ * Cuento o actividad creado en este navegador antes de que todo pasara al servidor: nadie más lo ve y se puede subir.
+ * Son los sin origen y sin publicar, y las actividades propias de antes (`origen: 'local'`).
  */
-export const esCuentoPorSubir = (c: Pick<Cuento, 'origen' | 'estado'>) => !c.origen && c.estado !== 'publicado';
+export const esCuentoPorSubir = (c: Pick<Cuento, 'origen' | 'estado'>) => esCuentoLocal(c);
+
+/** 'actividad' o 'cuento'. Las actividades propias de antes (`origen: 'local'`) son actividades aunque no traigan el tipo. */
+export const tipoDe = (c: Pick<Cuento, 'origen' | 'tipo'>): 'cuento' | 'actividad' => c.tipo ?? (c.origen === 'local' ? 'actividad' : 'cuento');
 
 /** Pasa un cuento del servidor al formato local. Devuelve null si se omite (archivado o de un nivel que no existe aquí). */
 export function aCuentoLocal(c: CuentoDelServidor, niveles: Nivel[]): Cuento | null {
@@ -57,6 +60,8 @@ export function aCuentoLocal(c: CuentoDelServidor, niveles: Nivel[]): Cuento | n
     fechaCambio: c.actualizado,
     origen: 'servidor',
     autor: c.autor ?? undefined,
+    tipo: c.tipo,
+    temas: c.temas ?? [],
   };
 }
 
@@ -129,6 +134,10 @@ export interface DatosDeCuento {
   paginas: CuentoPagina[];
   portadaUrl?: string;
   orden?: number;
+  /** Sin valor, el servidor lo deja como cuento (o conserva el que ya tenía). */
+  tipo?: 'cuento' | 'actividad';
+  /** Ids de los temas (de 0 a 3). Sin valor, no se cambian. */
+  temaIds?: string[];
 }
 
 async function dejarEnElNavegador(c: CuentoDelServidor): Promise<Cuento> {
@@ -147,6 +156,8 @@ export async function guardarCuento(datos: DatosDeCuento, id?: string): Promise<
     titulo: datos.titulo,
     descripcion: datos.descripcion,
     ...(datos.orden !== undefined ? { orden: datos.orden } : {}),
+    ...(datos.tipo ? { tipo: datos.tipo } : {}),
+    ...(datos.temaIds ? { temas: datos.temaIds } : {}),
     contenido: { paginas: datos.paginas, ...(datos.portadaUrl ? { portadaUrl: datos.portadaUrl } : {}) },
   };
   const guardado = id ? await editarCuentoEnServidor(id, cuerpo) : await crearCuentoEnServidor(cuerpo);
@@ -168,11 +179,20 @@ export async function borrarCuento(id: string): Promise<void> {
   await db.cuentos.delete(id);
 }
 
+/**
+ * Borra la copia de este navegador de un cuento que ya se guardó en el servidor, para no verlo duplicado.
+ * Nunca toca una copia del servidor: la regla de oro de la sincronización.
+ */
+export async function descartarCopiaLocal(id: string): Promise<void> {
+  const copia = await db.cuentos.get(id);
+  if (copia && copia.origen !== 'servidor') await db.cuentos.delete(id);
+}
+
 export type ResultadoDeSubida = { cuento: Cuento; aviso?: string };
 
 /**
- * Sube al servidor un cuento que solo existía en este navegador. Queda a nombre de quien lo sube; si estaba en
- * revisión, se vuelve a enviar. La copia vieja se borra en cuanto el servidor tiene la nueva, para no duplicarlo.
+ * Sube al servidor un cuento o actividad que solo existía en este navegador. Queda a nombre de quien lo sube y siempre
+ * entra como borrador; si estaba en revisión, se vuelve a enviar (una actividad ya «publicada» solo aquí no: la docente la envía). La copia vieja se borra en cuanto el servidor tiene la nueva, para no duplicarlo.
  * Si el envío a revisión falla, el cuento ya quedó en el servidor como borrador y se avisa.
  */
 export async function subirCuentoLocal(c: Cuento): Promise<ResultadoDeSubida> {
@@ -184,6 +204,8 @@ export async function subirCuentoLocal(c: Cuento): Promise<ResultadoDeSubida> {
     paginas: c.paginas,
     portadaUrl: c.portadaUrl,
     orden: c.orden,
+    // Las actividades propias de antes suben como actividades; un cuento publicado solo en este navegador sube como borrador.
+    tipo: tipoDe(c),
   });
   await db.cuentos.delete(c.id);
   if (c.estado !== 'en_revision' || !subido.id) return { cuento: subido };

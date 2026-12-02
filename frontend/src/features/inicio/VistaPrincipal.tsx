@@ -9,6 +9,8 @@ import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { terminarSesionDelAlumno } from '@/features/acceso/sesionAlumno';
 import { refrescarDatosDelAlumno } from '@/sync/datosAlumno';
+import { Moneda } from '@/features/tienda/TiendaView';
+import { useMonedas } from '@/features/tienda/useMonedas';
 import { useTareasPendientes } from '@/features/tareas/useTareasPendientes';
 import { AlbumEstrellas } from '@/features/estrellas/AlbumEstrellas';
 import { useTableroStore } from '@/shared/store/useTableroStore';
@@ -98,6 +100,44 @@ const MiCuentoEntrada: React.FC = () => {
         type="button"
         onClick={() => hablar('Mi cuento', 'mi_cuento')}
         aria-label="Escuchar: Mi cuento"
+        className="w-12 h-12 rounded-full bg-surface text-primary border-2 border-borderStrong flex items-center justify-center cursor-pointer hover:bg-app"
+      >
+        <Volume2 className="w-6 h-6" aria-hidden />
+      </button>
+    </div>
+  );
+};
+
+/** Entrada a la tienda del osito, con las monedas que tiene. La docente puede ocultarla (apoyo «Sin tienda»). */
+const TiendaEntrada: React.FC<{ alumnoId: string | null }> = ({ alumnoId }) => {
+  const navigate = useNavigate();
+  const hablar = useHablar();
+  const alumno = useAlumno(alumnoId);
+  const monedas = useMonedas(alumnoId);
+  if (!alumno || alumno.apoyos?.sinTienda?.activo) return null;
+  const saldo = monedas?.saldo ?? 0;
+
+  return (
+    <div className="animate-aparecer flex items-center gap-2" style={{ animationDelay: '500ms' }}>
+      <button
+        type="button"
+        onClick={() => {
+          sonarToque();
+          navigate(ROUTES.tienda);
+        }}
+        aria-label={`Tienda del osito. Tienes ${saldo} monedas`}
+        className="flex items-center gap-3 min-h-16 rounded-full bg-surface/95 border-4 border-accent shadow-card pl-3 pr-7 py-2 cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+      >
+        <Moneda className="w-14 h-14 sm:w-16 sm:h-16" />
+        <span className="flex flex-col items-start leading-tight">
+          <span className="text-2xl sm:text-3xl font-black text-primary">Tienda</span>
+          <span className="text-base sm:text-lg font-bold text-secondary">{saldo} monedas</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => hablar(`Tienda del osito. Tienes ${saldo} monedas.`)}
+        aria-label="Escuchar: Tienda"
         className="w-12 h-12 rounded-full bg-surface text-primary border-2 border-borderStrong flex items-center justify-center cursor-pointer hover:bg-app"
       >
         <Volume2 className="w-6 h-6" aria-hidden />
@@ -199,6 +239,7 @@ export const VistaPrincipal: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-center gap-4">
           <MiCuentoEntrada />
+          <TiendaEntrada alumnoId={activeStudentId} />
           <TareaDeLaProfe alumnoId={activeStudentId} />
         </div>
 

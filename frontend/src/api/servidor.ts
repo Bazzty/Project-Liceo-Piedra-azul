@@ -3,7 +3,7 @@
  * locales, y solo las funciones que lo necesitan (como generar audio) avisan que no hay conexión.
  * El token vive en sessionStorage: se borra al cerrar la pestaña y vence a las 12 horas.
  */
-import type { CuentoPagina } from '@/types';
+import type { CuentoPagina, Tema } from '@/types';
 
 const BASE = '/api/v1';
 const CLAVE_TOKEN = 'servidor.token';
@@ -613,6 +613,8 @@ export interface CuentoDelServidor {
   clave_app?: string | null;
   nivel_codigo: string;
   tipo: 'cuento' | 'actividad';
+  /** Temas del cuento; puede faltar en respuestas de un servidor anterior. */
+  temas?: Tema[];
   titulo: string;
   descripcion: string | null;
   orden: number | null;
@@ -628,6 +630,8 @@ export interface CuentoDelServidor {
 export interface DatosDeCuentoParaServidor {
   nivel_codigo: string;
   tipo?: 'cuento' | 'actividad';
+  /** Ids de los temas (de 0 a 3). */
+  temas?: string[];
   titulo: string;
   descripcion?: string;
   orden?: number;
@@ -637,6 +641,10 @@ export interface DatosDeCuentoParaServidor {
 const accionDeCuentos = (nombre: string, fallo: string): Accion => ({ nombre, fallo, demasiado: DEMASIADO, soloPara: 'docentes' });
 
 const esCuento = (c: CuentoDelServidor) => Boolean(c.id);
+
+/** Los temas con que se agrupan cuentos y actividades. */
+export const listarTemas = (): Promise<Tema[]> =>
+  pedirConSesion<Tema[]>('/temas', undefined, accionDeCuentos('ver los temas', 'No se pudieron cargar los temas.'), Array.isArray, undefined, 'GET');
 
 const rutaDeCuento = (id: string, sufijo = '') => `/cuentos/${encodeURIComponent(id)}${sufijo}`;
 

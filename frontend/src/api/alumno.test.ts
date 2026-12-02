@@ -23,11 +23,11 @@ describe('loginConCodigo', () => {
 
   it('200: devuelve el token, el ingreso y el estudiante, y manda el código', async () => {
     fetchFalso.mockReturnValue(respuesta(200, ingreso));
-    const r = await loginConCodigo('12345');
+    const r = await loginConCodigo('123450');
     expect(r).toMatchObject({ ok: true, token: 'tok-1', ingresoId: '01JABCDEFGHJKMNPQRSTVWXYZ0', estudiante: { id: 'est-1', nombre: 'Sofía' } });
     const [url, init] = fetchFalso.mock.calls[0];
     expect(url).toBe('/api/v1/alumno/login');
-    expect(JSON.parse(init.body)).toEqual({ codigo: '12345' });
+    expect(JSON.parse(init.body)).toEqual({ codigo: '123450' });
     expect(init.headers.Authorization).toBeUndefined();
   });
 
@@ -48,14 +48,14 @@ describe('loginConCodigo', () => {
 
   it.each([500, 503])('%i y la red caída cuentan como sin conexión', async (estado) => {
     fetchFalso.mockReturnValueOnce(respuesta(estado, { message: 'x' }));
-    expect(await loginConCodigo('12345')).toEqual({ ok: false, motivo: 'sin-conexion' });
+    expect(await loginConCodigo('123450')).toEqual({ ok: false, motivo: 'sin-conexion' });
     fetchFalso.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    expect(await loginConCodigo('12345')).toEqual({ ok: false, motivo: 'sin-conexion' });
+    expect(await loginConCodigo('123450')).toEqual({ ok: false, motivo: 'sin-conexion' });
   });
 
   it('un 200 que no es la API (sin proxy devuelve el index.html) es sin conexión', async () => {
     fetchFalso.mockReturnValue(Promise.resolve(new Response('<html></html>', { status: 200 })));
-    expect(await loginConCodigo('12345')).toEqual({ ok: false, motivo: 'sin-conexion' });
+    expect(await loginConCodigo('123450')).toEqual({ ok: false, motivo: 'sin-conexion' });
   });
 });
 
@@ -116,5 +116,41 @@ describe('con el token del niño', () => {
     expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'sin-sesion' });
     sessionStorage.clear();
     expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'docente' });
+  });
+});
+
+describe('tiempo máximo de las peticiones', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('si el servidor no contesta en 10 s se cancela y cuenta como sin conexión', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: { signal: AbortSignal }) => new Promise((_res, rej) => init.signal.addEventListener('abort', () => rej(new DOMException('abort', 'AbortError'))))),
+    );
+    const pendiente = loginConCodigo('123450');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pendiente).toEqual({ ok: false, motivo: 'sin-conexion' });
+  });
+
+  it('enviarRegistros también corta: sin respuesta no es 4xx ni sesión vencida', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: { signal: AbortSignal }) => new Promise((_res, rej) => init.signal.addEventListener('abort', () => rej(new DOMException('abort', 'AbortError'))))),
+    );
+    const pendiente = enviarRegistros('tok', {});
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pendiente).toMatchObject({ ok: false, estado: 0, sinSesion: false, definitivo: false });
+  });
+
+  it('403 y 404 no son definitivos; 422 sí', async () => {
+    for (const [estado, definitivo] of [[403, false], [404, false], [405, false], [422, true]] as const) {
+      vi.stubGlobal('fetch', vi.fn(() => respuesta(estado, {})));
+      expect(await enviarRegistros('tok', {})).toMatchObject({ ok: false, estado, definitivo });
+    }
   });
 });

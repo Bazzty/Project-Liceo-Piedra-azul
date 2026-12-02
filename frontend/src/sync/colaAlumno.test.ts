@@ -3,7 +3,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardarSesionAlumno } from '@/api/alumno';
 import { db } from '@/db/db';
-import { encolar, enviarPendientes, iniciarSincronizacion, LOTE_MAXIMO } from '@/sync/colaAlumno';
+import { encolar, enviarPendientes, EDAD_MAXIMA_MS, GRACIA_SIN_SESION_MS, iniciarSincronizacion, LOTE_MAXIMO } from '@/sync/colaAlumno';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 
 const json = (estado: number, cuerpo: unknown = {}) =>
   Promise.resolve(new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } }));
@@ -166,6 +167,74 @@ describe('enviarPendientes', () => {
     await primero;
     expect(fetchFalso).toHaveBeenCalledTimes(1);
     expect(await db.pendientes.count()).toBe(0);
+  });
+});
+
+describe('descarte y errores de la cola', () => {
+  const hace = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  it.each([403, 404, 405])('un %i no borra la actividad del niño', async (estado) => {
+    await db.pendientes.add({ ...pendiente(1), creado: hace(1000) });
+    fetchFalso.mockImplementation(() => json(estado, {}));
+    expect(await enviarPendientes()).toBe(0);
+    expect(await db.pendientes.count()).toBe(1);
+  });
+
+  it('un 403 de un niño no frena el envío de los de otro', async () => {
+    await db.pendientes.bulkAdd([{ ...pendiente(1, 'tok-malo'), creado: hace(1000) }, { ...pendiente(2, 'tok-bueno'), creado: hace(1000) }]);
+    fetchFalso.mockImplementation((_u: string, init: { headers: { Authorization: string } }) =>
+      init.headers.Authorization === 'Bearer tok-malo' ? json(403, {}) : ok(),
+    );
+    await enviarPendientes();
+    expect((await db.pendientes.toArray()).map((p) => p.token)).toEqual(['tok-malo']);
+  });
+
+  it('lo más viejo de 7 días se descarta sin enviarse', async () => {
+    await db.pendientes.bulkAdd([{ ...pendiente(1), creado: hace(EDAD_MAXIMA_MS + 1000) }, { ...pendiente(2), creado: hace(1000) }]);
+    fetchFalso.mockImplementation(() => json(503, {}));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await enviarPendientes();
+    const quedan = await db.pendientes.toArray();
+    expect(quedan).toHaveLength(1);
+    expect((quedan[0].payload as { id: string }).id).toBe('L2');
+  });
+
+  it('un 401 marca los ítems de ese token; pasada la gracia se descartan y los de otro niño siguen', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await db.pendientes.bulkAdd([{ ...pendiente(1, 'tok-vencido'), creado: hace(1000) }, { ...pendiente(2, 'tok-bueno'), creado: hace(1000) }]);
+    fetchFalso.mockImplementation((_u: string, init: { headers: { Authorization: string } }) =>
+      init.headers.Authorization === 'Bearer tok-vencido' ? json(401, {}) : ok(),
+    );
+    await enviarPendientes();
+    let quedan = await db.pendientes.toArray();
+    expect(quedan).toHaveLength(1);
+    expect(quedan[0].sinSesionDesde).toBeTruthy();
+
+    await db.pendientes.update(quedan[0].id as number, { sinSesionDesde: hace(GRACIA_SIN_SESION_MS + 1000) });
+    await enviarPendientes();
+    quedan = await db.pendientes.toArray();
+    expect(quedan).toHaveLength(0);
+  });
+
+  it('si la respuesta trae `rechazados` como ids, igual se da por atendido el lote', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await db.pendientes.bulkAdd([pendiente(1), pendiente(2)]);
+    fetchFalso.mockReturnValue(ok(1, ['L2']));
+    await enviarPendientes();
+    expect(await db.pendientes.count()).toBe(0);
+  });
+
+  it('sin localStorage igual se encola, con la sesión que tiene el store', async () => {
+    fetchFalso.mockImplementation(() => json(503, {}));
+    const lectura = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('sin almacenamiento');
+    });
+    useAuthStore.setState({ activeStudentId: 'est-1', alumnoToken: 'tok-1', ingresoId: 'ing', supervision: false });
+    expect(await encolar({ tipo: 'lectura', estudianteId: 'est-1', payload: { id: 'L1' } })).toBe(true);
+    lectura.mockRestore();
+    await enviarPendientes();
+    expect(await db.pendientes.count()).toBe(1);
+    useAuthStore.setState({ activeStudentId: null, alumnoToken: null, ingresoId: null });
   });
 });
 

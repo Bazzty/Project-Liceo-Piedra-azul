@@ -10,6 +10,7 @@ import { EditorTablero } from '@/features/tablero/editor/EditorTablero';
 import { generarAudio } from '@/api/servidor';
 import { reducirImagen } from '@/features/tablero/imagenes';
 import { CATEGORIAS_INICIALES, construirPlantillaGeneral } from '@/features/tablero/plantillaGeneral';
+import { useCursoStore } from '@/features/docente/useCursoStore';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 
 type Arbol = TableroDelServidor & { celdas: CeldaDelServidor[] };
@@ -415,6 +416,10 @@ describe('Editor del tablero: el tablero de un niño', () => {
     await elegirAna();
     await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
     await userEvent.click(await screen.findByRole('button', { name: /Volver a la plantilla/ }));
+    // Pide confirmación antes de borrar nada
+    const dialogo = await screen.findByRole('dialog', { name: 'Volver a la plantilla' });
+    expect(peticiones('DELETE', /tablero$/)).toHaveLength(0);
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Volver a la plantilla' }));
     await screen.findByText(/usa la plantilla general/);
     expect(delNino('ana')).toBeUndefined();
     expect(within(tablaGrande()).getByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
@@ -447,6 +452,85 @@ describe('Editor del tablero: cuando el servidor no acepta el cambio', () => {
     expect(await within(tablaGrande()).findByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled();
     expect(screen.getByText(/usa la plantilla general/)).toBeInTheDocument();
+  });
+});
+
+describe('Editor del tablero: casos de borde al guardar', () => {
+  it('si un guardado falla, vuelve a lo último que sí se guardó y no a una foto vieja', async () => {
+    await abrir();
+    await elegirDestino('alumno:ana');
+    await screen.findByText(/usa la plantilla general/);
+    const quitables = () => screen.getAllByRole('button', { name: /^Quitar «/ });
+    const primero = quitables()[0].getAttribute('aria-label') as string;
+    const nombre1 = primero.replace(/^Quitar «|»$/g, '');
+    await userEvent.click(quitables()[0]);
+    await screen.findByText(/Guardado\./);
+    const segundo = quitables()[0].getAttribute('aria-label') as string;
+    const nombre2 = segundo.replace(/^Quitar «|»$/g, '');
+    srv.rechazo = 'The celdas field is invalid.';
+    await userEvent.click(quitables()[0]);
+    await screen.findByRole('alert');
+    // Lo primero quedó guardado y sigue quitado; lo segundo vuelve
+    expect(await screen.findByRole('button', { name: `Editar «${nombre2}»` })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Editar «${nombre1}»` })).toBeNull();
+  });
+
+  it('«Deshacer» no pierde los audios generados después del cambio', async () => {
+    await abrir();
+    await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
+    await screen.findByText(/Guardado\./);
+    await userEvent.click(screen.getByRole('button', { name: /Generar audios que faltan \(\d+\)/ }));
+    await waitFor(() => expect(general().celdas.some((c) => c.audio_path === '/audio-generado/x.mp3')).toBe(true));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Generar audios que faltan (0)' })).toBeDisabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    await screen.findByText('Cambio deshecho.');
+    expect(nombresDe(general().celdas)).toContain('hola');
+    expect(general().celdas.some((c) => c.audio_path === '/audio-generado/x.mp3')).toBe(true);
+  });
+
+  it('un audio que termina de generarse después de cambiar de estudiante no se escribe en el otro tablero', async () => {
+    let terminar: (a: Awaited<ReturnType<typeof generarAudio>>) => void = () => undefined;
+    vi.mocked(generarAudio).mockImplementation(() => new Promise((resolver) => (terminar = resolver)));
+    await abrir();
+    await elegirDestino('alumno:ana');
+    await screen.findByText(/usa la plantilla general/);
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar palabra' }));
+    await userEvent.type(screen.getByLabelText('Palabra'), 'agua');
+    await userEvent.type(screen.getByLabelText(/Lo que dice el tablero/), 'Quiero un zapallito');
+    await userEvent.click(await screen.findByRole('button', { name: 'Usar el dibujo de «agua»' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+    await waitFor(() => expect(delNino('ana')).toBeDefined());
+    await elegirDestino('alumno:luis');
+    await screen.findByText(/usa la plantilla general/);
+    const antes = peticiones('PUT', /tablero$/).length;
+    await act(async () => terminar({ url: '/audio-generado/tarde.mp3', voz: 'piper' as const, enCache: false, respaldo: false }));
+    expect(await screen.findByText(/Cambiaste de estudiante/)).toBeInTheDocument();
+    expect(peticiones('PUT', /tablero$/)).toHaveLength(antes);
+    expect(delNino('luis')).toBeUndefined();
+    expect(delNino('ana')?.celdas.some((c) => c.audio_path === '/audio-generado/tarde.mp3')).toBe(false);
+  });
+
+  it('al cambiar de curso se olvida al estudiante elegido', async () => {
+    act(() => useCursoStore.setState({ cursoId: 'c1' }));
+    await abrir();
+    await elegirDestino('alumno:ana');
+    await screen.findByText(/usa la plantilla general/);
+    act(() => useCursoStore.setState({ cursoId: 'c2' }));
+    await waitFor(() => expect(screen.getByLabelText('¿Qué tablero quieres editar?')).toHaveValue('plantilla'));
+    act(() => useCursoStore.setState({ cursoId: null }));
+  });
+
+  it('«Volver a la plantilla» pide confirmación y, si se cancela, no borra nada', async () => {
+    await abrir();
+    await elegirDestino('alumno:ana');
+    await screen.findByText(/usa la plantilla general/);
+    await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Volver a la plantilla/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Volver a la plantilla' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(peticiones('DELETE', /tablero$/)).toHaveLength(0);
+    expect(delNino('ana')).toBeDefined();
   });
 });
 

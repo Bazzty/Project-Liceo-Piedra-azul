@@ -18,14 +18,15 @@ interface Props {
   alElegir: (pictograma: Pictograma) => void;
 }
 
-const Opcion: React.FC<{ url: string; etiqueta: string; elegida: boolean; alElegir: () => void }> = ({ url, etiqueta, elegida, alElegir }) => (
+const Opcion: React.FC<{ url: string; etiqueta: string; elegida: boolean; alElegir: () => void; deshabilitada?: boolean }> = ({ url, etiqueta, elegida, alElegir, deshabilitada }) => (
   <li>
     <button
       type="button"
       onClick={alElegir}
+      disabled={deshabilitada}
       aria-label={etiqueta}
       aria-pressed={elegida}
-      className={`w-full aspect-square rounded-control border-4 bg-surface p-1 cursor-pointer transition-colors ${elegida ? 'border-brand ring-4 ring-accent/60' : 'border-borderCustom hover:border-brand'}`}
+      className={`w-full aspect-square rounded-control border-4 bg-surface p-1 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${elegida ? 'border-brand ring-4 ring-accent/60' : 'border-borderCustom hover:border-brand'}`}
     >
       <img src={url} alt="" className="w-full h-full object-contain" />
     </button>
@@ -72,6 +73,8 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
   /** Cómo se describe la foto a quien no la ve (el servidor lo exige). */
   const [descripcion, setDescripcion] = useState('');
   const entradaDeFoto = useRef<HTMLInputElement>(null);
+  /** Guarda un dibujo o una foto a la vez: un segundo clic antes de terminar no crea otro pictograma. */
+  const guardando = useRef(false);
   const misFotos = (catalogo ?? []).filter((p) => p.esFotoReal).slice(0, MAXIMO_DEL_CATALOGO);
 
   /** Un dibujo de ARASAAC se guarda en el servidor como pictograma de la app, con su descripción. */
@@ -81,6 +84,8 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
       alElegir(yaGuardado);
       return;
     }
+    if (guardando.current) return;
+    guardando.current = true;
     const palabra = consulta.trim();
     setOcupado(true);
     setAviso('Guardando el dibujo…');
@@ -98,6 +103,7 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
     } catch (error) {
       setAviso(mensajeDeError(error, 'No se pudo guardar el dibujo.'));
     } finally {
+      guardando.current = false;
       setOcupado(false);
     }
   };
@@ -110,6 +116,8 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
       setAviso(rechazo);
       return;
     }
+    if (guardando.current) return;
+    guardando.current = true;
     setOcupado(true);
     setAviso('Preparando la foto…');
     try {
@@ -120,10 +128,13 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
       }
       const creado = await crearPictograma.mutateAsync({ palabra: consulta.trim(), categoria: 'propias', imagen, alt_text: descripcion.trim(), origen: 'foto' });
       setAviso('Foto guardada.');
+      // La descripción era de esta foto: la siguiente necesita la suya
+      setDescripcion('');
       alElegir(aPictograma(creado));
     } catch (error) {
       setAviso(error instanceof Error && error.message ? error.message : 'No se pudo usar esa foto. Prueba con otra.');
     } finally {
+      guardando.current = false;
       setOcupado(false);
       if (entradaDeFoto.current) entradaDeFoto.current.value = '';
     }
@@ -211,7 +222,7 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
           {estado === 'listo' && (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
               {arasaac.map((o, i) => (
-                <Opcion key={o.id} url={o.url} etiqueta={`Usar la opción ${i + 1} de ARASAAC para «${consulta.trim()}»`} elegida={elegido?.id === `arasaac-${o.id}`} alElegir={() => void elegirDeArasaac(o)} />
+                <Opcion key={o.id} url={o.url} etiqueta={`Usar la opción ${i + 1} de ARASAAC para «${consulta.trim()}»`} elegida={elegido?.id === `arasaac-${o.id}`} alElegir={() => void elegirDeArasaac(o)} deshabilitada={ocupado} />
               ))}
             </ul>
           )}

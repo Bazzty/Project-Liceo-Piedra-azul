@@ -7,6 +7,7 @@ use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Ingreso;
 use App\Models\SesionAula;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,21 +37,40 @@ class SesionAulaController extends Controller
             'agenda_despues.different' => 'La agenda necesita dos actividades distintas.',
         ]);
 
-        $sesion = DB::transaction(function () use ($datos, $curso, $request) {
-            $sesion = SesionAula::create([
-                'curso_id' => $curso->id,
-                'abierta_por' => $request->user()->getKey(),
-                'agenda_primero' => $datos['agenda_primero'],
-                'agenda_despues' => $datos['agenda_despues'],
-                'inicio_at' => now(),
-                'expira_at' => now()->addMinutes($datos['minutos'] ?? 90),
-            ]);
-            $this->registrar($request, 'sesion_aula.abrir', $sesion);
+        try {
+            [$sesion, $creada] = DB::transaction(function () use ($datos, $curso, $request) {
+                // Se bloquea el curso: dos aperturas a la vez se turnan y la segunda reutiliza la sesión de la primera.
+                Curso::whereKey($curso->id)->lockForUpdate()->first();
+                $vigente = SesionAula::vigentes()->where('curso_id', $curso->id)->latest('inicio_at')->first();
+                if ($vigente) {
+                    return [$vigente, false];
+                }
 
-            return $sesion;
-        });
+                $sesion = SesionAula::create([
+                    'curso_id' => $curso->id,
+                    'abierta_por' => $request->user()->getKey(),
+                    'agenda_primero' => $datos['agenda_primero'],
+                    'agenda_despues' => $datos['agenda_despues'],
+                    'inicio_at' => now(),
+                    'expira_at' => now()->addMinutes($datos['minutos'] ?? 90),
+                ]);
+                $this->registrar($request, 'sesion_aula.abrir', $sesion);
 
-        return response()->json($this->presentar($sesion->refresh()), 201);
+                return [$sesion, true];
+            });
+        } catch (QueryException $e) {
+            // Red de seguridad: si la restricción de solapamiento de la base igual salta, no es un error del servidor.
+            if (($e->errorInfo[0] ?? null) !== '23P01') {
+                throw $e;
+            }
+            $vigente = SesionAula::vigentes()->where('curso_id', $curso->id)->latest('inicio_at')->first();
+
+            return $vigente
+                ? response()->json($this->presentar($vigente))
+                : response()->json(['message' => 'Ya hay una sesión de aula abierta en este curso. Intenta de nuevo.'], 409);
+        }
+
+        return response()->json($this->presentar($sesion->refresh()), $creada ? 201 : 200);
     }
 
     public function vigente(Request $request, string $curso): JsonResponse
@@ -92,7 +112,14 @@ class SesionAulaController extends Controller
         }
 
         DB::transaction(function () use ($modelo, $request) {
-            $modelo->update(['cerrada_at' => now()]);
+            // Se relee con candado: dos cierres a la vez (o uno contra el vencimiento) no se pisan.
+            $modelo = SesionAula::lockForUpdate()->findOrFail($modelo->id);
+            if ($modelo->cerrada_at !== null) {
+                return;
+            }
+            // Una sesión ya vencida se cierra en su hora de vencimiento: así su rango en la base no se alarga y no choca
+            // con una sesión nueva que se abrió después (la restricción EXCLUDE lo trataría como solapamiento).
+            $modelo->update(['cerrada_at' => $modelo->expira_at->isPast() ? $modelo->expira_at : now()]);
             $abiertos = Ingreso::where('sesion_aula_id', $modelo->id)->whereNull('fin_at');
             $nombres = (clone $abiertos)->pluck('id')->map(fn (string $id) => 'ingreso:'.$id)->all();
             $abiertos->update(['fin_at' => now()]);

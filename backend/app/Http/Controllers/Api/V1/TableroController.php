@@ -76,7 +76,13 @@ class TableroController extends Controller
     public function guardarPlantilla(GuardarTableroRequest $request): JsonResponse
     {
         $tablero = DB::transaction(function () use ($request) {
-            $existente = $this->plantilla(false);
+            // Se bloquea la fila de la plantilla (o, si aún no existe, un candado de transacción) para que dos guardados
+            // a la vez no la reemplacen a medias ni creen dos plantillas.
+            $existente = Tablero::where('es_general', true)->lockForUpdate()->first();
+            if (! $existente) {
+                DB::select('SELECT pg_advisory_xact_lock(?)', [7301]);
+                $existente = Tablero::where('es_general', true)->first();
+            }
             $tablero = $this->arbol->reemplazar($existente, $request->validated(), $existente ? [] : [
                 'es_plantilla' => true,
                 'es_general' => true,

@@ -60,9 +60,9 @@ class TareaController extends Controller
         if (! empty($datos['limite']) && $datos['limite'] < now(self::ZONA)->toDateString()) {
             throw ValidationException::withMessages(['limite' => 'La fecha límite no puede ser anterior a hoy.']);
         }
-        $cuento = Cuento::resolver($datos['cuento']);
+        $cuento = Cuento::resolver($datos['cuento'], soloPublicados: true);
         if (! $cuento) {
-            throw ValidationException::withMessages(['cuento' => 'No encontramos ese cuento.']);
+            throw ValidationException::withMessages(['cuento' => 'No encontramos ese cuento publicado.']);
         }
         $nota = isset($datos['nota']) ? trim($datos['nota']) : null;
 

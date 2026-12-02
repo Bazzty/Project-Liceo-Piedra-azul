@@ -51,7 +51,7 @@ describe('TarjetasPage', () => {
     const grande = await screen.findByRole('status');
     expect(within(grande).getByText('48213')).toBeInTheDocument();
     expect(within(grande).getByText(/Este código se muestra solo ahora/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Código: 4 8 2 1 3')).toBeInTheDocument();
+    expect(screen.getByText('Código: 4 8 2 1 3')).toBeInTheDocument();
 
     estado.generarCodigo.mockResolvedValue('90017');
     await userEvent.click(screen.getByRole('button', { name: 'Nueva tarjeta de Ana' }));
@@ -81,7 +81,7 @@ describe('TarjetasPage', () => {
 
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('2 estudiantes'));
     expect(await screen.findByText('2 estudiantes · 2 tarjetas generadas ahora')).toBeInTheDocument();
-    expect(screen.getByLabelText('Código: 2 2 2 2 2')).toBeInTheDocument();
+    expect(screen.getByText('Código: 2 2 2 2 2')).toBeInTheDocument();
   });
 
   it('muestra el error del servidor (p. ej. sin clave configurada) sin dejar tarjetas', async () => {

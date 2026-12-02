@@ -25,10 +25,12 @@ import { CeldaEditable } from '@/features/tablero/editor/CeldaEditable';
 import { DialogoCategorias } from '@/features/tablero/editor/DialogoCategorias';
 import { DialogoCelda, type DatosDeCelda } from '@/features/tablero/editor/DialogoCelda';
 import { useTableroEditable, type Destino } from '@/features/tablero/editor/useTableroEditable';
+import { useCursoStore } from '@/features/docente/useCursoStore';
+import { conservarAudios } from '@/features/tablero/editor/conservarAudios';
 import { Creditos } from '@/shared/components/Creditos';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTableroStore } from '@/shared/store/useTableroStore';
-import { Button } from '@/shared/ui';
+import { Button, Modal } from '@/shared/ui';
 import type { CategoriaTablero, CeldaTablero } from '@/types';
 
 type Dialogo =
@@ -63,10 +65,13 @@ export const EditorTablero: React.FC = () => {
   const esAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const abrirTablero = useTableroStore((s) => s.abrir);
 
+  const cursoId = useCursoStore((s) => s.cursoId);
   const [elegido, setElegido] = useState<Destino | null>(null);
   // Administración parte por la plantilla; una docente, por el primer niño del curso.
   const primero = alumnos?.find((a) => a.id)?.id;
-  const destino: Destino | null = elegido ?? (esAdmin ? { tipo: 'plantilla' } : primero ? { tipo: 'alumno', alumnoId: primero } : null);
+  // Un niño elegido que ya no es de este curso no se mantiene: se vuelve al destino por defecto.
+  const elegidoVigente = elegido && (elegido.tipo === 'plantilla' || !alumnos || alumnos.some((a) => a.id === elegido.alumnoId)) ? elegido : null;
+  const destino: Destino | null = elegidoVigente ?? (esAdmin ? { tipo: 'plantilla' } : primero ? { tipo: 'alumno', alumnoId: primero } : null);
   const { editable, cargando, error: errorDeCarga, reintentar, fijar, guardar, restablecer: restablecerEnServidor } = useTableroEditable(destino);
   const [tableroId, setTableroId] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
@@ -77,14 +82,40 @@ export const EditorTablero: React.FC = () => {
   const [avisoAudio, setAvisoAudio] = useState('');
   const [generando, setGenerando] = useState(false);
   const [deshacer, setDeshacer] = useState<(() => Promise<void>) | null>(null);
+  const [confirmandoRestablecer, setConfirmandoRestablecer] = useState(false);
+  // Al cambiar de curso se olvida al niño elegido y todo lo que dependía de él (se ajusta durante el dibujo).
+  const [cursoVisto, setCursoVisto] = useState(cursoId);
+  if (cursoVisto !== cursoId) {
+    setCursoVisto(cursoId);
+    setElegido(null);
+    setTableroId(null);
+    setDeshacer(null);
+    setAviso('');
+    setAvisoAudio('');
+    setErrorAlGuardar('');
+    setConfirmandoRestablecer(false);
+  }
   const arrastre = useRef<Arrastre | null>(null);
   /** El conjunto más reciente: así dos cambios seguidos no parten de una versión vieja. */
   const ultimo = useRef<Conjunto | undefined>(undefined);
   /** Si el niño ya tiene copia propia guardada. Se actualiza al guardar, para no depender de que la pantalla ya se haya vuelto a dibujar. */
   const copiaGuardada = useRef(false);
+  /** Lo último que el servidor tiene guardado: a eso se vuelve si un guardado falla (no a una foto vieja tomada antes). */
+  const guardado = useRef<Conjunto | undefined>(undefined);
+  /** Cuántos guardados van en camino: mientras haya alguno, lo que se ve en pantalla aún no es lo guardado. */
+  const pendientes = useRef(0);
+  /** Qué se está editando ahora (plantilla o un niño): lo que termina tarde, para otro destino, se descarta. */
+  const claveActual = useRef('plantilla');
+  const claveDestino = destino?.tipo === 'alumno' ? `alumno:${destino.alumnoId}` : 'plantilla';
+  useEffect(() => {
+    claveActual.current = claveDestino;
+  }, [claveDestino]);
   useEffect(() => {
     ultimo.current = editable?.conjunto;
-    copiaGuardada.current = editable?.copiaPropia ?? false;
+    if (pendientes.current === 0) {
+      guardado.current = editable?.conjunto;
+      copiaGuardada.current = editable?.copiaPropia ?? false;
+    }
   }, [editable]);
 
   const alumno = destino?.tipo === 'alumno' ? alumnos?.find((a) => a.id === destino.alumnoId) : undefined;
@@ -92,6 +123,7 @@ export const EditorTablero: React.FC = () => {
   const alumnoId = destino?.tipo === 'alumno' ? destino.alumnoId : undefined;
 
   const cambiarDestino = (clave: string) => {
+    claveActual.current = clave;
     setElegido(desdeClave(clave));
     setTableroId(null);
     setDeshacer(null);
@@ -101,14 +133,21 @@ export const EditorTablero: React.FC = () => {
 
   /** Guarda en el servidor lo que se dejó en pantalla; si no se puede, dice por qué. Devuelve si salió bien. */
   const persistir = async (conjunto: Conjunto): Promise<boolean> => {
+    const clave = claveActual.current;
+    pendientes.current += 1;
     try {
       await guardar(conjunto);
-      setErrorAlGuardar('');
-      if (alumnoId !== undefined) copiaGuardada.current = true;
+      if (claveActual.current === clave) {
+        setErrorAlGuardar('');
+        guardado.current = conjunto;
+        if (alumnoId !== undefined) copiaGuardada.current = true;
+      }
       return true;
     } catch (error) {
-      setErrorAlGuardar(error instanceof Error ? error.message : 'No se pudo guardar el tablero.');
+      if (claveActual.current === clave) setErrorAlGuardar(error instanceof Error ? error.message : 'No se pudo guardar el tablero.');
       return false;
+    } finally {
+      pendientes.current -= 1;
     }
   };
 
@@ -120,15 +159,23 @@ export const EditorTablero: React.FC = () => {
     if (despues === antes) return;
     // Un niño que todavía usaba la plantilla (copia virtual) no tenía nada guardado: este cambio crea su tablero propio
     const eraVirtual = alumnoId !== undefined && !copiaGuardada.current;
+    const clave = claveActual.current;
     ultimo.current = despues;
     fijar(despues, alumnoId !== undefined ? true : undefined);
     if (!(await persistir(despues))) {
-      // El servidor no lo aceptó: la pantalla vuelve a lo que sí está guardado
-      ultimo.current = antes;
-      fijar(antes, alumnoId !== undefined ? !eraVirtual : undefined);
+      // Se cambió de estudiante mientras se guardaba: la pantalla ya es de otro tablero y no se toca
+      if (claveActual.current !== clave) return;
+      // El servidor no lo aceptó: la pantalla vuelve a lo último que sí está guardado (si hubo otro cambio después, ese
+      // viaja con su propio guardado y se resuelve solo)
+      if (ultimo.current === despues) {
+        const vuelta = guardado.current ?? antes;
+        ultimo.current = vuelta;
+        fijar(vuelta, alumnoId !== undefined ? copiaGuardada.current : undefined);
+      }
       setAviso('');
       return;
     }
+    if (claveActual.current !== clave) return;
     setDeshacer(() => async () => {
       // Deshacer ese primer cambio es volver a no tener copia, no guardar una copia idéntica a la plantilla:
       // así el niño sigue recibiendo las mejoras de la plantilla.
@@ -140,7 +187,14 @@ export const EditorTablero: React.FC = () => {
           return;
         }
         copiaGuardada.current = false;
-      } else if (!(await persistir(antes))) {
+      } else {
+        // Los audios generados después de ese cambio se conservan: deshacer no los pierde
+        const objetivo = conservarAudios(antes, ultimo.current ?? antes);
+        if (!(await persistir(objetivo))) return;
+        ultimo.current = objetivo;
+        fijar(objetivo, undefined);
+        setAviso('Cambio deshecho.');
+        setDeshacer(null);
         return;
       }
       ultimo.current = antes;
@@ -180,26 +234,32 @@ export const EditorTablero: React.FC = () => {
   const dibujo = (celda: CeldaTablero) => pictogramas?.find((p) => p.id === celda.pictogramaId);
 
   /** Guarda el audio recién generado en la celda, si ella sigue diciendo lo mismo (la docente pudo cambiarla mientras tanto). */
-  const guardarAudio = async (tableroId: string, celdaId: string, texto: string, url: string) => {
+  const guardarAudio = async (clave: string, tableroId: string, celdaId: string, texto: string, url: string): Promise<boolean> => {
+    // Si mientras se generaba se pasó a otro estudiante, el audio no se escribe en el tablero equivocado
+    if (claveActual.current !== clave) return false;
     const antes = ultimo.current;
     const celda = antes && tablerosDelConjunto(antes).find((t) => t.id === tableroId)?.celdas.find((c) => c.id === celdaId);
-    if (!antes || !celda || textoHablado(celda) !== texto) return;
+    if (!antes || !celda || textoHablado(celda) !== texto) return true;
     const despues = actualizarCelda(antes, tableroId, celdaId, { audioUrl: url, audioTexto: texto });
     ultimo.current = despues;
     fijar(despues, alumnoId !== undefined ? true : undefined);
     await persistir(despues);
+    return true;
   };
 
   /**
    * Genera con la voz del proyecto el audio de lo que dice una celda. Si no se puede (sin sesión con el servidor, sin
    * internet…), la celda sigue funcionando con la voz del navegador y se le dice a la docente. Devuelve si salió bien.
    */
-  const generarAudioDe = async (tableroId: string, celda: CeldaTablero): Promise<boolean> => {
+  const generarAudioDe = async (tableroId: string, celda: CeldaTablero, clave = claveActual.current): Promise<boolean> => {
     const texto = textoHablado(celda);
     setAvisoAudio(`Generando el audio de «${texto}»…`);
     try {
       const audio = await generarAudio(texto);
-      await guardarAudio(tableroId, celda.id, texto, audio.url);
+      if (!(await guardarAudio(clave, tableroId, celda.id, texto, audio.url))) {
+        setAvisoAudio(`Cambiaste de estudiante antes de que terminara: el audio de «${texto}» no se guardó. Vuelve a generar los audios que faltan.`);
+        return false;
+      }
       setAvisoAudio(audio.respaldo ? `Audio de «${texto}» listo, con la voz de respaldo del servidor.` : `Audio de «${texto}» listo.`);
       return true;
     } catch (error) {
@@ -213,13 +273,14 @@ export const EditorTablero: React.FC = () => {
     const conjunto = ultimo.current;
     if (!conjunto || generando) return;
     setGenerando(true);
-    const pendientes = tablerosDelConjunto(conjunto).flatMap((t) => t.celdas.filter((c) => necesitaAudio(c, dibujo(c))).map((c) => ({ tableroId: t.id, celda: c })));
+    const clave = claveActual.current;
+    const porGenerar = tablerosDelConjunto(conjunto).flatMap((t) => t.celdas.filter((c) => necesitaAudio(c, dibujo(c))).map((c) => ({ tableroId: t.id, celda: c })));
     let hechas = 0;
-    for (const { tableroId, celda } of pendientes) {
-      if (!(await generarAudioDe(tableroId, celda))) break;
+    for (const { tableroId, celda } of porGenerar) {
+      if (claveActual.current !== clave || !(await generarAudioDe(tableroId, celda, clave))) break;
       hechas += 1;
     }
-    if (hechas === pendientes.length && hechas > 0) setAvisoAudio(`${hechas === 1 ? 'Se generó 1 audio' : `Se generaron ${hechas} audios`}.`);
+    if (hechas === porGenerar.length && hechas > 0) setAvisoAudio(`${hechas === 1 ? 'Se generó 1 audio' : `Se generaron ${hechas} audios`}.`);
     setGenerando(false);
   };
 
@@ -352,7 +413,7 @@ export const EditorTablero: React.FC = () => {
         copiaPropia={copiaPropia}
         hayDeshacer={Boolean(deshacer)}
         alCambiarDestino={cambiarDestino}
-        alRestablecerNino={() => void restablecer()}
+        alRestablecerNino={() => setConfirmandoRestablecer(true)}
         alCategorias={() => setDialogo({ tipo: 'categorias' })}
         alDeshacer={() => void deshacer?.()}
         faltanAudios={faltanAudios}
@@ -417,6 +478,26 @@ export const EditorTablero: React.FC = () => {
       </Hoja>
 
       <Creditos className="text-xs text-secondary" />
+
+      <Modal isOpen={confirmandoRestablecer} onClose={() => setConfirmandoRestablecer(false)} title="Volver a la plantilla" size="sm">
+        <p className="text-sm text-primary">
+          El tablero propio de {nombreAlumno || 'este estudiante'} se reemplaza por la plantilla general. Podrás recuperarlo con «Deshacer» mientras no hagas otro cambio.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-3">
+          <Button variant="ghost" data-autofoco onClick={() => setConfirmandoRestablecer(false)}>
+            Cancelar
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirmandoRestablecer(false);
+              void restablecer();
+            }}
+          >
+            Volver a la plantilla
+          </Button>
+        </div>
+      </Modal>
 
       {dialogo?.tipo === 'categorias' && <DialogoCategorias categorias={categorias} uso={uso} alCambiar={cambiarCategorias} alCerrar={() => setDialogo(null)} />}
 

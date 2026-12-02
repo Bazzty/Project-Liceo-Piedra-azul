@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Plus, Search, Wand2 } from 'lucide-react';
-import { actualizarCuento, crearCuento, useNiveles } from '@/api';
+import { enviarCuento, guardarCuento, useNiveles } from '@/api';
+import { ErrorDeServidor } from '@/api/servidor';
+import { SelectorDeTemas } from '@/features/docente/components/SelectorDeTemas';
 import { Hoja } from '@/features/docente/components/Hoja';
 import { resolverImagenes } from '@/features/docente/components/resolverImagenes';
 import { PalabraConDibujo } from '@/features/docente/components/PalabraConDibujo';
-import { idUnico } from '@/shared/idUnico';
 import { Button } from '@/shared/ui';
 import type { Cuento } from '@/types';
 
@@ -18,7 +19,7 @@ const palabrasDe = (texto: string) =>
 
 interface Props {
   alCrear: (cuentoId: string) => void;
-  /** Una actividad propia ya creada: el formulario se abre precargado y al guardar la actualiza. */
+  /** Una actividad propia que sigue en borrador en el servidor: el formulario se abre precargado y al guardar la actualiza. */
   cuento?: Cuento;
   alCerrar?: () => void;
 }
@@ -30,6 +31,7 @@ const dibujosDe = (c?: Cuento): Dibujos => Object.fromEntries((c?.paginas ?? [])
 /**
  * Crear (o editar) una actividad propia: la docente escribe palabras, la app busca sus dibujos y de ahí salen solos los
  * juegos (escuchar, leer, sonido inicial, memoria). Cada dibujo se puede cambiar, quitar o reemplazar por una foto.
+ * Se guarda en el servidor como borrador y pasa por la misma revisión que un cuento: los niños la ven solo ya aprobada.
  */
 export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) => {
   const niveles = useNiveles();
@@ -41,6 +43,12 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
   /** Dibujo de cada palabra ya buscada; se conserva al cambiar el texto para no volver a buscar todo. */
   const [dibujos, setDibujos] = useState<Dibujos | null>(cuento ? dibujosDe(cuento) : null);
   const [buscando, setBuscando] = useState(false);
+  const [temaIds, setTemaIds] = useState<string[]>((cuento?.temas ?? []).map((t) => t.id));
+  // Qué botón está guardando (null = ninguno). El ref bloquea el doble clic antes de que React deshabilite los botones.
+  const [guardando, setGuardando] = useState<'borrador' | 'en_revision' | null>(null);
+  const guardandoRef = useRef(false);
+  // Id en el servidor: si el envío falla tras guardar, el reintento edita la misma actividad en vez de crear otra.
+  const idEnServidor = useRef<string | null>(cuento?.origen === 'servidor' ? (cuento.id ?? null) : null);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
 
@@ -73,45 +81,53 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
   const limpiar = () => {
     setTitulo('');
     setTexto('');
+    setTemaIds([]);
     setDibujos(null);
     setAbierto(false);
     alCerrar?.();
   };
 
-  const guardar = async () => {
+  const guardar = async (destino: 'borrador' | 'en_revision') => {
+    if (guardandoRef.current) return;
     setError('');
     if (!titulo.trim()) return setError('Ponle un nombre a la actividad.');
     if (motivoSinGuardar) return setError(motivoSinGuardar);
-    const paginas = conImagen.map((p, i) => ({
-      numeroPagina: i + 1,
-      textoCompleto: p,
-      palabras: [{ texto: p, pictogramaUrl: dibujos?.[p] }],
-    }));
-    const portadaUrl = dibujos?.[conImagen[0]];
     let id: string;
-    if (cuento?.id) {
-      // Mismo id, origen, estado y fecha de creación: solo cambia lo que la docente editó
-      id = cuento.id;
-      await actualizarCuento(id, { nivelId: nivel, titulo: titulo.trim(), portadaUrl, paginas, fechaCambio: new Date().toISOString() });
-      setAviso(`«${titulo.trim()}» se actualizó.`);
-    } else {
-      id = `actividad-propia-${idUnico().slice(0, 8)}`;
-      await crearCuento({
-        id,
-        nivelId: nivel,
-        titulo: titulo.trim(),
-        descripcion: 'Actividad creada por la docente',
-        portadaUrl,
-        // Material de su propio curso: no pasa por revisión porque no se comparte con otros cursos
-        estado: 'publicado',
-        // Sigue solo en este navegador: la sincronización con el servidor nunca la toca
-        origen: 'local',
-        fechaCreacion: new Date().toISOString(),
-        paginas,
-      });
-      setAviso(`«${titulo.trim()}» está lista. Ya puedes asignarla.`);
+    guardandoRef.current = true;
+    setGuardando(destino);
+    try {
+      const paginas = conImagen.map((p, i) => ({
+        numeroPagina: i + 1,
+        textoCompleto: p,
+        palabras: [{ texto: p, pictogramaUrl: dibujos?.[p] }],
+      }));
+      const portadaUrl = dibujos?.[conImagen[0]];
+      const guardada = await guardarCuento(
+        { nivelId: nivel, titulo: titulo.trim(), descripcion: 'Actividad creada por la docente', paginas, portadaUrl, tipo: 'actividad', temaIds },
+        idEnServidor.current ?? undefined,
+      );
+      if (!guardada.id) throw new Error('El servidor no devolvió la actividad.');
+      id = guardada.id;
+      idEnServidor.current = id;
+      if (destino === 'en_revision') await enviarCuento(id);
+      setAviso(
+        destino === 'en_revision'
+          ? `«${titulo.trim()}» se envió a revisión. Cuando otra docente la apruebe podrás asignarla como tarea.`
+          : `«${titulo.trim()}» se guardó como borrador. Envíala a revisión cuando esté lista: solo una actividad aprobada se puede asignar.`,
+      );
+    } catch (e) {
+      setError(
+        e instanceof ErrorDeServidor
+          ? `${e.message} Tu actividad sigue aquí: intenta de nuevo.`
+          : 'No se pudo guardar la actividad. Tu actividad sigue aquí: intenta de nuevo.',
+      );
+      return;
+    } finally {
+      guardandoRef.current = false;
+      setGuardando(null);
     }
-    setTimeout(() => setAviso(''), 5000);
+    setTimeout(() => setAviso(''), 6000);
+    idEnServidor.current = null;
     limpiar();
     alCrear(id);
   };
@@ -155,6 +171,8 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
             </div>
           </div>
 
+          <SelectorDeTemas value={temaIds} onChange={setTemaIds} conocidos={cuento?.temas} idBase="act-tema" disabled={guardando !== null} />
+
           <div className="flex flex-col gap-1.5">
             <label htmlFor="act-palabras" className="text-sm font-semibold text-primary">Palabras (de {MIN_CON_IMAGEN} a {MAXIMO_PALABRAS}, una por línea o separadas por coma)</label>
             <textarea
@@ -189,7 +207,7 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
                 </p>
               )}
               <p className="mt-2 text-xs text-secondary">
-                Con estas {conImagen.length} palabras se arman juegos de escuchar y elegir, leer, sonido inicial y memoria. Es material de tu curso: no pasa por revisión.
+                Con estas {conImagen.length} palabras se arman juegos de escuchar y elegir, leer, sonido inicial y memoria. Antes de que los niños la vean, otra docente la revisa.
               </p>
             </div>
           )}
@@ -199,8 +217,24 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
           )}
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="ghost" size="md" onClick={limpiar}>Cancelar</Button>
-            <Button size="md" onClick={guardar} disabled={!!motivoSinGuardar} aria-describedby={motivoSinGuardar ? 'act-motivo' : undefined}>
-              {edita ? 'Guardar cambios' : 'Guardar actividad'}
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => void guardar('borrador')}
+              disabled={!!motivoSinGuardar || guardando !== null}
+              loading={guardando === 'borrador'}
+              aria-describedby={motivoSinGuardar ? 'act-motivo' : undefined}
+            >
+              Guardar borrador
+            </Button>
+            <Button
+              size="md"
+              onClick={() => void guardar('en_revision')}
+              disabled={!!motivoSinGuardar || guardando !== null}
+              loading={guardando === 'en_revision'}
+              aria-describedby={motivoSinGuardar ? 'act-motivo' : undefined}
+            >
+              Enviar a revisión
             </Button>
           </div>
         </div>

@@ -22,10 +22,10 @@ describe('docenteServidor', () => {
   });
 
   it('generarCodigo pide el código del estudiante con el token de la docente', async () => {
-    const pedir = responder({ codigo: '48213' });
+    const pedir = responder({ codigo: '482130' });
     vi.stubGlobal('fetch', pedir);
 
-    await expect(generarCodigo('est-1')).resolves.toBe('48213');
+    await expect(generarCodigo('est-1')).resolves.toBe('482130');
 
     const [url, opciones] = pedir.mock.calls[0];
     expect(url).toBe('/api/v1/estudiantes/est-1/codigo');

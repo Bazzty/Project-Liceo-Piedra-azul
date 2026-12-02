@@ -9,19 +9,27 @@ use App\Models\SesionAula;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\TransientToken;
 
 /**
- * Entrada del niño con el código de su tarjeta (5 dígitos), sin cuenta ni contraseña.
+ * Entrada del niño con el código de su tarjeta (6 dígitos), sin cuenta ni contraseña.
  *
  * El código identifica al niño, así que un intento fallido no se puede atribuir a ningún niño en concreto:
  * `intentos_fallidos` y `bloqueado_hasta` solo se LEEN aquí (la docente puede bloquear a un niño). El freno
- * real contra adivinar códigos es el límite `alumno-login` (10 por minuto por IP).
+ * real contra adivinar códigos son el límite `alumno-login` (por IP) y el tope global de fallos (300 por hora, sin importar la IP).
  */
 class AlumnoAccesoController extends Controller
 {
     private const HORAS_TOKEN = 8;
+
+    /** Tope global de intentos fallidos (sin importar la IP) por ventana; con 6 dígitos hay 1.000.000 códigos posibles. */
+    public const CLAVE_FALLOS = 'alumno-login:fallos-globales';
+
+    public const MAX_FALLOS = 300;
+
+    public const VENTANA_FALLOS = 3600;
 
     public function login(Request $request): JsonResponse
     {
@@ -29,7 +37,13 @@ class AlumnoAccesoController extends Controller
             return response()->json(['message' => 'El ingreso con código no está disponible por ahora.'], 503);
         }
 
-        $datos = $request->validate(['codigo' => ['required', 'string', 'regex:/^\d{5}$/']], [
+        if (RateLimiter::tooManyAttempts(self::CLAVE_FALLOS, self::MAX_FALLOS)) {
+            $segundos = RateLimiter::availableIn(self::CLAVE_FALLOS);
+
+            return response()->json(['message' => 'Hay demasiados intentos. Intenta más tarde.', 'segundos' => $segundos], 429, ['Retry-After' => $segundos]);
+        }
+
+        $datos = $request->validate(['codigo' => ['required', 'string', 'regex:/^\d{6}$/']], [
             'codigo.required' => 'Escribe el código de tu tarjeta.',
             'codigo.regex' => 'El código no es válido.',
         ]);
@@ -38,6 +52,8 @@ class AlumnoAccesoController extends Controller
 
         // Mismo mensaje si no existe o está dado de baja: no se revela cuál fue.
         if (! $alumno || ! $alumno->activo) {
+            RateLimiter::hit(self::CLAVE_FALLOS, self::VENTANA_FALLOS);
+
             return response()->json(['message' => 'No pudimos entrar con ese código.'], 422);
         }
 

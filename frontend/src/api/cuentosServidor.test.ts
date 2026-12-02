@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db/db';
 import type { Cuento, Nivel } from '@/types';
-import { aCuentoLocal, copiarCuentos, esCuentoLocal, esCuentoPorSubir, sincronizarCuentosPublicados, subirCuentoLocal } from './cuentosServidor';
+import { aCuentoLocal, copiarCuentos, descartarCopiaLocal, esCuentoLocal, esCuentoPorSubir, sincronizarCuentosPublicados, subirCuentoLocal, tipoDe } from './cuentosServidor';
 import type { CuentoDelServidor } from './servidor';
 
 const publicados = vi.hoisted(() => ({ falla: false, lista: [] as unknown[] }));
@@ -157,12 +157,51 @@ describe('esCuentoLocal', () => {
     expect(esCuentoLocal({ estado: 'borrador', origen: 'servidor' })).toBe(false);
   });
 
-  it('solo los cuentos viejos del navegador (sin origen, sin publicar) se pueden subir', () => {
+  it('se pueden subir los cuentos viejos del navegador (sin origen, sin publicar) y las actividades propias (origen local)', () => {
     expect(esCuentoPorSubir({ estado: 'borrador' })).toBe(true);
     expect(esCuentoPorSubir({ estado: 'en_revision' })).toBe(true);
     expect(esCuentoPorSubir({ estado: 'publicado' })).toBe(false);
-    expect(esCuentoPorSubir({ estado: 'borrador', origen: 'local' })).toBe(false);
+    expect(esCuentoPorSubir({ estado: 'borrador', origen: 'local' })).toBe(true);
+    expect(esCuentoPorSubir({ estado: 'publicado', origen: 'local' })).toBe(true);
     expect(esCuentoPorSubir({ estado: 'borrador', origen: 'servidor' })).toBe(false);
+  });
+
+  it('una actividad propia de antes es una actividad aunque no traiga el tipo', () => {
+    expect(tipoDe({ origen: 'local' })).toBe('actividad');
+    expect(tipoDe({ origen: 'servidor', tipo: 'actividad' })).toBe('actividad');
+    expect(tipoDe({})).toBe('cuento');
+  });
+
+  it('subir una actividad propia «publicada» solo aquí la deja como borrador de tipo actividad y no la envía', async () => {
+    const propia = local('actividad-propia-1', { estado: 'publicado', origen: 'local', titulo: 'Granja' });
+    await db.cuentos.put(propia);
+    servidor.crearCuentoEnServidor.mockResolvedValue(delServidor('01ACT', { estado: 'borrador', tipo: 'actividad', titulo: 'Granja' }));
+    servidor.enviarCuentoARevision.mockClear();
+
+    const { cuento } = await subirCuentoLocal(propia);
+
+    expect(servidor.crearCuentoEnServidor).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'actividad', titulo: 'Granja' }));
+    expect(servidor.enviarCuentoARevision).not.toHaveBeenCalled();
+    expect(cuento).toMatchObject({ id: '01ACT', origen: 'servidor', estado: 'borrador', tipo: 'actividad' });
+    expect(await db.cuentos.get('actividad-propia-1')).toBeUndefined();
+  });
+
+  it('descartarCopiaLocal borra la copia del navegador pero nunca una del servidor', async () => {
+    await db.cuentos.put(local('viejo', { estado: 'borrador' }));
+    await db.cuentos.put(local('01SRV', { estado: 'borrador', origen: 'servidor' }));
+
+    await descartarCopiaLocal('viejo');
+    await descartarCopiaLocal('01SRV');
+    await descartarCopiaLocal('no-existe');
+
+    expect(await db.cuentos.get('viejo')).toBeUndefined();
+    expect(await db.cuentos.get('01SRV')).toBeDefined();
+  });
+
+  it('copiar cuentos del servidor conserva el tipo y los temas', async () => {
+    await copiarCuentos([delServidor('01T', { tipo: 'actividad', temas: [{ id: 'tm1', nombre: 'Animales' }] })], false);
+
+    expect(await db.cuentos.get('01T')).toMatchObject({ tipo: 'actividad', temas: [{ id: 'tm1', nombre: 'Animales' }] });
   });
 
   it('subir un cuento en revisión lo crea en el servidor, lo reenvía y borra la copia vieja', async () => {

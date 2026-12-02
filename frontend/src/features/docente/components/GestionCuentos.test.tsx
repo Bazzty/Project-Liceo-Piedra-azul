@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -234,14 +234,20 @@ describe('GestionCuentos: cuentos del servidor y revisión', () => {
     await waitFor(() => expect(reabrirEdicion).toHaveBeenCalledWith('srv-p'));
   });
 
-  it('una actividad local se sigue pudiendo eliminar en este navegador', () => {
+  it('una actividad local se puede eliminar o subir al servidor desde este navegador', async () => {
     sesion('ana', false);
+    subirCuentoLocal.mockReset().mockResolvedValue({ cuento: {} });
     lista.cuentos = [{ ...cuento, id: 'act-1', estado: 'publicado', origen: 'local' }];
     renderGestion();
 
     expect(screen.getByRole('button', { name: 'Eliminar El oso' })).toBeInTheDocument();
     expect(screen.queryByText('Incluido en la app')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Subir/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Solo en este navegador')).toBeInTheDocument();
+    expect(screen.getByText(/Hay 1 actividad solo en este navegador/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Subir El oso al servidor' }));
+
+    await waitFor(() => expect(subirCuentoLocal).toHaveBeenCalledWith(expect.objectContaining({ id: 'act-1', origen: 'local' })));
   });
 
   it('los cuentos viejos del navegador se marcan y se suben todos con un botón', async () => {
@@ -310,5 +316,84 @@ describe('GestionCuentos: palabras desde la ficha del estudiante', () => {
 
     expect(screen.queryByLabelText('Palabras para practicar (opcional)')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Nuevo cuento/ })).toBeInTheDocument();
+  });
+});
+
+describe('GestionCuentos: búsqueda y filtros', () => {
+  const animales = { id: 't-animales', nombre: 'Animales' };
+  const familia = { id: 't-familia', nombre: 'Familia' };
+  const palabra = (texto: string) => ({ texto });
+  const conTexto = (frase: string) => [{ numeroPagina: 1, textoCompleto: frase, palabras: frase.split(' ').map(palabra) }];
+
+  const titulosEnLaTabla = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((fila) => within(fila).getAllByRole('cell')[0].querySelector('p')?.textContent);
+
+  beforeEach(() => {
+    sesion('ana', true);
+    lista.cuentos = [
+      delServidor({ id: 's1', titulo: 'El gato Misi', estado: 'publicado', temas: [animales], paginas: conTexto('Misi come pescado') }),
+      delServidor({ id: 's2', titulo: 'Mamá y yo', estado: 'borrador', temas: [familia], autor: { id: 'bea', nombre: 'Béa Núñez' }, paginas: conTexto('Mamá sonríe') }),
+      delServidor({ id: 's3', titulo: 'Animales de la granja', estado: 'en_revision', tipo: 'actividad', temas: [animales], autor: { id: 'bea', nombre: 'Béa Núñez' }, paginas: conTexto('vaca') }),
+    ];
+  });
+
+  it('busca por título sin importar mayúsculas ni tildes', async () => {
+    renderGestion();
+    expect(titulosEnLaTabla()).toHaveLength(3);
+
+    await userEvent.type(screen.getByLabelText('Buscar cuentos y actividades'), 'MAMA');
+
+    expect(titulosEnLaTabla()).toEqual(['Mamá y yo']);
+  });
+
+  it('busca por nombre de la autora y por el texto de las páginas', async () => {
+    renderGestion();
+    const caja = screen.getByLabelText('Buscar cuentos y actividades');
+
+    await userEvent.type(caja, 'bea nunez');
+    expect(titulosEnLaTabla()).toHaveLength(2);
+
+    await userEvent.clear(caja);
+    await userEvent.type(caja, 'pescado');
+    expect(titulosEnLaTabla()).toEqual(['El gato Misi']);
+  });
+
+  it('filtra por tema y por tipo, y los combina con el estado', async () => {
+    renderGestion();
+
+    await userEvent.selectOptions(screen.getByLabelText('Tema'), 'Animales');
+    // Primero lo que espera revisión, luego lo validado
+    expect(titulosEnLaTabla()).toEqual(['Animales de la granja', 'El gato Misi']);
+
+    await userEvent.selectOptions(screen.getByLabelText('Tipo'), 'actividad');
+    expect(titulosEnLaTabla()).toEqual(['Animales de la granja']);
+
+    await userEvent.selectOptions(screen.getByLabelText('Tipo'), 'todos');
+    await userEvent.click(screen.getByRole('tab', { name: /^Validado/ }));
+    expect(titulosEnLaTabla()).toEqual(['El gato Misi']);
+    // Las cuentas de cada estado respetan la búsqueda
+    expect(screen.getByRole('tab', { name: /^Todos · 2/ })).toBeInTheDocument();
+  });
+
+  it('avisa cuando nada coincide', async () => {
+    renderGestion();
+
+    await userEvent.type(screen.getByLabelText('Buscar cuentos y actividades'), 'zzzz');
+
+    expect(screen.getByText('Ningún cuento ni actividad coincide con la búsqueda.')).toBeInTheDocument();
+  });
+
+  it('la misma búsqueda filtra la bandeja de revisión', async () => {
+    renderGestion();
+    expect(screen.getByRole('region', { name: 'Bandeja de revisión' })).toHaveTextContent('Animales de la granja');
+
+    await userEvent.type(screen.getByLabelText('Buscar cuentos y actividades'), 'gato');
+
+    const bandeja = screen.getByRole('region', { name: 'Bandeja de revisión' });
+    expect(bandeja).not.toHaveTextContent('Animales de la granja');
+    expect(bandeja).toHaveTextContent('Ningún cuento en revisión coincide con la búsqueda.');
   });
 });

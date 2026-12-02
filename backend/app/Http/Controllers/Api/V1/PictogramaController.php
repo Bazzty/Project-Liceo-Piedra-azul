@@ -42,7 +42,7 @@ class PictogramaController extends Controller
         $datos = $request->validate([
             'palabra' => ['required', 'string', 'max:80'],
             'categoria' => ['required', 'string', Rule::exists('categorias_pictograma', 'clave')],
-            'imagen' => ['required', 'string', 'max:300000', 'regex:'.UrlsPermitidas::IMAGEN],
+            'imagen' => ['required', 'string', 'max:150000', 'regex:'.UrlsPermitidas::IMAGEN],
             'alt_text' => ['required', 'string', 'max:200'],
             'origen' => ['required', Rule::in(['propio', 'foto', 'arasaac'])],
             'arasaac_id' => [Rule::requiredIf($request->input('origen') === 'arasaac'), Rule::prohibitedIf($request->input('origen') !== 'arasaac'), 'integer', 'min:1', Rule::unique('pictogramas', 'arasaac_id')],

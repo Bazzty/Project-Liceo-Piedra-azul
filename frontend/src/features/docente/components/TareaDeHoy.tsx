@@ -11,7 +11,9 @@ export const TareaDeHoy: React.FC = () => {
   const { data: tareas } = useTareasDelCurso(cursoId);
   if (!tareas) return null;
 
-  const hoy = new Date().toISOString().slice(0, 10);
+  // Fecha local (no UTC): de tarde-noche en Chile `toISOString` ya marcaría mañana.
+  const ahora = new Date();
+  const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
   const tarea = [...tareas].filter((t) => !t.limite || t.limite >= hoy).sort((x, y) => y.creada_at.localeCompare(x.creada_at))[0];
   if (!tarea) return null;
 

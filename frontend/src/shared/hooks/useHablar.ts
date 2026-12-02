@@ -25,13 +25,16 @@ export const callar = () => {
  * Dice algo en voz alta con la voz del osito. Busca primero la grabación: la de la `clave` si se indica
  * (ver audiosInterfaz.ts) y, si no, la que tenga ese mismo texto (una palabra, un número, el nombre de un
  * sticker…; ver audiosPorTexto.json). Solo si no hay ninguna, lee el texto con la voz del navegador.
+ * Versión sin hook, para quien no es un componente (por ejemplo, el store de sesión).
  */
-export const useHablar = () =>
-  useCallback((texto: string, clave?: ClaveAudio) => {
-    if (typeof window === 'undefined' || !useAjustesStore.getState().sonido) return;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+export const decir = (texto: string, clave?: ClaveAudio) => {
+  if (typeof window === 'undefined' || !useAjustesStore.getState().sonido) return;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
-    const url = (clave ? AUDIOS_INTERFAZ[clave] : undefined) ?? audioDeTexto(texto);
-    if (url) usePlayerStore.getState().playAudio(url, { alFallar: () => hablarConVozDelNavegador(texto) });
-    else hablarConVozDelNavegador(texto);
-  }, []);
+  const url = (clave ? AUDIOS_INTERFAZ[clave] : undefined) ?? audioDeTexto(texto);
+  if (url) usePlayerStore.getState().playAudio(url, { alFallar: () => hablarConVozDelNavegador(texto) });
+  else hablarConVozDelNavegador(texto);
+};
+
+/** Lo mismo que `decir`, como hook estable para los componentes. */
+export const useHablar = () => useCallback((texto: string, clave?: ClaveAudio) => decir(texto, clave), []);

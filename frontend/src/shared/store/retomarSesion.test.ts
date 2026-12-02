@@ -49,3 +49,22 @@ describe('retomar la sesión del panel al recargar', () => {
     expect(sessionStorage.getItem(CLAVE_TOKEN)).toBe('tok');
   });
 });
+
+describe('logout con un niño activo', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('cierra también su ingreso en el servidor (POST /alumno/salir con su token) y borra su sesión guardada', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(respuesta(204)));
+    vi.stubGlobal('fetch', fetchMock);
+    localStorage.setItem('alumno.sesion', JSON.stringify({ token: 'tok-nino', ingresoId: 'i', estudianteId: 'est-1', lugar: 'aula' }));
+    useAuthStore.setState({ activeStudentId: 'est-1', alumnoToken: 'tok-nino' });
+
+    useAuthStore.getState().logout();
+
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some((c) => (c as unknown as [string])[0].endsWith('/alumno/salir'))).toBe(true));
+    const llamada = fetchMock.mock.calls.find((c) => (c as unknown as [string])[0].endsWith('/alumno/salir')) as unknown as [string, { headers: { Authorization: string } }];
+    expect(llamada[1].headers.Authorization).toBe('Bearer tok-nino');
+    expect(localStorage.getItem('alumno.sesion')).toBeNull();
+    expect(useAuthStore.getState().activeStudentId).toBeNull();
+  });
+});
