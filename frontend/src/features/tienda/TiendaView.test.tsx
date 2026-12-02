@@ -12,7 +12,16 @@ const datos = vi.hoisted(() => ({
   alumno: { id: 'ana', nombre: 'Ana' } as Alumno,
   progresos: [] as Progreso[],
   actualizar: vi.fn(),
+  guardarOsito: vi.fn(),
+  hablar: vi.fn(),
 }));
+
+vi.mock('@/api/alumno', async (original) => ({
+  ...(await original<typeof import('@/api/alumno')>()),
+  guardarOsito: (...args: unknown[]) => datos.guardarOsito(...args),
+}));
+
+vi.mock('@/shared/hooks/useHablar', () => ({ useHablar: () => datos.hablar }));
 
 // Sin base local: 4 cuentos leídos = 12 monedas.
 vi.mock('@/api', async (original) => ({
@@ -41,8 +50,10 @@ describe('TiendaView', () => {
     datos.alumno = { id: 'ana', nombre: 'Ana' } as Alumno;
     datos.progresos = ['c1', 'c2', 'c3', 'c4'].map((cuentoId) => ({ alumnoId: 'ana', cuentoId, completado: true, fechaUltimoAcceso: '' }));
     datos.actualizar.mockClear();
+    datos.guardarOsito.mockReset().mockResolvedValue(true);
+    datos.hablar.mockClear();
     useTareasDelServidor.setState({ porAlumno: {} });
-    useAuthStore.setState({ activeStudentId: 'ana', role: 'estudiante', sessionType: 'casa', supervision: false });
+    useAuthStore.setState({ activeStudentId: 'ana', role: 'estudiante', sessionType: 'casa', supervision: false, alumnoToken: 'tok-ana' });
   });
 
   it('muestra las monedas ganadas y compra un color, que queda puesto en el osito', async () => {
@@ -52,6 +63,18 @@ describe('TiendaView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Comprar Café por 10 monedas' }));
 
     expect(datos.actualizar).toHaveBeenCalledWith('ana', { osito: { look: { color: 'cafe' }, compradas: ['color-cafe'] } });
+    expect(datos.guardarOsito).toHaveBeenCalledWith('tok-ana', { look: { color: 'cafe' }, compradas: ['color-cafe'] });
+  });
+
+  it('si el servidor no guarda la compra, la devuelve a como estaba y avisa con voz', async () => {
+    datos.guardarOsito.mockResolvedValue(false);
+    renderTienda();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comprar Café por 10 monedas' }));
+
+    await vi.waitFor(() => expect(datos.actualizar).toHaveBeenCalledTimes(2));
+    expect(datos.actualizar).toHaveBeenLastCalledWith('ana', { osito: { look: { color: 'celeste' }, compradas: [] } });
+    expect(datos.hablar).toHaveBeenCalledWith('No pude guardar. Intenta otra vez.');
   });
 
   it('si no le alcanza, no compra: solo le dice cuánto le falta', async () => {

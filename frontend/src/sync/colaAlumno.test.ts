@@ -43,6 +43,26 @@ describe('encolar', () => {
     expect(await db.pendientes.count()).toBe(0);
   });
 
+  it('sin ingreso en la sesión solo encola el progreso: lo demás no se guarda (el servidor lo rechazaría)', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fetchFalso.mockImplementation(() => json(503, {}));
+    useAuthStore.setState({ alumnoToken: 'tok-mem', activeStudentId: 'est-1', ingresoId: null, supervision: false });
+
+    expect(await encolar({ tipo: 'lectura', estudianteId: 'est-1', payload: { id: 'L1' } })).toBe(false);
+    expect(await encolar({ tipo: 'juego', estudianteId: 'est-1', payload: { id: 'J1' } })).toBe(false);
+    expect(await encolar({ tipo: 'calma', estudianteId: 'est-1', payload: { id: 'C1' } })).toBe(false);
+    expect(await encolar({ tipo: 'tablero', estudianteId: 'est-1', payload: { id: 'T1' } })).toBe(false);
+    expect(await encolar({ tipo: 'progreso', estudianteId: 'est-1', payload: { cuento: 'c1' } })).toBe(true);
+    await enviarPendientes();
+
+    const guardados = await db.pendientes.toArray();
+    expect(guardados.map((p) => p.tipo)).toEqual(['progreso']);
+    expect(guardados.some((p) => p.ingresoId === '' || p.payload.ingreso_id === '')).toBe(false);
+    expect(aviso).toHaveBeenCalled();
+    aviso.mockRestore();
+    useAuthStore.setState({ alumnoToken: null, activeStudentId: null, ingresoId: null });
+  });
+
   it('guarda el token y el ingreso, y agrega ingreso_id salvo en el progreso', async () => {
     sesion();
     fetchFalso.mockImplementation(() => json(503, {})); // el envío inmediato falla: lo guardado queda en la cola
@@ -56,6 +76,18 @@ describe('encolar', () => {
 });
 
 describe('enviarPendientes', () => {
+  it('un rechazo por «ingreso no válido» se registra con claridad y se descarta', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await db.pendientes.add(pendiente(1));
+    fetchFalso.mockImplementation(() => ok(0, [{ tipo: 'lectura', id: 'L1', motivo: 'ingreso no válido' }]));
+
+    await enviarPendientes();
+
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('ingreso no válido'), expect.objectContaining({ id: 'L1' }));
+    expect(await db.pendientes.count()).toBe(0);
+    error.mockRestore();
+  });
+
   it('envía agrupado por tipo con el token del niño y borra lo aceptado', async () => {
     await db.pendientes.bulkAdd([
       pendiente(1),

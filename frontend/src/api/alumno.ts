@@ -6,6 +6,8 @@
  * el código del panel. Quien necesite reaccionar a un token vencido se registra con `alVencerLaSesionDelAlumno`.
  */
 
+import type { OsitoDelAlumno } from '@/types';
+
 const BASE = '/api/v1';
 const CLAVE_SESION_ALUMNO = 'alumno.sesion';
 /** Mismo lugar donde `servidor.ts` guarda el token de la docente (solo se lee: la entrada desde el aula lo necesita). */
@@ -75,6 +77,8 @@ export interface EstudianteAlumno {
   tema_visual: string;
   personaje: string | null;
   voz?: string | null;
+  /** Color, ropa y compras del osito (null = aún sin tocar la tienda). */
+  osito?: OsitoDelAlumno | null;
   /** Solo los apoyos activos, como banderas: el niño nunca recibe motivos ni notas. */
   apoyos?: Partial<Record<'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones', boolean>>;
 }
@@ -179,7 +183,7 @@ interface Respuesta<T> {
 }
 
 interface Opciones {
-  metodo?: 'GET' | 'POST';
+  metodo?: 'GET' | 'POST' | 'PUT';
   cuerpo?: object;
   /** Token a usar (el del niño o el de la docente). */
   token?: string | null;
@@ -328,6 +332,12 @@ export async function cerrarSesionAula(sesionId: string): Promise<boolean> {
 }
 
 // --- Con el token del niño ---
+
+/** Guarda el osito del niño en el servidor (para verlo en otra tablet). `false` si no se pudo guardar. */
+export async function guardarOsito(token: string, osito: OsitoDelAlumno): Promise<boolean> {
+  const r = await pedir<unknown>('/alumno/osito', { metodo: 'PUT', cuerpo: osito, token });
+  return r.estado >= 200 && r.estado < 300;
+}
 
 export type ResultadoDeLectura<T> = { ok: true; datos: T } | { ok: false; sinSesion: boolean };
 

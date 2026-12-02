@@ -43,6 +43,25 @@ it('superado el tope global, el ingreso responde 429 aunque cambie la IP y aunqu
         ->assertStatus(429)->assertHeader('Retry-After');
 });
 
+it('superado el tope global, una IP con un ingreso correcto reciente sigue entrando', function () {
+    [$docente, , $alumno] = actEscenario();
+    actComoDocente($this, $docente);
+    $codigo = $this->postJson("/api/v1/estudiantes/{$alumno->id}/codigo")->assertOk()->json('codigo');
+    app('auth')->forgetGuards();
+    $this->flushHeaders();
+
+    $conocida = ['REMOTE_ADDR' => '198.51.100.20'];
+    $this->withServerVariables($conocida)->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk();
+
+    for ($i = 0; $i < AlumnoAccesoController::MAX_FALLOS; $i++) {
+        RateLimiter::hit(AlumnoAccesoController::CLAVE_FALLOS, AlumnoAccesoController::VENTANA_FALLOS);
+    }
+
+    $this->withServerVariables($conocida)->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk();
+    $this->withServerVariables($conocida)->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertUnprocessable();
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.99'])->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertStatus(429);
+});
+
 it('los ingresos correctos no gastan el tope global', function () {
     [$docente, , $alumno] = actEscenario();
     actComoDocente($this, $docente);

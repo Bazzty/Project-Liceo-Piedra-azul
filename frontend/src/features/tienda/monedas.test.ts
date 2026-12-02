@@ -8,9 +8,10 @@ const progreso = (cuentoId: string, completado = true, alumnoId = 'ana'): Progre
   completado,
   fechaUltimoAcceso: '2026-11-01T10:00:00.000Z',
 });
-const juegos = (cuentoId: string, fecha = '2026-11-02T10:00:00.000Z', alumnoId = 'ana'): Registro => ({
+const juegos = (cuentoId: string, fecha = '2026-11-02T10:00:00.000Z', alumnoId = 'ana', aciertos = 2): Registro => ({
   alumnoId,
   tipo: 'actividad',
+  aciertos,
   cuentoId,
   detalle: 'Jugó',
   lugar: 'casa',
@@ -26,6 +27,11 @@ describe('calcularMonedas', () => {
   it('repetir el mismo cuento no da monedas otra vez, ni cuentan los cuentos sin terminar', () => {
     const c = calcularMonedas('ana', [progreso('c1'), progreso('c1'), progreso('c2', false)], [juegos('c1'), juegos('c1')], 0, []);
     expect(c.ganadas).toBe(3 + 2);
+  });
+
+  it('los juegos sin ningún acierto propio no dan monedas', () => {
+    const c = calcularMonedas('ana', [], [juegos('c1', undefined, 'ana', 0), juegos('c2', undefined, 'ana', 1)], 0, []);
+    expect(c).toMatchObject({ actividades: 1, ganadas: 2 });
   });
 
   it('solo cuenta lo del niño y descuenta lo que compró', () => {

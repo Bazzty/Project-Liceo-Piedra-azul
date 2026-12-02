@@ -219,6 +219,34 @@ describe('esCuentoLocal', () => {
     expect(await db.cuentos.get('viejo')).toBeUndefined();
   });
 
+  it('al subir pasa el progreso, los registros y lo pendiente al id nuevo del servidor', async () => {
+    const propia = local('actividad-propia-9', { origen: 'local', tipo: 'actividad', titulo: 'Granja' });
+    await db.cuentos.put(propia);
+    await db.progresos.clear();
+    await db.registros.clear();
+    await db.pendientes.clear();
+    await db.progresos.bulkAdd([
+      { alumnoId: 'a1', cuentoId: 'actividad-propia-9', completado: true, fechaUltimoAcceso: '2026-12-01T00:00:00Z' },
+      { alumnoId: 'a1', cuentoId: 'otro', completado: false, fechaUltimoAcceso: '2026-12-01T00:00:00Z' },
+    ]);
+    await db.registros.bulkAdd([
+      { id: 'r1', alumnoId: 'a1', tipo: 'actividad', cuentoId: 'actividad-propia-9', detalle: 'x', lugar: 'casa', fecha: '2026-12-01T00:00:00Z' },
+      { id: 'r2', alumnoId: 'a1', tipo: 'actividad', cuentoId: 'otro', detalle: 'x', lugar: 'casa', fecha: '2026-12-01T00:00:00Z' },
+    ]);
+    await db.pendientes.bulkAdd([
+      { tipo: 'juego', payload: { id: 'J1', cuento: 'actividad-propia-9', aciertos: 1, total: 2 }, token: 't', creado: '2026-12-01T00:00:00Z' },
+      { tipo: 'progreso', payload: { cuento: 'otro' }, token: 't', creado: '2026-12-01T00:00:00Z' },
+    ]);
+    servidor.crearCuentoEnServidor.mockResolvedValue(delServidor('01SUBIDA', { estado: 'borrador', tipo: 'actividad' }));
+
+    await subirCuentoLocal(propia);
+
+    expect((await db.progresos.toArray()).map((p) => p.cuentoId).sort()).toEqual(['01SUBIDA', 'otro']);
+    expect((await db.registros.toArray()).map((r) => r.cuentoId).sort()).toEqual(['01SUBIDA', 'otro']);
+    expect((await db.pendientes.orderBy('id').toArray()).map((p) => p.payload.cuento)).toEqual(['01SUBIDA', 'otro']);
+    expect(await db.cuentos.get('actividad-propia-9')).toBeUndefined();
+  });
+
   it('si el reenvío falla, queda como borrador en el servidor y se avisa', async () => {
     const viejo = local('viejo', { estado: 'en_revision', titulo: 'Mi Mochila' });
     await db.cuentos.put(viejo);

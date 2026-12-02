@@ -234,6 +234,7 @@ class EstudianteController extends Controller
             'tema_visual' => $e->tema_visual,
             'personaje' => $e->personaje,
             'voz' => $e->voz,
+            'osito' => $e->osito,
             'nota_docente' => $e->nota_docente,
             'apoyos' => (object) $apoyos,
             'activo' => $e->activo,

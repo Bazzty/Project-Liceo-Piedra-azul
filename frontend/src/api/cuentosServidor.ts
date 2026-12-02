@@ -188,6 +188,23 @@ export async function descartarCopiaLocal(id: string): Promise<void> {
   if (copia && copia.origen !== 'servidor') await db.cuentos.delete(id);
 }
 
+/**
+ * Borra la copia local de un cuento que se subió y pasa todo lo que lo mencionaba (progresos, registros y lo pendiente
+ * de enviar, cuyo campo `cuento` lleva el id) al id nuevo del servidor, para que el avance de los niños no quede huérfano.
+ * Todo en una sola transacción: o se pasa todo o nada.
+ */
+export async function reasignarCuento(idViejo: string, idNuevo: string): Promise<void> {
+  if (idViejo === idNuevo) return;
+  await db.transaction('rw', [db.cuentos, db.progresos, db.registros, db.pendientes], async () => {
+    await db.cuentos.delete(idViejo);
+    await db.progresos.where('cuentoId').equals(idViejo).modify({ cuentoId: idNuevo });
+    await db.registros.filter((r) => r.cuentoId === idViejo).modify({ cuentoId: idNuevo });
+    await db.pendientes.toCollection().modify((p) => {
+      if (p.payload.cuento === idViejo) p.payload = { ...p.payload, cuento: idNuevo };
+    });
+  });
+}
+
 export type ResultadoDeSubida = { cuento: Cuento; aviso?: string };
 
 /**
@@ -207,7 +224,8 @@ export async function subirCuentoLocal(c: Cuento): Promise<ResultadoDeSubida> {
     // Las actividades propias de antes suben como actividades; un cuento publicado solo en este navegador sube como borrador.
     tipo: tipoDe(c),
   });
-  await db.cuentos.delete(c.id);
+  if (subido.id) await reasignarCuento(c.id, subido.id);
+  else await db.cuentos.delete(c.id);
   if (c.estado !== 'en_revision' || !subido.id) return { cuento: subido };
   try {
     return { cuento: await enviarCuento(subido.id) };

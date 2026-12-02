@@ -33,6 +33,8 @@ export async function guardarEstudianteLocal(e: EstudianteAlumno): Promise<void>
   const apoyos: NonNullable<Alumno['apoyos']> = {};
   for (const [id, activo] of Object.entries(e.apoyos ?? {})) if (activo) apoyos[id as ApoyoId] = { activo: true };
   const cambios = {
+    // Lo guardado en el servidor manda: así otra tablet muestra el mismo osito. Sin osito en el servidor, no se toca el local.
+    ...(e.osito ? { osito: e.osito } : {}),
     nombre: e.nombre,
     apellido: e.inicial_apellido ?? '',
     temaId: e.tema_visual,

@@ -1,18 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, Home, Leaf, Lightbulb, Play, RotateCcw, Star, Volume2 } from 'lucide-react';
+import { BookOpen, Leaf, Lightbulb, Play, Star, Volume2 } from 'lucide-react';
 import { crearRegistro, useCuento, useCuentos, useRegistrosDeAlumno } from '@/api';
 import { ROUTES } from '@/app/routes';
 import { lugarDeLaSesion, useAuthStore } from '@/shared/store/useAuthStore';
 import { palabrasDificiles, resultadosDeRegistros } from '@/features/docente/components/resultados';
-import { Sticker } from '@/features/estrellas/Sticker';
 import { useColeccion } from '@/features/estrellas/useColeccion';
 import { PictogramaCard } from '@/features/aprender/components/PictogramaCard';
 import { sonarAcierto, sonarToque } from '@/shared/audio/sonidos';
 import { LayoutEstudiante } from '@/shared/components/LayoutEstudiante';
-import { LluviaEstrellas } from '@/shared/components/LluviaEstrellas';
 import { OsoBurbuja } from '@/shared/components/OsoBurbuja';
-import { getPersonajeAudio } from '@/shared/config/audioConfig';
 import type { ClaveAudio } from '@/shared/config/audiosInterfaz';
 import { useHablar } from '@/shared/hooks/useHablar';
 import { OsoCabeza } from '@/shared/components/OsoCabeza';
@@ -22,6 +19,7 @@ import { usePlayerStore } from '@/shared/store/usePlayerStore';
 import { useGuideStore } from '@/shared/store/useGuideStore';
 import { Button } from '@/shared/ui';
 import type { CuentoPalabra } from '@/types';
+import { CierreActividades } from './CierreActividades';
 import { generarRondas, reducirRonda, type CartaMemoria, type Ronda } from './generarRondas';
 
 const FALLOS_PARA_AYUDA = 2;
@@ -558,11 +556,14 @@ export const ActividadesView: React.FC = () => {
 			return;
 		}
 		// Gana un sticker la primera vez que completa las actividades de este cuento
+		// Sin ninguna ronda resuelta sin ayuda no hay premio ni celebración: el registro se guarda igual (aciertos 0).
 		const esPrimera = !!cuento?.id && !coleccion.cuentosConActividad.has(cuento.id);
-		setStickerNuevo(esPrimera && !supervision ? coleccion.siguiente : null);
+		setStickerNuevo(aciertos > 0 && esPrimera && !supervision ? coleccion.siguiente : null);
 		setTerminado(true);
-		sonarAcierto();
-		useGuideStore.getState().reaccionar('baile');
+		if (aciertos > 0) {
+			sonarAcierto();
+			useGuideStore.getState().reaccionar('baile');
+		}
 		if (activeStudentId && cuento && !supervision) {
 			try {
 				await crearRegistro({
@@ -636,43 +637,7 @@ export const ActividadesView: React.FC = () => {
 	}
 
 	if (terminado) {
-		const estrellas = sinAyuda / total >= 0.8 ? 3 : sinAyuda / total >= 0.5 ? 2 : 1;
-		return (
-			<LayoutEstudiante
-				osito={{ tipo: 'actor', mensaje: '¡Lo lograste!', audioUrl: getPersonajeAudio('felicitaciones'), reaccionInicial: 'baile', tiempoVisible: 9000, posicion: 'max-lg:hidden bottom-8 right-8' }}
-			>
-				<LluviaEstrellas />
-				<main className="relative flex-1 w-full max-w-3xl mx-auto px-4 py-6 flex flex-col items-center justify-center gap-6 text-center">
-					<h1 className="text-4xl sm:text-5xl font-black text-primary bg-surface/90 rounded-full px-8 py-2">¡Qué bien jugaste!</h1>
-					<div className="flex items-center justify-center gap-3 bg-surface/90 rounded-full px-8 py-4" role="img" aria-label={`${estrellas} de 3 estrellas`}>
-						{[1, 2, 3].map((n) => (
-							<Star key={n} className={`w-16 h-16 sm:w-24 sm:h-24 ${n <= estrellas ? 'fill-accent text-borderStrong animate-pop' : 'text-borderStrong opacity-40'}`} strokeWidth={2.5} aria-hidden />
-						))}
-					</div>
-					{stickerNuevo !== null && (
-						<div className="flex flex-col items-center gap-2">
-							<Sticker indice={stickerNuevo} obtenido size="lg" animar />
-							<p className="text-2xl font-black text-primary bg-surface/90 rounded-full px-5 py-1">¡Sticker nuevo!</p>
-						</div>
-					)}
-					<OsoBurbuja mensaje="¡Lo lograste!" audioUrl={getPersonajeAudio('felicitaciones')} size="md" className="lg:hidden" />
-					<div className="flex flex-wrap items-center justify-center gap-4">
-						<Button variant="accent" size="xl" onClick={reiniciar}>
-							<RotateCcw className="w-8 h-8" aria-hidden />
-							Jugar otra vez
-						</Button>
-						<Button variant="secondary" size="xl" onClick={volver}>
-							<BookOpen className="w-8 h-8" aria-hidden />
-							Otro cuento
-						</Button>
-						<Button variant="secondary" size="xl" onClick={() => navigate(ROUTES.menu)}>
-							<Home className="w-8 h-8" aria-hidden />
-							Inicio
-						</Button>
-					</div>
-				</main>
-			</LayoutEstudiante>
-		);
+		return <CierreActividades aciertos={sinAyuda} total={total} stickerNuevo={stickerNuevo} alReiniciar={reiniciar} alVolver={volver} alInicio={() => navigate(ROUTES.menu)} />;
 	}
 
 	const rondaBase = rondas[indice];
