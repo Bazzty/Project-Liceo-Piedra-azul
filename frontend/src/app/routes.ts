@@ -1,7 +1,6 @@
 /** Rutas de la aplicación. Única fuente de verdad: no escribir paths a mano en los componentes. */
 export const ROUTES = {
   inicio: '/',
-  muestra: '/muestra',
 
   profesorLogin: '/profesor/login',
   profesorPanel: '/profesor/panel',

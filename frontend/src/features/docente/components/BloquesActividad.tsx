@@ -81,11 +81,11 @@ export const TareasDelAlumno: React.FC<{ tareas: TareaDeAlumno[] }> = ({ tareas 
   ) : (
     <ul className="flex flex-col gap-3">
       {tareas.map((t) => (
-        <li key={t.asignacion.id} className="flex items-start justify-between gap-3">
+        <li key={t.id} className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-bold text-primary">{t.titulo}</p>
             <p className="text-xs text-secondary">
-              {t.asignacion.limite ? `Para el ${formatearLimite(t.asignacion.limite)}` : 'Sin fecha límite'}
+              {t.limite ? `Para el ${formatearLimite(t.limite)}` : 'Sin fecha límite'}
               {t.porcentaje !== null && ` · ${t.porcentaje} % sin ayuda`}
             </p>
           </div>

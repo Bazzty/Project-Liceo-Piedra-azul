@@ -338,6 +338,7 @@ class CuentoGestionController extends Controller
     {
         $datos = [
             'id' => $c->id,
+            'clave_app' => $c->clave_app,
             'nivel_codigo' => $c->nivel->codigo,
             'tipo' => $c->tipo,
             'titulo' => $c->titulo,

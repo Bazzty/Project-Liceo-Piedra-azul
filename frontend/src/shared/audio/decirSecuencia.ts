@@ -9,10 +9,15 @@ export interface ElementoDeVoz {
 }
 
 const ESPERA_MAXIMA_MS = 5000;
+/** Tope de un archivo de audio: si no termina ni se corta, se da por fallido y sigue la voz de respaldo. */
+export const TOPE_ARCHIVO_MS = 10000;
 
 /** Reproduce por el store del reproductor (una sola voz a la vez, misma velocidad). `false` si hay que usar el respaldo. */
 const reproducirArchivo = (url: string, cancelada?: () => boolean) =>
   new Promise<boolean>((resolve) => {
+    let hecho = false;
+    let audio: HTMLAudioElement | null = null;
+    const alAcabar = () => terminar(true);
     // El vigilante existe antes de pedir el audio: si falla de inmediato, `alFallar` ya necesita `terminar`.
     const vigilante = setInterval(() => {
       if (cancelada?.()) {
@@ -20,17 +25,26 @@ const reproducirArchivo = (url: string, cancelada?: () => boolean) =>
         terminar(true);
       }
     }, 100);
+    const tope = setTimeout(() => {
+      usePlayerStore.getState().stopAudio();
+      terminar(false);
+    }, TOPE_ARCHIVO_MS);
     function terminar(sono: boolean) {
+      if (hecho) return;
+      hecho = true;
       clearInterval(vigilante);
+      clearTimeout(tope);
+      audio?.removeEventListener('ended', alAcabar);
+      audio?.removeEventListener('pause', alAcabar);
       resolve(sono);
     }
     const store = usePlayerStore.getState();
     store.playAudio(url, { alFallar: () => terminar(false) });
-    const audio = usePlayerStore.getState().activeAudioInstance;
+    audio = usePlayerStore.getState().activeAudioInstance;
     if (!audio) return terminar(false);
     // `pause` cubre que otro audio o stopAudio lo corten: no se vuelve a leer encima
-    audio.addEventListener('ended', () => terminar(true), { once: true });
-    audio.addEventListener('pause', () => terminar(true), { once: true });
+    audio.addEventListener('ended', alAcabar, { once: true });
+    audio.addEventListener('pause', alAcabar, { once: true });
   });
 
 const leerEnVoz = (texto: string, lenta: boolean) =>
@@ -40,7 +54,10 @@ const leerEnVoz = (texto: string, lenta: boolean) =>
     voz.lang = 'es-CL';
     voz.rate = lenta ? 0.65 : 0.85;
     voz.pitch = 1.1;
-    const fin = setTimeout(resolve, ESPERA_MAXIMA_MS);
+    const fin = setTimeout(() => {
+      window.speechSynthesis.cancel();
+      resolve();
+    }, ESPERA_MAXIMA_MS);
     voz.onend = voz.onerror = () => {
       clearTimeout(fin);
       resolve();
@@ -75,5 +92,5 @@ export async function decirSecuencia(
     }
     await new Promise((r) => setTimeout(r, 150));
   }
-  opciones.alDecir?.(null);
+  if (!opciones.cancelada?.()) opciones.alDecir?.(null);
 }

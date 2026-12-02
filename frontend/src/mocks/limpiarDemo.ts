@@ -1,6 +1,4 @@
 import { db } from '@/db/db';
-import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
-import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
 
 /** Ids fijos de los alumnos ficticios que sembraban las versiones con demostración. Ningún alumno real los usa. */
 export const IDS_ALUMNOS_DEMO = [
@@ -15,7 +13,7 @@ export const IDS_ALUMNOS_DEMO = [
 /**
  * Quita los datos de demostración que quedaron guardados en navegadores que usaron versiones anteriores:
  * los alumnos ficticios (por su id fijo), todo lo que cuelga de ellos (progreso, registros, «Mi cuento» y su
- * tablero propio), los registros marcados `demo`, sus tarjetas de acceso y las tareas de ejemplo.
+ * tablero propio), los registros marcados `demo`, y los restos locales de tarjetas de acceso y tareas.
  * No toca el contenido (cuentos, niveles, pictogramas, plantilla del tablero) ni nada de otros alumnos.
  * Es idempotente: si no hay nada de la demostración, no cambia nada.
  */
@@ -30,13 +28,12 @@ export async function limpiarDatosDemo() {
     await db.alumnos.bulkDelete(ids);
   });
 
-  const esDemo = (alumnoId: string) => ids.includes(alumnoId);
-  const { tarjetas } = useTarjetasStore.getState();
-  if (tarjetas.some((t) => esDemo(t.alumnoId))) {
-    useTarjetasStore.setState({ tarjetas: tarjetas.filter((t) => !esDemo(t.alumnoId)) });
-  }
-  const { asignaciones } = useAsignacionesStore.getState();
-  if (asignaciones.some((a) => a.id.startsWith('tarea-demo-'))) {
-    useAsignacionesStore.setState({ asignaciones: asignaciones.filter((a) => !a.id.startsWith('tarea-demo-')) });
+  // Restos de las tarjetas de acceso y las tareas que antes se guardaban en este navegador: ahora viven en el servidor.
+  for (const clave of ['tarjetas-acceso', 'asignaciones-docente']) {
+    try {
+      localStorage.removeItem(clave);
+    } catch {
+      // Sin acceso al almacenamiento del navegador: no hay nada que limpiar.
+    }
   }
 }

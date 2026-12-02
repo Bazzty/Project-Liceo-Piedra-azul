@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,7 +21,8 @@ class ClaveVigente
     {
         $usuario = $request->user();
 
-        if ($usuario?->debe_cambiar_clave && ! $request->is(...self::LIBRES)) {
+        // Un alumno no tiene contraseña: la regla no le aplica (EsRol, EsPersonal o EsAlumno deciden).
+        if ($usuario instanceof User && $usuario->debe_cambiar_clave && ! $request->is(...self::LIBRES)) {
             return response()->json(['message' => 'Cambia tu contraseña temporal antes de continuar.'], 403);
         }
 

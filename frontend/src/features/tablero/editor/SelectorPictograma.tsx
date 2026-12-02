@@ -1,14 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Loader2 } from 'lucide-react';
-import { guardarPictograma, usePictogramas } from '@/api';
+import { aPictograma, mensajeDeError, useCrearPictograma, usePictogramasDelServidor } from '@/api/docenteServidor';
 import { searchArasaacPictograms, type ArasaacOpcion } from '@/features/tablero/arasaac';
-import { nuevoId } from '@/features/tablero/edicionTablero';
-import { descargarDibujo, motivoDeRechazo, reducirImagen } from '@/features/tablero/imagenes';
+import { motivoDeRechazo, reducirImagen } from '@/features/tablero/imagenes';
 import { Creditos } from '@/shared/components/Creditos';
 import type { Pictograma } from '@/types';
 
 const sinTildes = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 const MAXIMO_DEL_CATALOGO = 12;
+/** El servidor acepta fotos de hasta 300 KB; en base64 son unos 400 000 caracteres. */
+const MAXIMO_DE_LA_FOTO = 400_000;
 
 interface Props {
   /** La palabra que escribió la docente: con ella se busca el dibujo. */
@@ -32,11 +33,14 @@ const Opcion: React.FC<{ url: string; etiqueta: string; elegida: boolean; alEleg
 );
 
 /**
- * Elige el dibujo de una palabra: a medida que se escribe, muestra los del catálogo de la app y los que encuentra
- * en ARASAAC. Un dibujo de ARASAAC se guarda como pictograma propio al elegirlo.
+ * Elige el dibujo de una palabra: a medida que se escribe, muestra los del catálogo del servidor y los que encuentra
+ * en ARASAAC. Un dibujo de ARASAAC o una foto se guardan en el servidor como pictograma al elegirlos
+ * (con su descripción para quien no la ve).
  */
 export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegir }) => {
-  const catalogo = usePictogramas();
+  const delServidor = usePictogramasDelServidor();
+  const catalogo = useMemo(() => delServidor.data?.map(aPictograma), [delServidor.data]);
+  const crearPictograma = useCrearPictograma();
   /** Lo último que devolvió ARASAAC y para qué palabra: si no coincide con la actual, todavía se está buscando. */
   const [respuesta, setRespuesta] = useState<{ para: string; opciones: ArasaacOpcion[] } | null>(null);
   const buscada = sinTildes(consulta);
@@ -65,28 +69,40 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
   /** Aviso sobre lo último que se hizo (guardar un dibujo, subir una foto). */
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  /** Cómo se describe la foto a quien no la ve (el servidor lo exige). */
+  const [descripcion, setDescripcion] = useState('');
   const entradaDeFoto = useRef<HTMLInputElement>(null);
-  const misFotos = (catalogo ?? []).filter((p) => p.esFotoReal && p.id?.startsWith('foto-')).slice(0, MAXIMO_DEL_CATALOGO);
+  const misFotos = (catalogo ?? []).filter((p) => p.esFotoReal).slice(0, MAXIMO_DEL_CATALOGO);
 
-  /** Un dibujo de ARASAAC se baja y se guarda en el navegador, para que el tablero también funcione sin internet. */
+  /** Un dibujo de ARASAAC se guarda en el servidor como pictograma de la app, con su descripción. */
   const elegirDeArasaac = async (opcion: ArasaacOpcion) => {
-    const id = `arasaac-${opcion.id}`;
-    const yaGuardado = (catalogo ?? []).find((p) => p.id === id && p.imagenUrl.startsWith('data:'));
+    const yaGuardado = (catalogo ?? []).find((p) => p.id === `arasaac-${opcion.id}`);
     if (yaGuardado) {
       alElegir(yaGuardado);
       return;
     }
+    const palabra = consulta.trim();
     setOcupado(true);
     setAviso('Guardando el dibujo…');
-    const local = await descargarDibujo(opcion.url);
-    const pictograma: Pictograma = { id, palabra: consulta.trim(), categoria: 'basicas', imagenUrl: local ?? opcion.url, esFotoReal: false };
-    await guardarPictograma(pictograma);
-    setAviso(local ? 'Dibujo guardado: se verá también sin internet.' : 'No se pudo guardar para usarlo sin internet: se verá solo con conexión.');
-    setOcupado(false);
-    alElegir(pictograma);
+    try {
+      const creado = await crearPictograma.mutateAsync({
+        palabra,
+        categoria: 'basicas',
+        imagen: opcion.url,
+        alt_text: `Pictograma de «${palabra}»`,
+        origen: 'arasaac',
+        arasaac_id: opcion.id,
+      });
+      setAviso('Dibujo guardado.');
+      alElegir(aPictograma(creado));
+    } catch (error) {
+      setAviso(mensajeDeError(error, 'No se pudo guardar el dibujo.'));
+    } finally {
+      setOcupado(false);
+    }
   };
 
-  /** Una foto propia se reduce (y pierde sus metadatos) antes de guardarse como pictograma. */
+  /** Una foto propia se reduce (y pierde sus metadatos) antes de guardarse como pictograma en el servidor. */
   const subirFoto = async (archivo: File | undefined) => {
     if (!archivo) return;
     const rechazo = motivoDeRechazo(archivo);
@@ -97,13 +113,16 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
     setOcupado(true);
     setAviso('Preparando la foto…');
     try {
-      const imagenUrl = await reducirImagen(archivo);
-      const pictograma: Pictograma = { id: nuevoId('foto'), palabra: consulta.trim(), categoria: 'propias', imagenUrl, esFotoReal: true };
-      await guardarPictograma(pictograma);
+      const imagen = await reducirImagen(archivo);
+      if (imagen.length > MAXIMO_DE_LA_FOTO) {
+        setAviso('La foto sigue siendo muy pesada (máximo 300 KB). Prueba con otra.');
+        return;
+      }
+      const creado = await crearPictograma.mutateAsync({ palabra: consulta.trim(), categoria: 'propias', imagen, alt_text: descripcion.trim(), origen: 'foto' });
       setAviso('Foto guardada.');
-      alElegir(pictograma);
-    } catch {
-      setAviso('No se pudo usar esa foto. Prueba con otra.');
+      alElegir(aPictograma(creado));
+    } catch (error) {
+      setAviso(error instanceof Error && error.message ? error.message : 'No se pudo usar esa foto. Prueba con otra.');
     } finally {
       setOcupado(false);
       if (entradaDeFoto.current) entradaDeFoto.current.value = '';
@@ -121,18 +140,37 @@ export const SelectorPictograma: React.FC<Props> = ({ consulta, elegido, alElegi
         </p>
       </div>
 
+      <div className="flex flex-col gap-1">
+        <label htmlFor="descripcion-foto" className="text-sm font-semibold text-primary">
+          Descripción de la foto (obligatoria)
+        </label>
+        <input
+          id="descripcion-foto"
+          value={descripcion}
+          onChange={(e) => setDescripcion(e.target.value)}
+          maxLength={120}
+          placeholder="Ej.: Vaso azul con agua"
+          className="w-full min-h-11 rounded-control border border-borderStrong bg-surface px-3 text-sm text-primary"
+        />
+        <p className="text-xs text-secondary">Sirve para quien no ve la foto: se lee en voz alta con un lector de pantalla.</p>
+      </div>
+
       <div className="flex flex-wrap items-center gap-3">
         <input ref={entradaDeFoto} type="file" accept="image/*" aria-label="Elegir una foto de este equipo" tabIndex={-1} className="sr-only" onChange={(e) => void subirFoto(e.target.files?.[0])} />
         <button
           type="button"
           onClick={() => entradaDeFoto.current?.click()}
-          disabled={ocupado || !consulta.trim()}
+          disabled={ocupado || !consulta.trim() || !descripcion.trim()}
           className="min-h-11 inline-flex items-center gap-2 rounded-control border border-borderStrong bg-surface px-3 text-sm font-bold text-primary cursor-pointer hover:border-brand disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Camera className="w-4 h-4" aria-hidden /> Subir una foto
         </button>
         <p className="text-xs text-secondary grow min-w-48">
-          {consulta.trim() ? 'Sirve una foto de un objeto o lugar del liceo. No subas fotos de niños.' : 'Escribe primero la palabra para poder subir su foto.'}
+          {!consulta.trim()
+            ? 'Escribe primero la palabra para poder subir su foto.'
+            : !descripcion.trim()
+              ? 'Escribe la descripción de la foto para poder subirla. No subas fotos de niños.'
+              : 'Sirve una foto de un objeto o lugar del liceo. No subas fotos de niños.'}
         </p>
       </div>
       <p role="status" aria-live="polite" className={aviso ? 'text-sm text-primary' : 'sr-only'}>

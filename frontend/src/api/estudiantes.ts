@@ -1,22 +1,46 @@
 import { db } from '@/db/db';
-import { DATOS_DEMO } from '@/shared/config/demo';
-import type { Alumno } from '@/types';
-import { cambiarEstadoEstudiante, crearEstudiante, listarEstudiantes, type EstudianteDelServidor } from './servidor';
+import type { Alumno, ApoyoId, VozId } from '@/types';
+import {
+  cambiarEstadoEstudiante,
+  crearEstudiante,
+  guardarAjustesEnServidor,
+  listarEstudiantes,
+  type AjustesParaServidor,
+  type EstudianteDelServidor,
+} from './servidor';
 
 /**
  * Los estudiantes viven en el servidor (así los ven todos los equipos). El resto de la app los lee de IndexedDB,
  * así que aquí se copia la lista del servidor al navegador.
  *
- * Mientras el progreso y los ajustes del niño sigan en el navegador (etapa B), al copiar un estudiante que ya
- * existe solo se actualizan nombre e inicial: su color, personaje, voz, apoyos y nota local no se pisan.
+ * El servidor es la fuente de nombre, inicial, color, personaje, voz, apoyos y nota: al copiar se pisan los locales
+ * (así un cambio de la docente en otro equipo llega a este).
  */
+const apoyosLocales = (e: EstudianteDelServidor): Alumno['apoyos'] => {
+  const apoyos: NonNullable<Alumno['apoyos']> = {};
+  for (const [id, a] of Object.entries(Array.isArray(e.apoyos) ? {} : e.apoyos ?? {})) {
+    if (!a?.activo) continue;
+    apoyos[id as ApoyoId] = { activo: true, ...(a.motivo ? { motivo: a.motivo } : {}), ...(a.desde ? { desde: a.desde } : {}) };
+  }
+  return apoyos;
+};
+
+/** Lo que el servidor manda de los ajustes, en la forma local. */
+const ajustesLocales = (e: EstudianteDelServidor): Partial<Alumno> => ({
+  temaId: e.tema_visual,
+  personajeId: e.personaje ?? 'oso',
+  vozId: (e.voz ?? undefined) as VozId | undefined,
+  notaDocente: e.nota_docente ?? '',
+  apoyos: apoyosLocales(e),
+});
+
 const nuevoAlumnoLocal = (e: EstudianteDelServidor): Alumno => ({
   id: e.id,
   nombre: e.nombre,
   apellido: e.inicial_apellido ?? '',
   temaId: e.tema_visual,
-  personajeId: e.personaje ?? 'oso',
   fechaCreacion: e.creado ?? new Date().toISOString(),
+  ...ajustesLocales(e),
 });
 
 async function copiarAlNavegador(estudiantes: EstudianteDelServidor[], quitarLosQueNoEstan: boolean) {
@@ -27,6 +51,7 @@ async function copiarAlNavegador(estudiantes: EstudianteDelServidor[], quitarLos
         await db.alumnos.update(e.id, {
           nombre: e.nombre,
           apellido: e.inicial_apellido ?? '',
+          ...ajustesLocales(e),
           ...(e.creado ? { fechaCreacion: e.creado } : {}),
         });
       } else await db.alumnos.add(nuevoAlumnoLocal(e));
@@ -41,12 +66,12 @@ async function copiarAlNavegador(estudiantes: EstudianteDelServidor[], quitarLos
 
 /**
  * Trae la lista del servidor y la deja igual en este navegador (los dados de baja desaparecen de las listas;
- * su progreso local queda guardado). Con datos de demostración no se quita nada, para no borrar a los ficticios.
+ * su progreso local queda guardado).
  */
 export async function sincronizarEstudiantes(cursoId: string | null = null): Promise<void> {
   // En el navegador queda solo el curso que se está mirando: así todas las pantallas muestran ese curso.
   const estudiantes = await listarEstudiantes(cursoId ? { cursoId } : {});
-  await copiarAlNavegador(estudiantes, !DATOS_DEMO);
+  await copiarAlNavegador(estudiantes, true);
 }
 
 /** Agrega el estudiante en el servidor y lo deja disponible de inmediato en este navegador. */
@@ -58,6 +83,29 @@ export async function agregarEstudiante(datos: { nombre: string; inicialApellido
   });
   await copiarAlNavegador([creado], false);
   return nuevoAlumnoLocal(creado);
+}
+
+const aServidor = (cambios: Partial<Alumno>): AjustesParaServidor => {
+  const c: AjustesParaServidor = {};
+  if (cambios.temaId !== undefined) c.tema_visual = cambios.temaId as AjustesParaServidor['tema_visual'];
+  if (cambios.personajeId !== undefined) c.personaje = cambios.personajeId;
+  if (cambios.vozId !== undefined) c.voz = cambios.vozId;
+  if (cambios.notaDocente !== undefined) c.nota_docente = cambios.notaDocente.trim() === '' ? null : cambios.notaDocente;
+  if (cambios.apoyos !== undefined) {
+    c.apoyos = (Object.entries(cambios.apoyos) as [ApoyoId, NonNullable<Alumno['apoyos']>[ApoyoId]][]).flatMap(([apoyo, a]) =>
+      a ? [{ apoyo, activo: !!a.activo, ...(a.motivo ? { motivo: a.motivo } : {}), ...(a.desde ? { desde: a.desde } : {}) }] : [],
+    );
+  }
+  return c;
+};
+
+/**
+ * Guarda en el servidor los ajustes propios del niño (color, personaje, voz, nota, apoyos) y luego deja en este
+ * navegador lo que el servidor confirmó. Si el servidor falla, lanza el error y no toca nada local.
+ */
+export async function guardarAjustesEstudiante(id: string, cambios: Partial<Alumno>): Promise<void> {
+  const guardado = await guardarAjustesEnServidor(id, aServidor(cambios));
+  await copiarAlNavegador([guardado], false);
 }
 
 /** Da de baja: deja de verse en el curso (en el servidor y en este navegador). Su historial queda guardado. */
@@ -89,7 +137,7 @@ export function sincronizarEstudiantesSiHaceFalta(cursoId: string | null, ahora 
     .then(async (estudiantes) => {
       // Si mientras tanto se eligió otro curso, esta respuesta ya no sirve.
       if (ultimoCurso !== cursoId) return;
-      await copiarAlNavegador(estudiantes, !DATOS_DEMO);
+      await copiarAlNavegador(estudiantes, true);
       ultimaSincronizacion = Date.now();
     })
     .catch((error: unknown) => {

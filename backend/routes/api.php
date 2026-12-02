@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AlumnoAccesoController;
 use App\Http\Controllers\Api\V1\AudioController;
 use App\Http\Controllers\Api\V1\AutenticacionController;
 use App\Http\Controllers\Api\V1\CuentoController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Api\V1\CuentoGestionController;
 use App\Http\Controllers\Api\V1\CurriculoController;
 use App\Http\Controllers\Api\V1\CursoController;
 use App\Http\Controllers\Api\V1\EstudianteController;
+use App\Http\Controllers\Api\V1\SesionAulaController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,11 +18,20 @@ Route::prefix('v1')->group(function () {
     // Catálogo de las tablets de los niños: sin sesión.
     Route::get('/cuentos/publicados', [CuentoGestionController::class, 'publicados'])->middleware('throttle:cuentos-publicos');
 
+    // El niño entra con el código de su tarjeta, sin sesión de docente.
+    Route::post('/alumno/login', [AlumnoAccesoController::class, 'login'])->middleware('throttle:alumno-login');
+
+    // Rutas del alumno: solo un token de alumno (los de personal reciben 403).
+    Route::middleware(['auth:sanctum', 'alumno', 'throttle:alumno'])->group(function () {
+        Route::get('/alumno/yo', [AlumnoAccesoController::class, 'yo']);
+        Route::post('/alumno/salir', [AlumnoAccesoController::class, 'salir']);
+    });
+
     Route::middleware(['auth:sanctum', 'clave.vigente'])->group(function () {
         // Al recargar el panel, la app pregunta con su token quién es la docente.
-        Route::get('/user', [AutenticacionController::class, 'yo']);
-        Route::post('/auth/logout', [AutenticacionController::class, 'logout']);
-        Route::post('/auth/cambiar-clave', [AutenticacionController::class, 'cambiarClave'])->middleware('throttle:login');
+        Route::get('/user', [AutenticacionController::class, 'yo'])->middleware('personal');
+        Route::post('/auth/logout', [AutenticacionController::class, 'logout'])->middleware('personal');
+        Route::post('/auth/cambiar-clave', [AutenticacionController::class, 'cambiarClave'])->middleware(['personal', 'throttle:login']);
         Route::middleware(['rol:admin', 'throttle:usuarios'])->group(function () {
             Route::get('/usuarios', [UsuarioController::class, 'index']);
             Route::post('/usuarios', [UsuarioController::class, 'store']);
@@ -32,6 +43,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/estudiantes', [EstudianteController::class, 'index'])->middleware('rol:admin,docente');
             Route::post('/estudiantes', [EstudianteController::class, 'store'])->middleware('rol:admin,docente');
             Route::patch('/estudiantes/{estudiante}', [EstudianteController::class, 'update'])->middleware('rol:admin,docente');
+            Route::post('/estudiantes/{estudiante}/codigo', [EstudianteController::class, 'codigo'])->middleware('rol:admin,docente');
 
             Route::get('/cursos', [CursoController::class, 'index'])->middleware('rol:admin,docente');
             Route::get('/cursos/{curso}/calendario', [CursoController::class, 'calendario'])->middleware('rol:admin,docente');
@@ -42,6 +54,10 @@ Route::prefix('v1')->group(function () {
                 // Piden la contraseña: cupo corto para que no sirvan para adivinarla.
                 Route::post('/periodos/{periodo}/cerrar', [CursoController::class, 'cerrarPeriodo'])->middleware('throttle:confirmar-clave');
                 Route::post('/periodos/{periodo}/reabrir', [CursoController::class, 'reabrirPeriodo'])->middleware('throttle:confirmar-clave');
+                Route::post('/cursos/{curso}/sesion-aula', [SesionAulaController::class, 'abrir']);
+                Route::get('/cursos/{curso}/sesion-aula', [SesionAulaController::class, 'vigente']);
+                Route::post('/sesiones-aula/{sesion}/ingresos', [SesionAulaController::class, 'ingreso']);
+                Route::post('/sesiones-aula/{sesion}/cerrar', [SesionAulaController::class, 'cerrar']);
                 Route::post('/cursos/{curso}/fechas', [CursoController::class, 'crearFecha']);
                 Route::delete('/fechas/{fecha}', [CursoController::class, 'borrarFecha']);
             });
@@ -60,8 +76,12 @@ Route::prefix('v1')->group(function () {
             Route::get('/curriculo', [CurriculoController::class, 'index']);
             Route::patch('/curriculo/{eje}', [CurriculoController::class, 'update'])->where('eje', '[a-z0-9-]{1,40}');
         });
-        Route::post('/cuentos/generar', [CuentoController::class, 'generar'])->middleware('throttle:cuento-ia');
-        Route::post('/cuentos/calentar', [CuentoController::class, 'calentar'])->middleware('throttle:cuento-calentar');
-        Route::post('/audio', [AudioController::class, 'store'])->middleware('throttle:audio');
+        Route::post('/cuentos/generar', [CuentoController::class, 'generar'])->middleware(['personal', 'throttle:cuento-ia']);
+        Route::post('/cuentos/calentar', [CuentoController::class, 'calentar'])->middleware(['personal', 'throttle:cuento-calentar']);
+        Route::post('/audio', [AudioController::class, 'store'])->middleware(['personal', 'throttle:audio']);
     });
+
+    // Actividad del alumno, tareas y tablero: cada área en su archivo.
+    require __DIR__.'/api/actividad.php';
+    require __DIR__.'/api/tablero.php';
 });

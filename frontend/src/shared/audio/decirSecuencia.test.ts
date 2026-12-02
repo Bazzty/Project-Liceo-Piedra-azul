@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decirSecuencia } from '@/shared/audio/decirSecuencia';
+import { TOPE_ARCHIVO_MS, decirSecuencia } from '@/shared/audio/decirSecuencia';
 import { useAjustesStore } from '@/shared/store/useAjustesStore';
 import { usePlayerStore } from '@/shared/store/usePlayerStore';
 
@@ -73,5 +73,36 @@ describe('decirSecuencia', () => {
 
     expect(playAudio).not.toHaveBeenCalled();
     expect(voz.speak).not.toHaveBeenCalled();
+  });
+
+  it('un archivo que nunca termina se corta a los 10 s y sigue la voz de respaldo', async () => {
+    vi.useFakeTimers();
+    try {
+      // Suena pero no emite 'ended' ni 'pause' nunca
+      playAudio.mockImplementationOnce(() => {
+        usePlayerStore.setState({ activeAudioInstance: new EventTarget() as unknown as HTMLAudioElement });
+      });
+      const stopAudio = vi.fn();
+      usePlayerStore.setState({ stopAudio });
+      const fin = decirSecuencia([{ texto: 'Palabra que nadie grabó', audioUrl: '/colgado.mp3' }]);
+
+      await vi.advanceTimersByTimeAsync(TOPE_ARCHIVO_MS - 1);
+      expect(voz.speak).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      await fin;
+
+      expect(stopAudio).toHaveBeenCalled();
+      expect(voz.speak).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('no avisa alDecir(null) si la secuencia fue cancelada', async () => {
+    const alDecir = vi.fn();
+    await decirSecuencia([{ texto: 'sí' }, { texto: 'más' }], { alDecir, cancelada: () => alDecir.mock.calls.length >= 1 });
+
+    expect(alDecir).not.toHaveBeenCalledWith(null);
   });
 });

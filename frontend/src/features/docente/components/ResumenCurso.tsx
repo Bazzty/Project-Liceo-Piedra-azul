@@ -8,10 +8,10 @@ import { LibroDelCurso } from '@/features/docente/components/LibroDelCurso';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { EncabezadoPagina } from '@/features/docente/components/Hoja';
 import { UMBRALES } from '@/features/docente/components/umbrales';
-import { DATOS_DEMO } from '@/shared/config/demo';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { etiquetaCon } from '@/shared/config/curso';
 import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
+import { Cargando, ErrorDeCarga } from '@/features/docente/components/estadoDeCarga';
 import { useLibroCurso, type EstadoAlumno } from '@/features/docente/components/useLibroCurso';
 
 const CRITERIOS_AVISO = `Avisan si pasan ${UMBRALES.diasSinEntrar} días sin entrar, si hay ${UMBRALES.diasActivosMinimos} día o menos de actividad en la semana, si menos del ${UMBRALES.porcentajeSinAyudaBajo} % de los juegos sale sin ayuda o si hay tareas vencidas. Criterios provisionales.`;
@@ -39,23 +39,24 @@ const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: React.Re
 /** Resumen del curso como "libro de clases": un vistazo a cada estudiante y a quién apoyar primero. */
 export const ResumenCurso: React.FC = () => {
   const nombreCurso = useEtiquetaCurso();
-  const libro = useLibroCurso();
+  const { libro, error, reintentar } = useLibroCurso();
   const usuario = useAuthStore((st) => st.user);
   const [verTodas, setVerTodas] = useState(false);
   const [verSemana, setVerSemana] = useState(false);
-  if (!libro) return <p className="text-secondary font-semibold">Cargando resumen…</p>;
+  if (error) return <ErrorDeCarga mensaje={error} onReintentar={reintentar} />;
+  if (!libro) return <Cargando>Cargando resumen…</Cargando>;
 
   const hoy = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
   const fecha = hoy.charAt(0).toUpperCase() + hoy.slice(1);
   const requierenApoyo = libro.filas.filter((f) => f.motivos.length > 0).length;
-  const diferencia = libro.cuentosSemana - libro.cuentosSemanaAnterior;
+  const diferencia = libro.cuentosSemanaAnterior === null ? null : libro.cuentosSemana - libro.cuentosSemanaAnterior;
 
   if (libro.total === 0) {
     return (
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
         <EncabezadoPagina
-          etiqueta={etiquetaCon(nombreCurso, fecha, DATOS_DEMO && 'Datos de demostración')}
+          etiqueta={etiquetaCon(nombreCurso, fecha)}
           titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
         />
         <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
@@ -79,7 +80,7 @@ export const ResumenCurso: React.FC = () => {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr]">
       <div className="flex min-w-0 flex-col gap-5">
       <EncabezadoPagina
-        etiqueta={etiquetaCon(nombreCurso, fecha, DATOS_DEMO && 'Datos de demostración')}
+        etiqueta={etiquetaCon(nombreCurso, fecha)}
         titulo={`${saludo()}, ${usuario?.nombre ?? 'profesora'}`}
         descripcion={
           <>
@@ -110,14 +111,14 @@ export const ResumenCurso: React.FC = () => {
           tinte="bg-tinte-ambar"
           etiqueta="Cuentos terminados esta semana"
           valor={libro.cuentosSemana}
-          nota={diferencia === 0 ? 'Igual que la semana pasada' : `${diferencia > 0 ? '▲' : '▼'} ${Math.abs(diferencia)} ${diferencia > 0 ? 'más' : 'menos'} que la semana pasada`}
+          nota={diferencia === null ? undefined : diferencia === 0 ? 'Igual que la semana pasada' : `${diferencia > 0 ? '▲' : '▼'} ${Math.abs(diferencia)} ${diferencia > 0 ? 'más' : 'menos'} que la semana pasada`}
         />
         <Dato tinte="bg-tinte-moca" etiqueta="Sesiones esta semana" valor={libro.sesionesSemana} nota="un día con actividad = una sesión" />
         <Dato
           tinte="bg-tinte-verde"
           etiqueta="Momentos de calma"
           valor={libro.calmaSemana}
-          nota={`esta semana · ${libro.calmaHoy} hoy`}
+          nota={libro.calmaHoy === null ? 'esta semana' : `esta semana · ${libro.calmaHoy} hoy`}
         />
       </div>
       </div>

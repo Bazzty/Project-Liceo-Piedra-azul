@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db/db';
-import { agregarEstudiante, sincronizarEstudiantes } from './estudiantes';
-import type { EstudianteDelServidor } from './servidor';
+import { agregarEstudiante, guardarAjustesEstudiante, sincronizarEstudiantes } from './estudiantes';
+import { guardarAjustesEnServidor, type EstudianteDelServidor } from './servidor';
 
 const servidor = vi.hoisted(() => ({ lista: [] as EstudianteDelServidor[] }));
 vi.mock('./servidor', () => ({
+  guardarAjustesEnServidor: vi.fn(),
   listarEstudiantes: vi.fn(async () => servidor.lista),
   crearEstudiante: vi.fn(async (d: { nombre: string; inicial_apellido?: string }) => ({
     id: 'nuevo',
@@ -14,6 +15,9 @@ vi.mock('./servidor', () => ({
     inicial_apellido: d.inicial_apellido ?? null,
     tema_visual: 'suave',
     personaje: null,
+    voz: null,
+    nota_docente: null,
+    apoyos: {},
     activo: true,
     creado: '2026-11-29T12:00:00+00:00',
   })),
@@ -26,6 +30,9 @@ const delServidor = (id: string, nombre: string, inicial: string | null = null):
   inicial_apellido: inicial,
   tema_visual: 'calida',
   personaje: null,
+  voz: null,
+  nota_docente: null,
+  apoyos: {},
   activo: true,
   creado: '2026-11-20T12:00:00+00:00',
 });
@@ -49,12 +56,23 @@ describe('estudiantes del servidor en el navegador', () => {
     });
   });
 
-  it('en los que ya existen solo cambia nombre e inicial: no pisa color, voz ni apoyos locales', async () => {
-    await db.alumnos.add({ id: 'e1', nombre: 'Lu', apellido: '', temaId: 'alto-contraste', vozId: 'catalina-cl', fechaCreacion: '' });
-    servidor.lista = [delServidor('e1', 'Luz', 'R')];
+  it('en los que ya existen el servidor manda: color, personaje, voz, nota y apoyos', async () => {
+    await db.alumnos.add({ id: 'e1', nombre: 'Lu', apellido: '', temaId: 'alto-contraste', vozId: 'catalina-cl', notaDocente: 'vieja', fechaCreacion: '' });
+    servidor.lista = [
+      {
+        ...delServidor('e1', 'Luz', 'R'),
+        personaje: 'zorro',
+        voz: null,
+        nota_docente: 'nueva',
+        apoyos: { barrido: { activo: true, motivo: 'Motriz', desde: '2026-03-01' } },
+      },
+    ];
     await sincronizarEstudiantes();
 
-    expect(await db.alumnos.get('e1')).toMatchObject({ nombre: 'Luz', apellido: 'R', temaId: 'alto-contraste', vozId: 'catalina-cl' });
+    const local = await db.alumnos.get('e1');
+    expect(local).toMatchObject({ nombre: 'Luz', apellido: 'R', temaId: 'calida', personajeId: 'zorro', notaDocente: 'nueva' });
+    expect(local?.vozId).toBeUndefined();
+    expect(local?.apoyos).toEqual({ barrido: { activo: true, motivo: 'Motriz', desde: '2026-03-01' } });
   });
 
   it('quita de la lista a quien ya no está en el servidor', async () => {
@@ -70,5 +88,44 @@ describe('estudiantes del servidor en el navegador', () => {
 
     expect(alumno).toMatchObject({ id: 'nuevo', nombre: 'Ema', apellido: 'P' });
     expect(await db.alumnos.get('nuevo')).toMatchObject({ nombre: 'Ema', apellido: 'P' });
+  });
+
+  describe('guardarAjustesEstudiante', () => {
+    it('manda el PATCH con los nombres del servidor y deja en Dexie lo que respondió', async () => {
+      await db.alumnos.add({ id: 'e1', nombre: 'Luz', apellido: 'R', temaId: 'suave', fechaCreacion: '' });
+      vi.mocked(guardarAjustesEnServidor).mockResolvedValue({
+        ...delServidor('e1', 'Luz', 'R'),
+        tema_visual: 'monocromatica',
+        voz: 'catalina-cl',
+        nota_docente: 'Hola',
+        apoyos: { vozLenta: { activo: true, motivo: null, desde: '2026-03-01' } },
+      });
+
+      await guardarAjustesEstudiante('e1', {
+        temaId: 'monocromatica',
+        vozId: 'catalina-cl',
+        notaDocente: 'Hola',
+        apoyos: { vozLenta: { activo: true, desde: '2026-03-01' }, barrido: { activo: false } },
+      });
+
+      expect(guardarAjustesEnServidor).toHaveBeenCalledWith('e1', {
+        tema_visual: 'monocromatica',
+        voz: 'catalina-cl',
+        nota_docente: 'Hola',
+        apoyos: [
+          { apoyo: 'vozLenta', activo: true, desde: '2026-03-01' },
+          { apoyo: 'barrido', activo: false },
+        ],
+      });
+      expect(await db.alumnos.get('e1')).toMatchObject({ temaId: 'monocromatica', vozId: 'catalina-cl', notaDocente: 'Hola' });
+    });
+
+    it('si el servidor falla, lanza el error y no toca Dexie', async () => {
+      await db.alumnos.add({ id: 'e1', nombre: 'Luz', apellido: 'R', temaId: 'suave', fechaCreacion: '' });
+      vi.mocked(guardarAjustesEnServidor).mockRejectedValue(new Error('Sin conexión'));
+
+      await expect(guardarAjustesEstudiante('e1', { temaId: 'calida' })).rejects.toThrow('Sin conexión');
+      expect((await db.alumnos.get('e1'))?.temaId).toBe('suave');
+    });
   });
 });

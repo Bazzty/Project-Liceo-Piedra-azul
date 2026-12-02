@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
-import { useAlumnos, useCuentos, useProgresos, useRegistros } from '@/api';
-import { palabrasDificiles, resultadosDeRegistros } from '@/features/docente/components/resultados';
+import { useAlumnos, useCuentos } from '@/api';
+import { useTareasDelCurso } from '@/api/docenteServidor';
+import { palabrasDificiles, resultadosDeJuegos } from '@/features/docente/components/resultados';
+import { yaHayTareaPendiente } from '@/features/docente/components/tareas';
+import { useActividadesDelCurso } from '@/features/docente/components/useActividadesDelCurso';
 import { useLibroCurso } from '@/features/docente/components/useLibroCurso';
 import { UMBRALES } from '@/features/docente/components/umbrales';
-import { estadoTarea } from '@/features/tareas/estadoTarea';
-import { useAsignacionesStore, type Asignacion } from '@/features/tareas/useAsignacionesStore';
+import { useCursoStore } from '@/features/docente/useCursoStore';
 import { NIVELES_CAMINO } from '@/shared/config/niveles';
 import type { Cuento } from '@/types';
 
@@ -25,15 +27,6 @@ const YA_LEIDO_POR_LA_MAYORIA = 0.5;
 
 const palabrasDe = (c: Cuento) => new Set(c.paginas.flatMap((p) => p.palabras.map((w) => w.texto.toLowerCase())));
 
-/** ¿Ya hay una tarea sin hacer que cubra esta propuesta? (para no sugerir lo mismo dos veces) */
-const yaCubierto = (asignaciones: Asignacion[], cuentoId: string, destino: 'todos' | string[], todos: string[], registros: Parameters<typeof estadoTarea>[2]) =>
-  asignaciones.some((a) => {
-    if (a.cuentoId !== cuentoId) return false;
-    const pendiente = (id: string) => (a.alumnos === 'todos' || a.alumnos.includes(id)) && estadoTarea(a, id, registros) !== 'hecha';
-    // Para todo el curso solo cuenta otra tarea también para todo el curso; para un niño, cualquiera que lo incluya
-    return destino === 'todos' ? a.alumnos === 'todos' && todos.some(pendiente) : destino.some(pendiente);
-  });
-
 /**
  * Plan sugerido para la semana, a partir de cómo va el curso: avanzar en el nivel donde está, reforzar las
  * palabras que más cuestan y apoyar a quienes más lo necesitan. Son sugerencias: la docente acepta o ajusta.
@@ -41,20 +34,22 @@ const yaCubierto = (asignaciones: Asignacion[], cuentoId: string, destino: 'todo
 export function usePlanSemanal(): PropuestaPlan[] | null {
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
-  const progresos = useProgresos();
-  const registros = useRegistros();
-  const libro = useLibroCurso();
-  const asignaciones = useAsignacionesStore((s) => s.asignaciones);
+  const cursoId = useCursoStore((s) => s.cursoId);
+  const { libro } = useLibroCurso();
+  const tareas = useTareasDelCurso(cursoId).data;
+  const idsDelCurso = useMemo(() => (alumnos ?? []).map((a) => a.id ?? '').filter(Boolean), [alumnos]);
+  const { porEstudiante, cargando } = useActividadesDelCurso(idsDelCurso);
 
   return useMemo(() => {
-    if (!alumnos || !cuentos || !progresos || !registros || !libro) return null;
-    const ids = alumnos.map((a) => a.id ?? '').filter(Boolean);
+    if (!alumnos || !cuentos || !libro || !tareas || cargando) return null;
+    const ids = idsDelCurso;
     const publicados = cuentos.filter((c) => c.estado === 'publicado' && c.id);
-    const leidoPor = (cuentoId: string) => new Set(progresos.filter((p) => p.completado && p.cuentoId === cuentoId).map((p) => p.alumnoId)).size;
+    const leidoPor = (cuentoId: string) =>
+      [...porEstudiante.values()].filter((a) => a.progresos.some((p) => p.completado && p.cuento === cuentoId)).length;
     const propuestas: PropuestaPlan[] = [];
     const usados = new Set<string>();
     const agregar = (p: Omit<PropuestaPlan, 'id'>) => {
-      if (usados.has(p.cuento.id ?? '') || yaCubierto(asignaciones, p.cuento.id ?? '', p.destino, ids, registros)) return;
+      if (usados.has(p.cuento.id ?? '') || yaHayTareaPendiente(tareas, p.cuento.id ?? '', p.destino)) return;
       usados.add(p.cuento.id ?? '');
       propuestas.push({ ...p, id: `plan-${propuestas.length}-${p.cuento.id}` });
     };
@@ -79,7 +74,8 @@ export function usePlanSemanal(): PropuestaPlan[] | null {
     }
 
     // 2. Reforzar lo que más cuesta al curso
-    const delCurso = palabrasDificiles(resultadosDeRegistros(registros, cuentos), 6).filter((p) => p.veces >= 2);
+    const juegosDelCurso = [...porEstudiante.values()].flatMap((a) => a.juegos);
+    const delCurso = palabrasDificiles(resultadosDeJuegos(juegosDelCurso), 6).filter((p) => p.veces >= 2);
     if (delCurso.length > 0) {
       const mejor = publicados
         .map((c) => ({ c, coinciden: delCurso.filter((p) => palabrasDe(c).has(p.palabra.toLowerCase())).map((p) => p.palabra) }))
@@ -118,5 +114,5 @@ export function usePlanSemanal(): PropuestaPlan[] | null {
       });
 
     return propuestas;
-  }, [alumnos, cuentos, progresos, registros, libro, asignaciones]);
+  }, [alumnos, cuentos, libro, tareas, cargando, idsDelCurso, porEstudiante]);
 }

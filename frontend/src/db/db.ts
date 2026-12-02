@@ -12,6 +12,17 @@ import type {
   Tablero,
 } from '@/types';
 
+/** Algo que el niño hizo y todavía no llegó al servidor. `payload` es el ítem tal como lo recibe `POST /alumno/registros`. */
+export interface Pendiente {
+  id?: number;
+  tipo: 'progreso' | 'lectura' | 'juego' | 'calma' | 'tablero';
+  payload: Record<string, unknown>;
+  /** Token del niño que lo hizo: se envía con el suyo aunque después entre otro niño. */
+  token: string;
+  ingresoId?: string;
+  creado: string;
+}
+
 // Clases e Inicialización de Dexie.js
 export class LeerParaTodosDB extends Dexie {
   alumnos!: Table<Alumno>;
@@ -23,6 +34,7 @@ export class LeerParaTodosDB extends Dexie {
   misCuentos!: Table<MiCuento>;
   categorias!: Table<CategoriaTablero, string>;
   tableros!: Table<Tablero, string>;
+  pendientes!: Table<Pendiente, number>;
 
   constructor() {
     super('LeerParaTodosDB');
@@ -62,6 +74,12 @@ export class LeerParaTodosDB extends Dexie {
     this.version(6)
       .stores({})
       .upgrade((tx) => imagenesDeCarpetaUnaVez(tx.table('tableros'), tx.table('pictogramas')));
+
+    // v7: cola de lo que el niño hizo y falta enviar al servidor (progreso, lecturas, juegos, calma y tablero).
+    // Las demás tablas no cambian: no hay datos que migrar.
+    this.version(7).stores({
+      pendientes: '++id, tipo, creado',
+    });
   }
 }
 

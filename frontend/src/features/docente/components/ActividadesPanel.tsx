@@ -1,16 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarCheck, ClipboardList, Trash2 } from 'lucide-react';
-import { useAlumnos, useCuentos, useNiveles, useRegistros } from '@/api';
+import { CalendarCheck, ClipboardList, Pencil, Trash2 } from 'lucide-react';
+import { useAlumnos, useCuentos, useNiveles } from '@/api';
+import { mensajeDeError, useActividadDeEstudiante, useBorrarTarea, useCrearTarea, useTareasDelCurso, type DatosDeTarea } from '@/api/docenteServidor';
 import { usePlanSemanal } from '@/features/docente/components/usePlanSemanal';
 import { CrearActividad } from '@/features/docente/components/CrearActividad';
 import { EtiquetaTarea } from '@/features/docente/components/BloquesActividad';
+import { Cargando, ErrorDeCarga } from '@/features/docente/components/estadoDeCarga';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
-import { palabrasDificiles, resultadosDeRegistros } from '@/features/docente/components/resultados';
-import { destinatarios, estadoTarea, formatearLimite, resultadoDeTarea } from '@/features/tareas/estadoTarea';
-import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
+import { palabrasDificiles, resultadosDeJuegos } from '@/features/docente/components/resultados';
+import { estadoParaPantalla } from '@/features/docente/components/tareas';
+import { useActividadesDelCurso, useDesdeDeActividad } from '@/features/docente/components/useActividadesDelCurso';
+import { formatearLimite } from '@/features/tareas/estadoTarea';
 import { Button } from '@/shared/ui';
-import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
+import { useCursoStore, useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { Cuento } from '@/types';
 
 const CAMPO = 'w-full min-h-12 rounded-control border border-borderStrong bg-surface px-3 text-sm text-primary';
@@ -28,22 +31,28 @@ const proximoViernes = () => {
 /** Actividades: dejar un cuento con sus juegos como tarea, ver cómo va cada niño y qué palabras cuestan más. */
 export const ActividadesPanel: React.FC = () => {
   const nombreCurso = useEtiquetaCurso();
+  const cursoId = useCursoStore((st) => st.cursoId);
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
   // El id del nivel no siempre coincide con su letra (p. ej. 'nivel-b' es el nivel D): se muestra el código.
   const codigoDeNivel = new Map((useNiveles() ?? []).map((n) => [n.id, n.codigo]));
-  const registros = useRegistros();
-  const { asignaciones, asignar, quitar } = useAsignacionesStore();
+  const tareas = useTareasDelCurso(cursoId);
+  const crearTarea = useCrearTarea(cursoId);
+  const borrarTarea = useBorrarTarea(cursoId);
   const [params] = useSearchParams();
   const refuerzoDe = params.get('alumno');
 
   const plan = usePlanSemanal();
   const publicados = useMemo(() => (cuentos ?? []).filter((c) => c.estado === 'publicado'), [cuentos]);
+  const idsDelCurso = useMemo(() => (alumnos ?? []).map((a) => a.id ?? '').filter(Boolean), [alumnos]);
+  const actividadesDelCurso = useActividadesDelCurso(idsDelCurso);
+  const desde = useDesdeDeActividad();
+  const actividadDelRefuerzo = useActividadDeEstudiante(refuerzoDe, desde).data;
 
   // Si viene de «Asignar refuerzo», se sugieren los cuentos que traen las palabras que le cuestan
   const sugeridos = useMemo(() => {
-    if (!refuerzoDe || !registros || !cuentos) return { palabras: [] as string[], cuentos: new Map<string, string[]>() };
-    const palabras = palabrasDificiles(resultadosDeRegistros(registros.filter((r) => r.alumnoId === refuerzoDe), cuentos), 6).map((d) => d.palabra.toLowerCase());
+    if (!refuerzoDe || !actividadDelRefuerzo) return { palabras: [] as string[], cuentos: new Map<string, string[]>() };
+    const palabras = palabrasDificiles(resultadosDeJuegos(actividadDelRefuerzo.juegos), 6).map((d) => d.palabra.toLowerCase());
     const mapa = new Map<string, string[]>();
     publicados.forEach((c) => {
       const propias = palabrasDe(c);
@@ -51,45 +60,77 @@ export const ActividadesPanel: React.FC = () => {
       if (c.id && coinciden.length > 0) mapa.set(c.id, coinciden);
     });
     return { palabras, cuentos: mapa };
-  }, [refuerzoDe, registros, cuentos, publicados]);
+  }, [refuerzoDe, actividadDelRefuerzo, publicados]);
+
+  // Actividades que la docente creó (solo en este navegador): únicas que se pueden editar aquí
+  const propias = useMemo(() => (cuentos ?? []).filter((c) => c.origen === 'local' && c.id?.startsWith('actividad-propia-')), [cuentos]);
+  const [editando, setEditando] = useState<string | null>(null);
+  const cuentoEnEdicion = propias.find((c) => c.id === editando);
 
   const [cuentoElegido, setCuentoElegido] = useState<string | null>(null);
   const [destino, setDestino] = useState<'todos' | 'algunos'>(refuerzoDe ? 'algunos' : 'todos');
   const [seleccion, setSeleccion] = useState<string[]>(refuerzoDe ? [refuerzoDe] : []);
   const [limite, setLimite] = useState('');
   const [nota, setNota] = useState('');
-  const [aviso, setAviso] = useState('');
+  const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
 
   // Por defecto, el cuento que más palabras difíciles incluye
   const masAdecuado = [...sugeridos.cuentos.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[0];
   const cuentoId = cuentoElegido ?? masAdecuado ?? publicados[0]?.id ?? '';
-  const todosLosIds = (alumnos ?? []).map((a) => a.id ?? '').filter(Boolean);
   const nombreDe = (id: string) => alumnos?.find((a) => a.id === id)?.nombre ?? 'Estudiante';
 
   const dificultadCurso = useMemo(
-    () => (registros && cuentos ? palabrasDificiles(resultadosDeRegistros(registros, cuentos), 8) : []),
-    [registros, cuentos],
+    () => palabrasDificiles(resultadosDeJuegos([...actividadesDelCurso.porEstudiante.values()].flatMap((a) => a.juegos)), 8),
+    [actividadesDelCurso.porEstudiante],
   );
 
-  const puedeAsignar = !!cuentoId && (destino === 'todos' || seleccion.length > 0);
+  const puedeAsignar = !!cursoId && !!cuentoId && (destino === 'todos' || seleccion.length > 0) && !crearTarea.isPending;
 
-  const enviar = (e: React.FormEvent) => {
+  const datosDe = (cuento: string, destinoDeLaTarea: 'todos' | string[], limiteDeLaTarea: string, notaDeLaTarea: string): DatosDeTarea => ({
+    cuento,
+    para_todo_el_curso: destinoDeLaTarea === 'todos',
+    ...(destinoDeLaTarea === 'todos' ? {} : { estudiante_ids: destinoDeLaTarea }),
+    ...(limiteDeLaTarea ? { limite: limiteDeLaTarea } : {}),
+    ...(notaDeLaTarea.trim() ? { nota: notaDeLaTarea.trim() } : {}),
+  });
+
+  const avisar = (texto: string, esError = false) => {
+    setAviso({ texto, error: esError });
+    setTimeout(() => setAviso(null), esError ? 8000 : 3500);
+  };
+
+  const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!puedeAsignar) return;
-    asignar({
-      cuentoId,
-      alumnos: destino === 'todos' ? 'todos' : seleccion,
-      ...(limite ? { limite } : {}),
-      ...(nota.trim() ? { nota: nota.trim() } : {}),
-    });
-    setNota('');
-    setAviso(destino === 'todos' ? 'Tarea asignada a todo el curso.' : `Tarea asignada a ${seleccion.length} ${seleccion.length === 1 ? 'estudiante' : 'estudiantes'}.`);
-    setTimeout(() => setAviso(''), 3500);
+    try {
+      await crearTarea.mutateAsync(datosDe(cuentoId, destino === 'todos' ? 'todos' : seleccion, limite, nota));
+      setNota('');
+      avisar(destino === 'todos' ? 'Tarea asignada a todo el curso.' : `Tarea asignada a ${seleccion.length} ${seleccion.length === 1 ? 'estudiante' : 'estudiantes'}.`);
+    } catch (error) {
+      avisar(mensajeDeError(error, 'No se pudo asignar la tarea.'), true);
+    }
+  };
+
+  const asignarPropuestas = async (propuestas: NonNullable<typeof plan>) => {
+    try {
+      for (const p of propuestas) await crearTarea.mutateAsync(datosDe(p.cuento.id ?? '', p.destino, proximoViernes(), p.etiqueta));
+      avisar(propuestas.length === 1 ? 'Tarea asignada.' : `${propuestas.length} tareas asignadas.`);
+    } catch (error) {
+      avisar(mensajeDeError(error, 'No se pudo asignar la tarea.'), true);
+    }
+  };
+
+  const quitar = async (id: string) => {
+    try {
+      await borrarTarea.mutateAsync(id);
+    } catch (error) {
+      avisar(mensajeDeError(error, 'No se pudo quitar la tarea.'), true);
+    }
   };
 
   const alternar = (id: string) => setSeleccion((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
-  if (!alumnos || !cuentos || !registros) return <p className="text-secondary font-semibold">Cargando actividades…</p>;
+  if (!alumnos || !cuentos) return <Cargando>Cargando actividades…</Cargando>;
 
   return (
     <>
@@ -111,7 +152,8 @@ export const ActividadesPanel: React.FC = () => {
             <Button
               variant="secondary"
               size="md"
-              onClick={() => plan.forEach((p) => asignar({ cuentoId: p.cuento.id ?? '', alumnos: p.destino, limite: proximoViernes(), nota: p.etiqueta }))}
+              onClick={() => void asignarPropuestas(plan)}
+              disabled={crearTarea.isPending}
             >
               Asignar todo el plan
             </Button>
@@ -126,7 +168,8 @@ export const ActividadesPanel: React.FC = () => {
                 </div>
                 <Button
                   size="md"
-                  onClick={() => asignar({ cuentoId: p.cuento.id ?? '', alumnos: p.destino, limite: proximoViernes(), nota: p.etiqueta })}
+                  onClick={() => void asignarPropuestas([p])}
+                  disabled={crearTarea.isPending}
                   aria-label={`Asignar ${p.cuento.titulo}`}
                 >
                   Asignar
@@ -137,7 +180,27 @@ export const ActividadesPanel: React.FC = () => {
         </Hoja>
       )}
 
-      <CrearActividad alCrear={(id) => setCuentoElegido(id)} />
+      {cuentoEnEdicion ? (
+        <CrearActividad key={cuentoEnEdicion.id} cuento={cuentoEnEdicion} alCrear={(id) => setCuentoElegido(id)} alCerrar={() => setEditando(null)} />
+      ) : (
+        <CrearActividad alCrear={(id) => setCuentoElegido(id)} />
+      )}
+
+      {propias.length > 0 && !cuentoEnEdicion && (
+        <Hoja aria-label="Mis actividades propias">
+          <h2 className="font-display text-2xl font-semibold text-primary">Mis actividades propias</h2>
+          <ul className="mt-2 flex flex-col">
+            {propias.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-borderCustom py-3">
+                <p className="font-display text-xl font-semibold text-primary">{c.titulo}</p>
+                <Button variant="secondary" size="md" onClick={() => setEditando(c.id ?? null)} aria-label={`Editar ${c.titulo}`}>
+                  <Pencil className="w-4 h-4" aria-hidden /> Editar
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Hoja>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Hoja>
@@ -150,7 +213,7 @@ export const ActividadesPanel: React.FC = () => {
                 : 'Aún no hay palabras que le cuesten registradas.'}
             </p>
           )}
-          <form onSubmit={enviar} className="mt-3 flex flex-col gap-4">
+          <form onSubmit={(e) => void enviar(e)} className="mt-3 flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="tarea-cuento" className="text-sm font-semibold text-primary">Cuento y juegos</label>
               <select id="tarea-cuento" value={cuentoId} onChange={(e) => setCuentoElegido(e.target.value)} className={CAMPO}>
@@ -205,7 +268,11 @@ export const ActividadesPanel: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-3">
-              {aviso && <span role="status" className="text-sm font-semibold text-statusOk">✓ {aviso}</span>}
+              {aviso && (
+                <span role={aviso.error ? 'alert' : 'status'} className={`text-sm font-semibold ${aviso.error ? 'text-statusDanger' : 'text-statusOk'}`}>
+                  {aviso.error ? aviso.texto : `✓ ${aviso.texto}`}
+                </span>
+              )}
               <Button type="submit" size="lg" disabled={!puedeAsignar}>
                 <ClipboardList className="w-5 h-5" aria-hidden /> Asignar tarea
               </Button>
@@ -234,34 +301,41 @@ export const ActividadesPanel: React.FC = () => {
 
       <Hoja aria-label="Tareas asignadas">
         <h2 className="font-display text-2xl font-semibold text-primary">Tareas asignadas</h2>
-        {asignaciones.length === 0 ? (
+        {tareas.isPending && cursoId ? (
+          <div className="mt-3">
+            <Cargando>Cargando las tareas…</Cargando>
+          </div>
+        ) : tareas.error ? (
+          <div className="mt-3">
+            <ErrorDeCarga mensaje={mensajeDeError(tareas.error, 'No se pudieron cargar las tareas.')} onReintentar={() => void tareas.refetch()} />
+          </div>
+        ) : (tareas.data ?? []).length === 0 ? (
           <p className="mt-3 text-sm text-secondary">Aún no has asignado tareas.</p>
         ) : (
           <ul className="mt-2 flex flex-col">
-            {asignaciones.map((a) => {
-              const titulo = cuentos.find((c) => c.id === a.cuentoId)?.titulo ?? 'Cuento';
-              const ids = destinatarios(a, todosLosIds);
-              const filas = ids.map((id) => ({ id, estado: estadoTarea(a, id, registros), resultado: resultadoDeTarea(a, id, registros) }));
-              const hechas = filas.filter((f) => f.estado === 'hecha').length;
-              const porcentaje = ids.length > 0 ? Math.round((hechas / ids.length) * 100) : 0;
+            {(tareas.data ?? []).map((t) => {
+              const titulo = t.titulo || cuentos.find((c) => c.id === t.cuento)?.titulo || 'Cuento';
+              const hechas = t.estudiantes.filter((e) => e.estado === 'hecha').length;
+              const porcentaje = t.estudiantes.length > 0 ? Math.round((hechas / t.estudiantes.length) * 100) : 0;
               return (
-                <li key={a.id} className="border-t border-borderCustom py-4">
+                <li key={t.id} className="border-t border-borderCustom py-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-display text-xl font-semibold text-primary">{titulo}</p>
                       <p className="text-sm text-secondary">
-                        {a.alumnos === 'todos' ? 'Todo el curso' : ids.map(nombreDe).join(', ')}
-                        {a.limite ? ` · Para el ${formatearLimite(a.limite)}` : ' · Sin fecha límite'}
-                        {a.nota ? ` · ${a.nota}` : ''}
+                        {t.para_todo_el_curso ? 'Todo el curso' : t.estudiantes.map((e) => nombreDe(e.id)).join(', ')}
+                        {t.limite ? ` · Para el ${formatearLimite(t.limite)}` : ' · Sin fecha límite'}
+                        {t.nota ? ` · ${t.nota}` : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <p className="text-sm font-semibold text-primary">{hechas} de {ids.length} hechas</p>
+                      <p className="text-sm font-semibold text-primary">{hechas} de {t.estudiantes.length} hechas</p>
                       <button
                         type="button"
-                        onClick={() => window.confirm(`¿Quitar la tarea «${titulo}»? Los niños ya no la verán.`) && quitar(a.id)}
+                        onClick={() => window.confirm(`¿Quitar la tarea «${titulo}»? Los niños ya no la verán.`) && void quitar(t.id)}
+                        disabled={borrarTarea.isPending}
                         aria-label={`Quitar la tarea ${titulo}`}
-                        className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-control text-secondary hover:text-statusDanger hover:bg-statusDanger-bg cursor-pointer"
+                        className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-control text-secondary hover:text-statusDanger hover:bg-statusDanger-bg cursor-pointer disabled:opacity-50"
                       >
                         <Trash2 className="w-5 h-5" aria-hidden />
                       </button>
@@ -271,13 +345,10 @@ export const ActividadesPanel: React.FC = () => {
                     <span className="block h-full bg-brand" style={{ width: `${porcentaje}%` }} />
                   </span>
                   <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2" aria-label="Estado por estudiante">
-                    {filas.map((f) => (
-                      <li key={f.id} className="inline-flex items-center gap-2 text-sm">
-                        <span className="font-semibold text-primary">{nombreDe(f.id)}</span>
-                        <EtiquetaTarea estado={f.estado} />
-                        {f.resultado && f.resultado.total ? (
-                          <span className="text-xs text-secondary">{f.resultado.aciertos} de {f.resultado.total}</span>
-                        ) : null}
+                    {t.estudiantes.map((e) => (
+                      <li key={e.id} className="inline-flex items-center gap-2 text-sm">
+                        <span className="font-semibold text-primary">{nombreDe(e.id)}</span>
+                        <EtiquetaTarea estado={estadoParaPantalla(e.estado)} />
                       </li>
                     ))}
                   </ul>

@@ -166,7 +166,8 @@ export interface Registro {
   id?: string;
   alumnoId: string;
   tipo: 'sesion' | 'lectura' | 'tablero' | 'actividad' | 'calma' | 'mi_cuento';
-  cuentoId?: string; // Solo para tipo 'actividad': cuento al que pertenecen los juegos
+  cuentoId?: string; // Para tipo 'actividad' y 'lectura': cuento al que pertenece
+  paginaHasta?: number; // Solo para tipo 'lectura': página (base 1) hasta la que llegó
   aciertos?: number; // Solo para tipo 'actividad': juegos resueltos sin ayuda
   total?: number; // Solo para tipo 'actividad': juegos de la sesión
   dificiles?: string[]; // Solo para tipo 'actividad': palabras en las que necesitó ayuda

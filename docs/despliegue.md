@@ -12,6 +12,7 @@ Stack: Postgres 16, PHP-FPM (API y cola) y nginx (sirve el frontend compilado). 
 
 1. `.env` en la raíz (como `.env.example`): `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` con una clave fuerte, y opcionalmente `WEB_PORT` y `NOMBRE_CURSO` (p. ej. `"Kínder A"`, aparece en el panel docente; si cambia, hay que reconstruir la imagen web).
 2. `backend/.env`: copia `backend/.env.production.example` y reemplaza todo lo que dice `CAMBIAR`. Los `DB_*` deben ser iguales a los de la raíz. Si el proxy está en el mismo servidor, restringe `TRUSTED_PROXIES` a su IP. Estos archivos no se suben al repositorio.
+3. `CODIGO_ACCESO_CLAVE` (en `backend/.env`): clave con que se calcula el hash (HMAC) de los códigos de acceso de las tarjetas de los alumnos. Genérala una sola vez con `php -r 'echo bin2hex(random_bytes(32));'`. Debe ser **secreta** (no se comparte ni se sube al repositorio) y **estable**: si cambia o se pierde, todas las tarjetas impresas dejan de servir y hay que volver a generar los códigos. Inclúyela en el respaldo seguro de los secretos, junto a `APP_KEY`.
 
 ## Primera puesta en marcha
 
@@ -28,6 +29,8 @@ docker compose -f docker-compose.prod.yml exec app runuser -u www-data -- php ar
 # Primer administrador (imprime una clave temporal)
 docker compose -f docker-compose.prod.yml exec app runuser -u www-data -- php artisan admin:crear correo@liceo.cl "Nombre Apellido"
 ```
+
+La migración de contenido y plantilla (`2026_12_02_000001_contenido_de_la_app` y `2026_12_02_000002_plantilla_del_tablero`) se aplica con ese mismo `php artisan migrate --force`, tanto en la primera puesta en marcha como al actualizar. Crea el usuario de sistema `contenido-app@sistema.invalid`, que es dueño del contenido de la app y de la plantilla del tablero: está **inactivo** (no puede iniciar sesión) y **no se debe borrar**, o el contenido pierde a su dueño.
 
 Nunca uses `migrate:fresh` ni `migrate:rollback` en producción: borran datos.
 

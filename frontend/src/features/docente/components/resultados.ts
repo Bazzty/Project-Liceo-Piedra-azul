@@ -1,3 +1,4 @@
+import type { JuegoDelServidor } from '@/api/docenteServidor';
 import type { Cuento, Registro } from '@/types';
 import { UMBRALES } from '@/features/docente/components/umbrales';
 
@@ -14,7 +15,10 @@ export interface ResultadoActividad {
   descanso: boolean;
 }
 
-/** Resultados de las sesiones de juegos, de la más reciente a la más antigua. */
+/**
+ * Resultados de los registros de juegos guardados en este navegador. Ya no lo usa el panel docente (que lee el servidor):
+ * lo sigue usando la pantalla de juegos del niño para saber qué palabras le cuestan.
+ */
 export const resultadosDeRegistros = (registros: Registro[], cuentos: Cuento[]): ResultadoActividad[] =>
   registros
     .filter((r) => r.tipo === 'actividad')
@@ -35,6 +39,21 @@ export const resultadosDeRegistros = (registros: Registro[], cuentos: Cuento[]):
         descanso: !!r.descanso,
       };
     })
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+/** Resultados de las sesiones de juegos que registró el servidor, de la más reciente a la más antigua. */
+export const resultadosDeJuegos = (juegos: JuegoDelServidor[]): ResultadoActividad[] =>
+  juegos
+    .map((j) => ({
+      fecha: j.ocurrido_at,
+      cuentoId: j.cuento,
+      titulo: j.titulo || 'Actividades',
+      aciertos: j.aciertos,
+      total: j.total,
+      porcentaje: j.total > 0 ? Math.round((j.aciertos / j.total) * 100) : 0,
+      dificiles: j.dificiles ?? [],
+      descanso: Boolean(j.descanso),
+    }))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 
 /** Palabras en las que más veces pidieron ayuda, de la que más cuesta a la que menos. */

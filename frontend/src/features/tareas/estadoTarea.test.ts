@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { destinatarios, estadoTarea, formatearLimite } from '@/features/tareas/estadoTarea';
-import type { Asignacion } from '@/features/tareas/useAsignacionesStore';
+import type { Asignacion } from '@/features/tareas/estadoTarea';
 import type { Registro } from '@/types';
 
 const tarea: Asignacion = { id: 't1', cuentoId: 'sapo', alumnos: ['ana'], creada: '2026-11-01T10:00:00.000Z', limite: '2026-11-05' };

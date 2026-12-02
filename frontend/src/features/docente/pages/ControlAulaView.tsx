@@ -1,19 +1,74 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Monitor, Play, Square } from 'lucide-react';
 import { useAlumnos } from '@/api';
 import { ROUTES } from '@/app/routes';
+import { abrirSesionAula, cerrarSesionAula, sesionAulaVigente, type PasoDeAgenda } from '@/api/alumno';
+import { aSesionAulaLocal } from '@/features/acceso/sesionAlumno';
+import { useCursoStore } from '@/features/docente/useCursoStore';
+import { useAjustesStore } from '@/shared/store/useAjustesStore';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { AdminLayout } from '@/features/docente/AdminLayout';
 import { AgendaClase } from '@/features/docente/components/AgendaClase';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { Avatar, Button } from '@/shared/ui';
 
+/** Minutos que dura la clase si la docente no elige otra cosa. */
+const MINUTOS_POR_DEFECTO = 90;
+
+/** La agenda de la clase: dos pasos distintos. Si la guardada repite el mismo paso, se usa la de siempre. */
+const agendaValida = (agenda: [PasoDeAgenda, PasoDeAgenda]): [PasoDeAgenda, PasoDeAgenda] =>
+  agenda[0] !== agenda[1] ? agenda : ['leer', 'hablar'];
+
 /** Control de aula: habilita los computadores del laboratorio y define la agenda visual de la clase. */
 export const ControlAulaView: React.FC = () => {
   const navigate = useNavigate();
-  const { isClassroomSessionActive, activarSesionAula, desactivarSesionAula } = useAuthStore();
+  const { isClassroomSessionActive, sesionAula, activarSesionAulaDelServidor, desactivarSesionAula } = useAuthStore();
   const alumnos = useAlumnos();
+  const cursoId = useCursoStore((s) => s.cursoId);
+  const agendaClase = useAjustesStore((s) => s.agendaClase);
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // La clase es la del servidor: al abrir la pantalla se refleja lo que él tiene para este curso.
+  useEffect(() => {
+    if (!cursoId) return;
+    let vigente = true;
+    void sesionAulaVigente(cursoId).then((r) => {
+      if (!vigente || !r.ok) return; // sin conexión se deja lo que este computador ya sabía
+      if (r.sesion) useAuthStore.getState().activarSesionAulaDelServidor(aSesionAulaLocal(r.sesion));
+      else if (useAuthStore.getState().isClassroomSessionActive) useAuthStore.getState().desactivarSesionAula();
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [cursoId]);
+
+  const activar = async () => {
+    if (!cursoId || trabajando) return;
+    setTrabajando(true);
+    setError(null);
+    const [primero, despues] = agendaValida(agendaClase);
+    const r = await abrirSesionAula(cursoId, { agendaPrimero: primero, agendaDespues: despues, minutos: MINUTOS_POR_DEFECTO });
+    if (r.ok) activarSesionAulaDelServidor(aSesionAulaLocal(r.sesion));
+    else setError(r.mensaje);
+    setTrabajando(false);
+  };
+
+  const terminar = async () => {
+    if (trabajando) return;
+    setTrabajando(true);
+    setError(null);
+    // Si este computador no guardó el id de la clase (p. ej. se abrió desde otro), se le pregunta al servidor.
+    let id = sesionAula?.id;
+    if (!id && cursoId) {
+      const r = await sesionAulaVigente(cursoId);
+      id = r.ok ? r.sesion?.id : undefined;
+    }
+    if (!id || (await cerrarSesionAula(id))) desactivarSesionAula();
+    else setError('No se pudo terminar la clase: revisa la conexión e intenta de nuevo.');
+    setTrabajando(false);
+  };
 
   return (
     <AdminLayout activeSection="aula">
@@ -36,11 +91,11 @@ export const ControlAulaView: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-3">
           {isClassroomSessionActive ? (
-            <Button variant="danger" size="lg" onClick={desactivarSesionAula}>
+            <Button variant="danger" size="lg" onClick={() => void terminar()} disabled={trabajando}>
               <Square className="w-5 h-5" aria-hidden /> Terminar la clase
             </Button>
           ) : (
-            <Button size="lg" onClick={() => activarSesionAula()}>
+            <Button size="lg" onClick={() => void activar()} disabled={trabajando || !cursoId}>
               <Play className="w-5 h-5" aria-hidden /> Activar la clase (1,5 horas)
             </Button>
           )}
@@ -48,6 +103,13 @@ export const ControlAulaView: React.FC = () => {
             <Monitor className="w-5 h-5" aria-hidden /> Ver mosaico en tiempo real
           </Button>
         </div>
+        {error ? (
+          <p role="alert" className="basis-full text-sm font-semibold text-statusDanger">
+            {error}
+          </p>
+        ) : !cursoId ? (
+          <p className="basis-full text-sm font-semibold text-secondary">Elige un curso para activar la clase.</p>
+        ) : null}
       </Hoja>
 
       <Hoja aria-label="Estudiantes habilitados">

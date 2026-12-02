@@ -160,7 +160,13 @@ export const MiCuentoView: React.FC = () => {
         const fecha = new Date().toISOString();
         const completa = eleccion as Eleccion;
         await crearMiCuento({ alumnoId: activeStudentId, quien: completa.quien, donde: completa.donde, accion: completa.accion, fecha });
-        await crearRegistro({ alumnoId: activeStudentId, tipo: 'mi_cuento', detalle: resumenParaDocente(completa), lugar: lugarDeLaSesion(useAuthStore.getState().sessionType), fecha });
+        // Ya está guardado: se marca antes del registro para que un fallo de este no deje guardar un duplicado
+        setGuardado(true);
+        try {
+          await crearRegistro({ alumnoId: activeStudentId, tipo: 'mi_cuento', detalle: resumenParaDocente(completa), lugar: lugarDeLaSesion(useAuthStore.getState().sessionType), fecha });
+        } catch (error) {
+          console.warn('No se pudo guardar el registro del cuento', error);
+        }
       }
       setGuardado(true);
       setCelebra(true);

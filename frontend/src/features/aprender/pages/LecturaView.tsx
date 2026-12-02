@@ -13,12 +13,15 @@ import { LluviaEstrellas } from '@/shared/components/LluviaEstrellas';
 import { OsoBurbuja } from '@/shared/components/OsoBurbuja';
 import { useGuideStore } from '@/shared/store/useGuideStore';
 import { getPersonajeAudio } from '@/shared/config/audioConfig';
-import { useHablar } from '@/shared/hooks/useHablar';
+import { callar, useHablar } from '@/shared/hooks/useHablar';
 import { useAjustesStore } from '@/shared/store/useAjustesStore';
 import { Button } from '@/shared/ui';
 import '@/styles/lectura.css';
 
 const pausa = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Duración estimada de leer una palabra cuando el MP3 no informa su duración. */
+const MS_POR_PALABRA = 700;
 
 /** Lector dual: pictograma grande + palabra escrita; al escuchar, se resalta la palabra que suena. */
 export const LecturaView: React.FC = () => {
@@ -48,11 +51,12 @@ export const LecturaView: React.FC = () => {
 
   const paginas = useMemo(() => cuento?.paginas ?? [], [cuento]);
   const paginaData = paginas[paginaActual];
-  const esUltimaPagina = paginaActual === paginas.length - 1;
+  const esUltimaPagina = paginaActual >= paginas.length - 1;
   const palabras = useMemo(() => paginaData?.palabras ?? [], [paginaData]);
 
   const detener = useCallback(() => {
     ejecucion.current += 1;
+    callar();
     audioActual.current?.pause();
     audioActual.current = null;
     setPalabraActiva(null);
@@ -65,6 +69,7 @@ export const LecturaView: React.FC = () => {
     detener();
     const miId = ejecucion.current;
     if (palabras.length === 0) return;
+    // detener() ya cortó la voz y el audio del store; nada suena encima de la narración
     setReproduciendo(true);
 
     const { sonido, vozLenta } = useAjustesStore.getState();
@@ -76,7 +81,10 @@ export const LecturaView: React.FC = () => {
         const audio = new Audio(url);
         audio.playbackRate = tasa;
         audioActual.current = audio;
-        audio.onloadedmetadata = () => alCargar?.((audio.duration / tasa) * 1000);
+        audio.onloadedmetadata = () => {
+          const duracionMs = Number.isFinite(audio.duration) && audio.duration > 0 ? (audio.duration / tasa) * 1000 : palabras.length * MS_POR_PALABRA;
+          alCargar?.(duracionMs);
+        };
         audio.onended = () => resolve(true);
         audio.onerror = () => resolve(false);
         audio.play().catch(() => resolve(false));
@@ -147,13 +155,35 @@ export const LecturaView: React.FC = () => {
     setStickerNuevo(indiceSticker);
     setCompletada(true);
     if (activeStudentId && cuento?.id && !supervision) {
-      const ahora = new Date().toISOString();
-      await registrarProgreso({ alumnoId: activeStudentId, cuentoId: cuento.id, completado: true, fechaUltimoAcceso: ahora });
-      await crearRegistro({ alumnoId: activeStudentId, tipo: 'lectura', detalle: `Terminó «${cuento.titulo}»`, lugar: lugarDeLaSesion(useAuthStore.getState().sessionType), fecha: ahora });
+      try {
+        const ahora = new Date().toISOString();
+        await registrarProgreso({ alumnoId: activeStudentId, cuentoId: cuento.id, completado: true, fechaUltimoAcceso: ahora });
+        await crearRegistro({ alumnoId: activeStudentId, tipo: 'lectura', cuentoId: cuento.id, paginaHasta: paginaActual + 1, palabrasEscuchadas: 0, detalle: `Terminó «${cuento.titulo}»`, lugar: lugarDeLaSesion(useAuthStore.getState().sessionType), fecha: ahora });
+      } catch (error) {
+        console.warn('No se pudo guardar el avance de lectura', error);
+      }
     }
   };
 
   const volverAlCatalogo = () => navigate(ROUTES.catalogo(nivelId));
+
+  if (cuento === null || (cuento && paginas.length === 0)) {
+    return (
+      <LayoutEstudiante onVolver={volverAlCatalogo}>
+        <main className="flex-1 flex flex-col items-center justify-center gap-8 p-6">
+          <OsoBurbuja
+            mensaje={cuento === null ? 'No encontré ese cuento' : 'Este cuento aún no tiene páginas'}
+            size="lg"
+            hablarAlAparecer
+          />
+          <Button variant="accent" size="xl" onClick={volverAlCatalogo}>
+            <BookOpen className="w-8 h-8" aria-hidden />
+            Ver cuentos
+          </Button>
+        </main>
+      </LayoutEstudiante>
+    );
+  }
 
   if (!cuento) {
     return (
@@ -218,7 +248,6 @@ export const LecturaView: React.FC = () => {
         tipo: 'actor',
         lado: 'izquierda',
         mensaje: '¡Vamos a leer!',
-        clave: 'elige_cuento',
         callado: true,
         reaccionInicial: 'saludo',
         tiempoVisible: 6000,
@@ -282,7 +311,8 @@ export const LecturaView: React.FC = () => {
 
         {/* La oración completa, con la palabra que suena resaltada */}
         {palabras.length > 1 && (
-          <p className="oracion-lectura" aria-label={paginaData?.textoCompleto}>
+          <p className="oracion-lectura">
+            <span className="sr-only">{paginaData?.textoCompleto}</span>
             {palabras.map((p, i) => (
               <React.Fragment key={`${paginaActual}-s${i}`}>
                 <span className="palabra-oracion" data-activa={palabraActiva === i ? '1' : '0'} aria-hidden>

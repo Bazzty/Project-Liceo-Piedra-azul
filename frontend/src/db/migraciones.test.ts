@@ -75,8 +75,8 @@ describe('imagenesDeCarpetaUnaVez', () => {
 
 describe('esquema de la base local', () => {
   it('«misCuentos» (por niño y fecha) convive con las tablas anteriores', () => {
-    expect(db.verno).toBe(6);
-    expect(db.tables.map((t) => t.name).sort()).toEqual(['alumnos', 'categorias', 'cuentos', 'misCuentos', 'niveles', 'pictogramas', 'progresos', 'registros', 'tableros']);
+    expect(db.verno).toBe(7);
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['alumnos', 'categorias', 'cuentos', 'misCuentos', 'niveles', 'pendientes', 'pictogramas', 'progresos', 'registros', 'tableros']);
     expect(db.table('misCuentos').schema.indexes.map((i) => i.name)).toEqual(['alumnoId', 'fecha']);
     // Los datos de un navegador que ya estaba en la versión 3 siguen como estaban: la 4 no tiene migración
     expect(db.table('registros').schema.indexes.map((i) => i.name)).toEqual(['alumnoId', 'tipo', 'fecha']);

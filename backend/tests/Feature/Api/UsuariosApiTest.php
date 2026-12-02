@@ -8,6 +8,8 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
+beforeEach(fn () => quitarContenidoDeLaApp());
+
 function actuarComoAdmin(): User
 {
     return Sanctum::actingAs(User::factory()->create(['rol' => 'admin']));

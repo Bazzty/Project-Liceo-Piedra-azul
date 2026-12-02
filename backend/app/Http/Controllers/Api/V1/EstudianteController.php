@@ -21,6 +21,11 @@ class EstudianteController extends Controller
 {
     private const TEMAS = ['suave', 'alto-contraste', 'calida', 'monocromatica'];
 
+    private const APOYOS = ['vozLenta', 'sinMovimiento', 'barrido', 'pocasOpciones'];
+
+    /** Voces que la app sabe usar (VozId del frontend). */
+    private const VOCES = ['catalina-cl'];
+
     public function index(Request $request): JsonResponse
     {
         $filtros = $request->validate([
@@ -42,7 +47,7 @@ class EstudianteController extends Controller
         $datos = $this->validar($request, creando: true);
         // Sin curso indicado, va al curso del año de quien lo agrega (se crea si no existe).
         $curso = isset($datos['curso_id']) ? $this->cursoPermitido($request->user(), $datos['curso_id']) : Curso::delAnioPara($request->user());
-        unset($datos['curso_id']);
+        unset($datos['curso_id'], $datos['apoyos']); // los apoyos se ajustan al editar
 
         $estudiante = DB::transaction(function () use ($datos, $curso, $request) {
             $estudiante = Estudiante::create([...$datos, 'curso_id' => $curso->id, 'activo' => true]);
@@ -62,8 +67,16 @@ class EstudianteController extends Controller
             $datos['curso_id'] = $this->cursoPermitido($request->user(), $datos['curso_id'])->id;
         }
 
-        DB::transaction(function () use ($modelo, $datos, $request) {
+        $apoyos = $datos['apoyos'] ?? null;
+        unset($datos['apoyos']);
+        // Solo los nombres de lo que cambió; el texto de la nota y los motivos no van al registro.
+        $camposAjustes = array_values(array_intersect(['tema_visual', 'personaje', 'voz', 'nota_docente', 'apoyos'], [...array_keys($datos), ...($apoyos !== null ? ['apoyos'] : [])]));
+
+        DB::transaction(function () use ($modelo, $datos, $apoyos, $camposAjustes, $request) {
             $modelo->update($datos);
+            if ($apoyos !== null) {
+                $this->guardarApoyos($modelo, $apoyos);
+            }
             // Un cambio hecho a mano manda: deshacer un cierre de semestre ya no lo toca.
             if (array_key_exists('activo', $datos) || array_key_exists('curso_id', $datos)) {
                 DB::table('periodo_bajas')->where('estudiante_id', $modelo->id)->delete();
@@ -73,10 +86,38 @@ class EstudianteController extends Controller
                 array_key_exists('activo', $datos) => 'estudiante.reactivar',
                 default => 'estudiante.editar',
             };
-            $this->registrar($request, $accion, $modelo);
+            $this->registrar($request, $accion, $modelo, $camposAjustes);
         });
 
-        return response()->json($this->presentar($modelo));
+        return response()->json($this->presentar($modelo->refresh()));
+    }
+
+    /**
+     * Genera el código de tarjeta (5 dígitos). Se ve en claro solo en esta respuesta: en la base queda el HMAC.
+     * Un código nuevo anula el anterior y cierra las sesiones abiertas del niño.
+     */
+    public function codigo(Request $request, string $estudiante): JsonResponse
+    {
+        $modelo = $this->visibles($request->user())->findOrFail($estudiante);
+
+        if (! Estudiante::claveDeCodigoConfigurada()) {
+            return response()->json(['message' => 'Los códigos de tarjeta no están disponibles: falta configurar la clave del servidor.'], 503);
+        }
+
+        $codigo = DB::transaction(function () use ($modelo, $request) {
+            do {
+                $codigo = str_pad((string) random_int(0, 99999), 5, '0', STR_PAD_LEFT);
+                $hash = Estudiante::hashDeCodigo($codigo);
+            } while (Estudiante::where('codigo_acceso_hash', $hash)->exists());
+
+            $modelo->forceFill(['codigo_acceso_hash' => $hash, 'intentos_fallidos' => 0, 'bloqueado_hasta' => null])->save();
+            $modelo->tokens()->delete();
+            $this->registrar($request, 'estudiante.codigo', $modelo);
+
+            return $codigo;
+        });
+
+        return response()->json(['codigo' => $codigo]);
     }
 
     /**
@@ -93,6 +134,32 @@ class EstudianteController extends Controller
         }
 
         return $consulta;
+    }
+
+    /**
+     * Una fila por apoyo activo: inactivo borra la fila; si ya existía se conserva su "desde" salvo que venga otro.
+     *
+     * @param  array<int, array<string, mixed>>  $apoyos
+     */
+    private function guardarApoyos(Estudiante $e, array $apoyos): void
+    {
+        foreach ($apoyos as $a) {
+            $filtro = ['estudiante_id' => $e->id, 'apoyo' => $a['apoyo']];
+            if (! $a['activo']) {
+                DB::table('estudiante_apoyos')->where($filtro)->delete();
+
+                continue;
+            }
+            $valores = ['motivo' => $a['motivo'] ?? null, 'updated_at' => now()];
+            if (! empty($a['desde'])) {
+                $valores['desde'] = $a['desde'];
+            }
+            if (DB::table('estudiante_apoyos')->where($filtro)->exists()) {
+                DB::table('estudiante_apoyos')->where($filtro)->update($valores);
+            } else {
+                DB::table('estudiante_apoyos')->insert([...$filtro, ...$valores, 'created_at' => now()]);
+            }
+        }
     }
 
     /** Un curso que la cuenta puede gestionar; si no, se responde como si no existiera. */
@@ -127,6 +194,13 @@ class EstudianteController extends Controller
             'inicial_apellido' => ['sometimes', 'nullable', 'string', 'size:1', 'regex:/^\p{Lu}$/u'],
             'tema_visual' => ['sometimes', 'in:'.implode(',', self::TEMAS)],
             'personaje' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'voz' => ['sometimes', 'nullable', 'in:'.implode(',', self::VOCES)],
+            'nota_docente' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'apoyos' => ['sometimes', 'array', 'max:4'],
+            'apoyos.*.apoyo' => ['required', 'in:'.implode(',', self::APOYOS)],
+            'apoyos.*.activo' => ['required', 'boolean'],
+            'apoyos.*.motivo' => ['nullable', 'string', 'max:300'],
+            'apoyos.*.desde' => ['nullable', 'date'],
             'activo' => $creando ? ['prohibited'] : ['sometimes', 'boolean'],
             'curso_id' => ['sometimes', 'string'],
         ], [
@@ -135,6 +209,9 @@ class EstudianteController extends Controller
             'inicial_apellido.size' => 'Escribe solo la inicial del apellido (una letra).',
             'inicial_apellido.regex' => 'La inicial del apellido debe ser una letra.',
             'tema_visual.in' => 'El color elegido no es válido.',
+            'voz.in' => 'La voz elegida no es válida.',
+            'nota_docente.max' => 'La nota no puede pasar de 2000 caracteres.',
+            'apoyos.*.apoyo.in' => 'El apoyo elegido no es válido.',
             'activo.boolean' => 'El valor de activo no es válido.',
         ]);
     }
@@ -142,6 +219,9 @@ class EstudianteController extends Controller
     /** @return array<string, mixed> */
     private function presentar(Estudiante $e): array
     {
+        $apoyos = DB::table('estudiante_apoyos')->where('estudiante_id', $e->id)->get()
+            ->mapWithKeys(fn ($f) => [$f->apoyo => ['activo' => true, 'motivo' => $f->motivo, 'desde' => $f->desde]])->all();
+
         return [
             'id' => $e->id,
             'curso_id' => $e->curso_id,
@@ -149,13 +229,16 @@ class EstudianteController extends Controller
             'inicial_apellido' => $e->inicial_apellido,
             'tema_visual' => $e->tema_visual,
             'personaje' => $e->personaje,
+            'voz' => $e->voz,
+            'nota_docente' => $e->nota_docente,
+            'apoyos' => (object) $apoyos,
             'activo' => $e->activo,
             'creado' => $e->created_at?->toIso8601String(),
         ];
     }
 
     /** Deja constancia en audit_logs. Solo ids: el nombre del menor no se copia al registro. */
-    private function registrar(Request $request, string $accion, Estudiante $estudiante): void
+    private function registrar(Request $request, string $accion, Estudiante $estudiante, array $campos = []): void
     {
         DB::table('audit_logs')->insert([
             'id' => (string) Str::ulid(),
@@ -163,7 +246,7 @@ class EstudianteController extends Controller
             'estudiante_id' => $estudiante->id,
             'accion' => $accion,
             'ip' => $request->ip(),
-            'detalle' => json_encode(['curso_id' => $estudiante->curso_id]),
+            'detalle' => json_encode(['curso_id' => $estudiante->curso_id] + ($campos ? ['campos' => $campos] : [])),
         ]);
     }
 }

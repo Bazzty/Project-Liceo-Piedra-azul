@@ -5,7 +5,23 @@ export type VelocidadBarrido = 'lento' | 'normal' | 'rapido';
 
 export type PasoAgenda = 'leer' | 'hablar' | 'estrellas';
 
+/** Lo que se guarda para cada niño: no se arrastra de un niño al siguiente en el mismo equipo. */
+export interface AjustesPorAlumno {
+  sonido: boolean;
+  barridoVelocidad: VelocidadBarrido;
+  agenda: [PasoAgenda, PasoAgenda];
+}
+
+const AGENDA_INICIAL: [PasoAgenda, PasoAgenda] = ['leer', 'hablar'];
+
 export interface AjustesState {
+  /** Niño cuyos ajustes (sonido, velocidad del barrido y agenda) están cargados; `null` = sin niño (la docente). */
+  alumnoId: string | null;
+  porAlumno: Record<string, AjustesPorAlumno>;
+  /** Agenda de la clase: la que deja la docente y la que ve todo niño que no tiene una propia. */
+  agendaClase: [PasoAgenda, PasoAgenda];
+  /** Carga los ajustes de ese niño, o los valores por defecto si aún no tiene. */
+  cargarAlumno: (alumnoId: string | null) => void;
   /** Sonidos suaves y voz. Apagado = pantalla en silencio. */
   sonido: boolean;
   /** Animaciones. Apagado = pantalla quieta (además se respeta el ajuste del sistema). */
@@ -30,22 +46,71 @@ export interface AjustesState {
 
 export const useAjustesStore = create<AjustesState>()(
   persist(
-    (set) => ({
-      sonido: true,
-      movimiento: true,
-      vozLenta: false,
-      barrido: false,
-      barridoVelocidad: 'normal',
-      pocasOpciones: false,
-      agenda: ['leer', 'hablar'],
-      setSonido: (sonido) => set({ sonido }),
-      setMovimiento: (movimiento) => set({ movimiento }),
-      setVozLenta: (vozLenta) => set({ vozLenta }),
-      setBarrido: (barrido) => set({ barrido }),
-      setBarridoVelocidad: (barridoVelocidad) => set({ barridoVelocidad }),
-      setPocasOpciones: (pocasOpciones) => set({ pocasOpciones }),
-      setAgenda: (agenda) => set({ agenda }),
-    }),
-    { name: 'ajustes-estudiante' },
+    (set, get) => {
+      /** Cambia un ajuste de los que van por niño: se aplica ahora y se guarda a nombre del niño activo. */
+      const cambiar = (cambios: Partial<AjustesPorAlumno>) => {
+        const { alumnoId, porAlumno, sonido, barridoVelocidad, agenda } = get();
+        if (!alumnoId) {
+          set({
+            ...cambios,
+            ...(cambios.agenda ? { agendaClase: cambios.agenda } : {}),
+          });
+          return;
+        }
+        const propios: AjustesPorAlumno = {
+          ...{ sonido, barridoVelocidad, agenda },
+          ...porAlumno[alumnoId],
+          ...cambios,
+        };
+        set({ ...cambios, porAlumno: { ...porAlumno, [alumnoId]: propios } });
+      };
+      return {
+        alumnoId: null,
+        porAlumno: {},
+        agendaClase: AGENDA_INICIAL,
+        cargarAlumno: (alumnoId) => {
+          const { porAlumno, agendaClase } = get();
+          const propios = alumnoId ? porAlumno[alumnoId] : undefined;
+          set({
+            alumnoId,
+            sonido: propios?.sonido ?? true,
+            barridoVelocidad: propios?.barridoVelocidad ?? 'normal',
+            agenda: propios?.agenda ?? agendaClase,
+          });
+        },
+        sonido: true,
+        movimiento: true,
+        vozLenta: false,
+        barrido: false,
+        barridoVelocidad: 'normal',
+        pocasOpciones: false,
+        agenda: AGENDA_INICIAL,
+        setSonido: (sonido) => cambiar({ sonido }),
+        setMovimiento: (movimiento) => set({ movimiento }),
+        setVozLenta: (vozLenta) => set({ vozLenta }),
+        setBarrido: (barrido) => set({ barrido }),
+        setBarridoVelocidad: (barridoVelocidad) => cambiar({ barridoVelocidad }),
+        setPocasOpciones: (pocasOpciones) => set({ pocasOpciones }),
+        setAgenda: (agenda) => cambiar({ agenda }),
+      };
+    },
+    {
+      name: 'ajustes-estudiante',
+      version: 1,
+      // v0 guardaba sonido, agenda y velocidad del barrido para todo el equipo: la agenda pasa a ser la de la clase y
+      // el resto vuelve a los valores por defecto (no se sabe de qué niño eran).
+      migrate: (guardado, version) => {
+        const previo = (guardado ?? {}) as Partial<AjustesState>;
+        if (version >= 1) return previo as AjustesState;
+        return {
+          ...previo,
+          alumnoId: null,
+          porAlumno: {},
+          agendaClase: previo.agenda ?? AGENDA_INICIAL,
+          sonido: true,
+          barridoVelocidad: 'normal',
+        } as AjustesState;
+      },
+    },
   ),
 );

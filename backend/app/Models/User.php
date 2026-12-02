@@ -17,6 +17,9 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class User extends Authenticatable
 {
+    /** Autor inactivo de los cuentos y pictogramas que trae la app (lo crea una migración). No inicia sesión. */
+    public const EMAIL_SISTEMA = 'contenido-app@sistema.invalid';
+
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUlids, Notifiable;
 

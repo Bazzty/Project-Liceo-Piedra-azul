@@ -10,6 +10,8 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
+beforeEach(fn () => quitarContenidoDeLaApp());
+
 function docente(bool $revisa = false): User
 {
     return User::factory()->create(['rol' => 'docente', 'revisa_cuentos' => $revisa]);

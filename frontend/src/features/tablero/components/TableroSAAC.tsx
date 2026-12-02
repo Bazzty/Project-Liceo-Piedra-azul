@@ -143,9 +143,17 @@ export const TableroSAAC: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =>
   const [sonando, setSonando] = useState<number | null>(null);
   const [celebra, setCelebra] = useState(false);
   const corte = useRef(0);
+  // Cada "decir" toma un número nuevo: una secuencia vieja no puede mover la boca de la nueva
+  const tokenDecir = useRef(0);
   const boca = useBoca(sonando !== null);
   const [tecladoAbierto, setTecladoAbierto] = useState(false);
   const escritura = useEscritura({ frase, setFrase, maximo: PALABRAS_POR_FRASE, cortar: () => void (corte.current += 1) });
+
+  // Al abrir, el foco va a la primera acción del diálogo (Volver)
+  const volverRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    volverRef.current?.focus();
+  }, []);
 
   // Escape cierra primero el teclado y, si ya está cerrado, el tablero
   useEffect(() => {
@@ -185,8 +193,14 @@ export const TableroSAAC: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =>
     if (pics.length === 0) return;
     corte.current += 1;
     const mio = corte.current;
+    const token = ++tokenDecir.current;
     setCelebra(false);
-    await decirSecuencia(pics.map(aVoz), { alDecir: setSonando, cancelada: () => corte.current !== mio });
+    await decirSecuencia(pics.map(aVoz), {
+      alDecir: (indice) => {
+        if (tokenDecir.current === token) setSonando(indice);
+      },
+      cancelada: () => corte.current !== mio,
+    });
     if (corte.current === mio) {
       sonarAcierto();
       setCelebra(true);
@@ -232,9 +246,14 @@ export const TableroSAAC: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =>
     if (!ayuda) return;
     sonarToque();
     corte.current += 1;
+    const token = ++tokenDecir.current;
     escritura.limpiar();
     setFrase([ayuda]);
-    void decirSecuencia([{ texto: 'Necesito ayuda', audioUrl: audioDeTexto('Necesito ayuda') ?? ayuda.audioUrl }], { alDecir: setSonando });
+    void decirSecuencia([{ texto: 'Necesito ayuda', audioUrl: audioDeTexto('Necesito ayuda') ?? ayuda.audioUrl }], {
+      alDecir: (indice) => {
+        if (tokenDecir.current === token) setSonando(indice);
+      },
+    });
     registrar([ayuda], ' (botón de ayuda)');
   };
 
@@ -276,6 +295,7 @@ export const TableroSAAC: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =>
 
       <header className="flex items-center justify-between gap-3 px-3 sm:px-6 py-2 sm:py-3">
         <button
+          ref={volverRef}
           type="button"
           onClick={volver}
           aria-label={carpeta ? 'Volver al tablero principal' : 'Volver'}

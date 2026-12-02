@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, ClipboardList, LogOut, MessageCircle, PencilLine, Star, Volume2 } from 'lucide-react';
 import { useAlumno } from '@/api';
@@ -7,6 +7,8 @@ import type { ClaveAudio } from '@/shared/config/audiosInterfaz';
 import type { PasoAgenda } from '@/shared/store/useAjustesStore';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
+import { terminarSesionDelAlumno } from '@/features/acceso/sesionAlumno';
+import { refrescarDatosDelAlumno } from '@/sync/datosAlumno';
 import { useTareasPendientes } from '@/features/tareas/useTareasPendientes';
 import { AlbumEstrellas } from '@/features/estrellas/AlbumEstrellas';
 import { useTableroStore } from '@/shared/store/useTableroStore';
@@ -143,7 +145,7 @@ const TareaDeLaProfe: React.FC<{ alumnoId: string | null }> = ({ alumnoId }) => 
 /** Inicio del estudiante: escena de jardín con el osito, globos para elegir y una puerta para salir. */
 export const VistaPrincipal: React.FC = () => {
   const navigate = useNavigate();
-  const { activeStudentId, logout, supervision } = useAuthStore();
+  const { activeStudentId, supervision } = useAuthStore();
   const alumno = useAlumno(activeStudentId);
   const abrirTablero = useTableroStore((s) => s.abrir);
   const [estrellasAbierto, setEstrellasAbierto] = useState(false);
@@ -152,6 +154,11 @@ export const VistaPrincipal: React.FC = () => {
 
   const hablar = useHablar();
 
+  // Al llegar al menú (también al volver de leer o jugar) se trae lo último del servidor: tareas, estrellas y tablero.
+  useEffect(() => {
+    void refrescarDatosDelAlumno();
+  }, [activeStudentId]);
+
   const salir = () => {
     if (supervision) {
       // La supervisión termina al volver al panel docente (así la guarda del alumno no redirige antes)
@@ -159,8 +166,10 @@ export const VistaPrincipal: React.FC = () => {
       return;
     }
     hablar('Hasta pronto', 'despedida');
-    logout();
-    navigate(ROUTES.inicio);
+    // En el laboratorio se vuelve al mosaico para que entre el siguiente niño (la clase de la docente sigue abierta); en casa, al inicio.
+    const vuelveAlMosaico = useAuthStore.getState().sessionType === 'aula' && useAuthStore.getState().isClassroomSessionActive;
+    terminarSesionDelAlumno();
+    navigate(vuelveAlMosaico ? ROUTES.aulaAlumnos : ROUTES.inicio);
   };
 
   const irAPaso = (paso: PasoAgenda) => {

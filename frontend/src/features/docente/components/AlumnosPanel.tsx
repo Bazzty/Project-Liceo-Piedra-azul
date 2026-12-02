@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookPlus, ClipboardList, Eye, Palette, Printer, Volume2 } from 'lucide-react';
-import { actualizarAlumno, darDeBajaEstudiante } from '@/api';
+import { darDeBajaEstudiante, guardarAjustesEstudiante } from '@/api';
+import { generarCodigo, mensajeDeError } from '@/api/docenteServidor';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
-import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
 import { AgregarEstudiante } from '@/features/docente/components/AgregarEstudiante';
 import { EstudiantesDeBaja } from '@/features/docente/components/EstudiantesDeBaja';
 import { NuevoCurso } from '@/features/docente/components/NuevoCurso';
@@ -13,7 +13,9 @@ import { ApoyosAlumno } from '@/features/docente/components/ApoyosAlumno';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
 import { GraficoEvolucion } from '@/features/docente/components/GraficoEvolucion';
+import { Cargando, ErrorDeCarga } from '@/features/docente/components/estadoDeCarga';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
+import { CodigoGrande, TarjetaDeAcceso } from '@/features/docente/components/TarjetaDeAcceso';
 import { LibroDelCurso } from '@/features/docente/components/LibroDelCurso';
 import { formatearFecha } from '@/features/docente/components/format';
 import { esPalabraValida } from '@/features/docente/components/palabrasParaPracticar';
@@ -24,7 +26,7 @@ import { VOCES_CONFIG, VOZ_POR_DEFECTO } from '@/shared/config/voces';
 import { Button, OptionButton } from '@/shared/ui';
 import { etiquetaCon } from '@/shared/config/curso';
 import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
-import type { VozId } from '@/types';
+import type { Alumno, VozId } from '@/types';
 
 const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: string }> = ({ etiqueta, valor, nota }) => (
   <div className="px-5 py-3.5">
@@ -38,17 +40,21 @@ const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode; nota?: string }
 const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alumnoId, onVolver }) => {
   const nombreCurso = useEtiquetaCurso();
   const navigate = useNavigate();
-  const ficha = useFichaAlumno(alumnoId);
+  const { ficha, error: errorFicha, reintentar } = useFichaAlumno(alumnoId);
   const iniciarSupervision = useAuthStore((s) => s.iniciarSupervision);
-  const regenerar = useTarjetasStore((s) => s.regenerar);
+  const [codigoNuevo, setCodigoNuevo] = useState<string | null>(null);
+  const [generando, setGenerando] = useState(false);
+  const [errorCodigo, setErrorCodigo] = useState<string | null>(null);
   const [nota, setNota] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
   const [errorBaja, setErrorBaja] = useState<string | null>(null);
+  const [errorAjustes, setErrorAjustes] = useState<string | null>(null);
 
   // Texto de la nota: lo que escribe la docente o, si no ha escrito, lo guardado
   const notaGuardada = ficha?.alumno.notaDocente ?? '';
 
-  if (!ficha) return <p className="text-secondary font-semibold">Cargando ficha…</p>;
+  if (errorFicha) return <ErrorDeCarga mensaje={errorFicha} onReintentar={reintentar} />;
+  if (!ficha) return <Cargando>Cargando ficha…</Cargando>;
   const { alumno } = ficha;
   // Solo viajan las palabras: ni el nombre ni el id del niño llegan al formulario ni al servidor
   const palabrasParaCuento = ficha.palabrasDificiles.map((p) => p.palabra).filter(esPalabraValida);
@@ -59,9 +65,16 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
     navigate(ROUTES.menu);
   };
 
-  const regenerarCodigo = () => {
-    if (window.confirm(`Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`)) {
-      regenerar(alumnoId);
+  const regenerarCodigo = async () => {
+    if (!window.confirm(`Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`)) return;
+    setGenerando(true);
+    setErrorCodigo(null);
+    try {
+      setCodigoNuevo(await generarCodigo(alumnoId));
+    } catch (e) {
+      setErrorCodigo(mensajeDeError(e, 'No se pudo generar el código.'));
+    } finally {
+      setGenerando(false);
     }
   };
 
@@ -75,14 +88,27 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
     }
   };
 
+  // Los ajustes del niño viven en el servidor: si no se guardan, la pantalla sigue con lo anterior y se avisa.
+  const guardarAjustes = async (cambios: Partial<Alumno>): Promise<boolean> => {
+    setErrorAjustes(null);
+    try {
+      await guardarAjustesEstudiante(alumnoId, cambios);
+      return true;
+    } catch (e) {
+      setErrorAjustes(e instanceof Error ? e.message : 'No se pudieron guardar los ajustes.');
+      return false;
+    }
+  };
+
   const guardarNota = async () => {
-    await actualizarAlumno(alumnoId, { notaDocente: nota ?? notaGuardada });
+    if (!(await guardarAjustes({ notaDocente: nota ?? notaGuardada }))) return;
     setGuardado(true);
     setTimeout(() => setGuardado(false), 2500);
   };
 
   return (
     <>
+    <div className="flex flex-col gap-5 print:hidden">
       <nav aria-label="Ruta" className="text-sm text-secondary">
         <button type="button" onClick={onVolver} className="inline-flex items-center gap-1.5 min-h-10 font-semibold text-brand hover:text-brand-hover cursor-pointer">
           <ArrowLeft className="w-4 h-4" aria-hidden /> Estudiantes
@@ -111,13 +137,23 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
         <Button variant="secondary" size="lg" onClick={() => navigate(`${ROUTES.profesorActividades}?alumno=${alumnoId}`)}>
           <ClipboardList className="w-5 h-5" aria-hidden /> Asignar tarea
         </Button>
-        <Button variant="secondary" size="lg" onClick={regenerarCodigo}>
-          Regenerar código
+        <Button variant="secondary" size="lg" onClick={() => void regenerarCodigo()} disabled={generando}>
+          {generando ? 'Generando…' : 'Nueva tarjeta'}
         </Button>
         <Button size="lg" onClick={entrarComoNino}>
           <Eye className="w-5 h-5" aria-hidden /> Entrar como este niño
         </Button>
       </header>
+
+      {errorCodigo && <ErrorDeCarga mensaje={errorCodigo} />}
+      {codigoNuevo && (
+        <div className="flex flex-col items-start gap-2">
+          <CodigoGrande nombre={alumno.nombre} codigo={codigoNuevo} />
+          <Button variant="secondary" onClick={() => window.print()}>
+            <Printer className="w-4 h-4" aria-hidden /> Imprimir la tarjeta
+          </Button>
+        </div>
+      )}
 
       <p className="rounded-control border border-statusInfo bg-statusInfo-bg px-4 py-3 text-sm leading-relaxed text-statusInfo">
         Al <strong>entrar como este niño</strong> verás su pantalla con un aviso visible de modo supervisión, para acompañar su sesión. Lo que hagas ahí
@@ -263,6 +299,8 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
 
       <ApoyosAlumno alumno={alumno} />
 
+      {errorAjustes && <p role="alert" className="text-sm font-semibold text-statusDanger">{errorAjustes}</p>}
+
       <Hoja aria-label="Preferencias del niño" className="grid gap-6 md:grid-cols-2">
         <div className="flex flex-col gap-3">
           <h2 className="font-display text-2xl font-semibold text-primary inline-flex items-center gap-2">
@@ -273,7 +311,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
               <OptionButton
                 key={t.id}
                 selected={alumno.temaId === t.id}
-                onClick={() => actualizarAlumno(alumnoId, { temaId: t.id })}
+                onClick={() => guardarAjustes({ temaId: t.id })}
                 className="flex items-center gap-2 px-3 py-2 font-semibold text-sm"
               >
                 <span className="w-5 h-5 rounded-full border-2 border-borderStrong" style={{ backgroundColor: t.colorPreviewHex }} aria-hidden />
@@ -291,7 +329,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
               <OptionButton
                 key={v.id}
                 selected={vozActual === v.id}
-                onClick={() => actualizarAlumno(alumnoId, { vozId: v.id as VozId })}
+                onClick={() => guardarAjustes({ vozId: v.id as VozId })}
                 className="text-left px-3 py-2"
               >
                 <span className="block text-sm font-bold text-primary">{v.nombre}</span>
@@ -314,6 +352,12 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
           Dar de baja a {alumno.nombre}
         </Button>
       </Hoja>
+    </div>
+    {codigoNuevo && (
+      <div className="hidden print:block max-w-sm">
+        <TarjetaDeAcceso nombre={alumno.nombre} codigo={codigoNuevo} />
+      </div>
+    )}
     </>
   );
 };
@@ -321,7 +365,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
 /** Estudiantes: lista tipo libro del curso y, al abrir uno, su ficha (la URL guarda cuál: ?alumno=id). */
 export const AlumnosPanel: React.FC = () => {
   const nombreCurso = useEtiquetaCurso();
-  const libro = useLibroCurso();
+  const { libro, error: errorLibro, reintentar: reintentarLibro } = useLibroCurso();
   const puedeAgregar = useAuthStore((st) => st.user?.role === 'admin' || st.user?.role === 'docente');
   const { cursos, cursoId, cargado } = useCursoStore();
   const [nuevoCurso, setNuevoCurso] = useState(false);
@@ -351,8 +395,10 @@ export const AlumnosPanel: React.FC = () => {
         </div>
       )}
       {nuevoCurso && <NuevoCurso onListo={() => setNuevoCurso(false)} />}
-      {!libro ? (
-        <p className="text-secondary font-semibold">Cargando estudiantes…</p>
+      {errorLibro ? (
+        <ErrorDeCarga mensaje={errorLibro} onReintentar={reintentarLibro} />
+      ) : !libro ? (
+        <Cargando>Cargando estudiantes…</Cargando>
       ) : libro.total === 0 ? (
         <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
           Aún no hay estudiantes en el curso.{puedeAgregar && ' Usa «Agregar estudiante» para sumar al primero.'}

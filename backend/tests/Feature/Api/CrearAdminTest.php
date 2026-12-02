@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
 
+beforeEach(fn () => quitarContenidoDeLaApp());
+
 it('crea un admin con clave temporal', function () {
     $this->artisan('admin:crear', ['email' => 'Admin@PiedraAzul.cl', 'nombre' => 'Admin Liceo'])
         ->expectsOutputToContain('Administrador creado: admin@piedraazul.cl')

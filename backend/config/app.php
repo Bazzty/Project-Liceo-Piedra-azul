@@ -18,6 +18,9 @@ return [
     // Nombre del curso que se crea para cada docente al agregar su primer estudiante (p. ej. "Kínder A").
     'nombre_curso' => env('NOMBRE_CURSO', ''),
 
+    // Clave del HMAC con que se guarda el código de la tarjeta del alumno (nunca el código en claro).
+    'codigo_acceso_clave' => env('CODIGO_ACCESO_CLAVE'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

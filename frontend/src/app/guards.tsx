@@ -33,8 +33,23 @@ export const RequireSesionAula: React.FC = () => {
   return isClassroomSessionActive ? <Outlet /> : <Navigate to={ROUTES.aulaEspera} replace />;
 };
 
-/** Pantallas del alumno: requieren haber elegido un alumno. */
+/**
+ * Pantallas del alumno: requieren haber elegido un alumno. Tras recargar espera a saber de quién es el token guardado.
+ * Si la sesión del niño se cierra (por ejemplo, el servidor ya no reconoce su token), vuelve al mosaico si estaba en el aula
+ * y la clase sigue abierta; si no, al inicio.
+ */
 export const RequireAlumno: React.FC = () => {
   const activeStudentId = useAuthStore((s) => s.activeStudentId);
-  return activeStudentId ? <Outlet /> : <Navigate to={ROUTES.inicio} replace />;
+  const retomando = useAuthStore((s) => s.retomandoAlumno);
+  const lugarAlSalir = useAuthStore((s) => s.lugarAlSalir);
+  const claseAbierta = useAuthStore((s) => s.isClassroomSessionActive);
+  if (activeStudentId) return <Outlet />;
+  if (retomando) {
+    return (
+      <p role="status" className="p-8 text-secondary font-semibold">
+        Un momento…
+      </p>
+    );
+  }
+  return <Navigate to={lugarAlSalir === 'aula' && claseAbierta ? ROUTES.aulaAlumnos : ROUTES.inicio} replace />;
 };

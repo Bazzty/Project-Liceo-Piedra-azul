@@ -221,6 +221,13 @@ export const CalmaOverlay: React.FC<{ abierto: boolean; onCerrar: () => void }> 
     return () => window.removeEventListener('keydown', alTeclear);
   }, [abierto, hablar, salir]);
 
+  // Al abrir, el foco va al primer botón de la calma (la pantalla ya escucha Escape para salir)
+  const dialogoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    dialogoRef.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [abierto]);
+
   const terminarRespiros = useCallback(() => {
     setFin(true);
     hablar('¿Cómo estás ahora?', 'como_estas');
@@ -237,6 +244,7 @@ export const CalmaOverlay: React.FC<{ abierto: boolean; onCerrar: () => void }> 
 
   return (
     <div
+      ref={dialogoRef}
       role="dialog"
       aria-modal="true"
       aria-label="Momento de calma"

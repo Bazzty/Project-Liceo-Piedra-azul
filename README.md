@@ -64,7 +64,7 @@ Project-Liceo-Piedra-azul/
     │   ├── features/              # Una carpeta por área: acceso, aprender, docente, tablero, tareas, estrellas…
     │   │   └── <feature>/         # pages/ y components/ propios de esa área
     │   ├── shared/                # Lo común: ui/ (botón, modal…), components/, hooks/, store/ (Zustand), audio/
-    │   ├── api/                   # Cliente de datos por recurso (hoy sobre mocks; luego /api/v1)
+    │   ├── api/                   # Cliente de datos por recurso (usa la API del backend, /api/v1)
     │   ├── db/                    # Caché local IndexedDB (Dexie)
     │   ├── mocks/                 # Datos ficticios del prototipo
     │   ├── styles/                # Temas de bajo estímulo y estilos de lectura

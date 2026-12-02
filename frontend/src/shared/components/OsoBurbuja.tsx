@@ -61,7 +61,7 @@ export const OsoBurbuja: React.FC<OsoBurbujaProps> = ({ mensaje, audioUrl, clave
       <button
         type="button"
         onClick={escuchar}
-        aria-label={`Escuchar al osito: ${mensaje}`}
+        aria-label="Escuchar al osito"
         className={`relative rounded-full cursor-pointer active:scale-95 ${saltando ? 'animate-saltito' : 'animate-respirar'}`}
         onAnimationEnd={() => setSaltando(false)}
       >
