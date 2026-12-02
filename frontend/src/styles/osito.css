@@ -440,3 +440,10 @@
 @media (prefers-reduced-motion: reduce) {
 	.osito-asoma-cuerpo, .osito-mano, .osito-asoma-globo { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Osito quieto (vista previa de la tienda) ---------- */
+.osito-figura {
+	--osito-b: clamp(9rem, 24vw, 15rem);
+	position: relative;
+	width: var(--osito-b);
+}

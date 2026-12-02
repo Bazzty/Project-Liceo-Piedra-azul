@@ -21,7 +21,7 @@ class EstudianteController extends Controller
 {
     private const TEMAS = ['suave', 'alto-contraste', 'calida', 'monocromatica'];
 
-    private const APOYOS = ['vozLenta', 'sinMovimiento', 'barrido', 'pocasOpciones'];
+    private const APOYOS = ['vozLenta', 'sinMovimiento', 'barrido', 'pocasOpciones', 'sinTienda'];
 
     /** Voces que la app sabe usar (VozId del frontend). */
     private const VOCES = ['catalina-cl'];
@@ -200,7 +200,7 @@ class EstudianteController extends Controller
             'personaje' => ['sometimes', 'nullable', 'string', 'max:40'],
             'voz' => ['sometimes', 'nullable', 'in:'.implode(',', self::VOCES)],
             'nota_docente' => ['sometimes', 'nullable', 'string', 'max:2000'],
-            'apoyos' => ['sometimes', 'array', 'max:4'],
+            'apoyos' => ['sometimes', 'array', 'max:5'],
             'apoyos.*.apoyo' => ['required', 'in:'.implode(',', self::APOYOS)],
             'apoyos.*.activo' => ['required', 'boolean'],
             'apoyos.*.motivo' => ['nullable', 'string', 'max:300'],
