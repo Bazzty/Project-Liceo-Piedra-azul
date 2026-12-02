@@ -12,8 +12,8 @@ describe('esquema de la base local', () => {
       )?._cfg.storesSource ?? {},
     ).sort();
 
-  it('está en la versión 6', () => {
-    expect(base.verno).toBe(6);
+  it('está en la versión 7', () => {
+    expect(base.verno).toBe(7);
   });
 
   it('conserva las tablas anteriores y suma «misCuentos», categorías y tableros', () => {
@@ -24,6 +24,7 @@ describe('esquema de la base local', () => {
       'cuentos',
       'misCuentos',
       'niveles',
+      'pendientes',
       'pictogramas',
       'progresos',
       'registros',
@@ -37,6 +38,8 @@ describe('esquema de la base local', () => {
     expect(declaradoPorVersion(5)).toEqual(['categorias', 'tableros']);
     // La v6 solo migra datos (dibujo de las carpetas, una vez): no cambia las tablas
     expect(declaradoPorVersion(6)).toEqual([]);
+    // La v7 solo suma la cola de pendientes por enviar al servidor
+    expect(declaradoPorVersion(7)).toEqual(['pendientes']);
   });
 
   it('los tableros se buscan por niño y por plantilla', () => {

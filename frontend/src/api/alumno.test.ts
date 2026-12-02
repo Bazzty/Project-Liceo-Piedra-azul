@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { entrarDesdeAula, enviarRegistros, leerSesionAlumno, guardarSesionAlumno, loginConCodigo, tareas, alVencerLaSesionDelAlumno } from '@/api/alumno';
+
+const respuesta = (estado: number, cuerpo?: unknown) =>
+  Promise.resolve(new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } }));
+
+const ingreso = {
+  token: 'tok-1',
+  ingreso_id: '01JABCDEFGHJKMNPQRSTVWXYZ0',
+  estudiante: { id: 'est-1', nombre: 'Sofía', inicial_apellido: 'P', curso_id: 'c1', tema_visual: 'suave', personaje: 'oso' },
+};
+
+describe('loginConCodigo', () => {
+  const fetchFalso = vi.fn();
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('fetch', fetchFalso);
+  });
+  afterEach(() => {
+    fetchFalso.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it('200: devuelve el token, el ingreso y el estudiante, y manda el código', async () => {
+    fetchFalso.mockReturnValue(respuesta(200, ingreso));
+    const r = await loginConCodigo('12345');
+    expect(r).toMatchObject({ ok: true, token: 'tok-1', ingresoId: '01JABCDEFGHJKMNPQRSTVWXYZ0', estudiante: { id: 'est-1', nombre: 'Sofía' } });
+    const [url, init] = fetchFalso.mock.calls[0];
+    expect(url).toBe('/api/v1/alumno/login');
+    expect(JSON.parse(init.body)).toEqual({ codigo: '12345' });
+    expect(init.headers.Authorization).toBeUndefined();
+  });
+
+  it('422: el código no existe', async () => {
+    fetchFalso.mockReturnValue(respuesta(422, { message: 'x' }));
+    expect(await loginConCodigo('00000')).toEqual({ ok: false, motivo: 'codigo' });
+  });
+
+  it('423: pausa, con los segundos que dice el servidor', async () => {
+    fetchFalso.mockReturnValue(respuesta(423, { segundos: 42 }));
+    expect(await loginConCodigo('00000')).toEqual({ ok: false, motivo: 'pausa', segundos: 42 });
+  });
+
+  it('429: demasiados intentos', async () => {
+    fetchFalso.mockReturnValue(respuesta(429, {}));
+    expect(await loginConCodigo('00000')).toEqual({ ok: false, motivo: 'demasiados' });
+  });
+
+  it.each([500, 503])('%i y la red caída cuentan como sin conexión', async (estado) => {
+    fetchFalso.mockReturnValueOnce(respuesta(estado, { message: 'x' }));
+    expect(await loginConCodigo('12345')).toEqual({ ok: false, motivo: 'sin-conexion' });
+    fetchFalso.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(await loginConCodigo('12345')).toEqual({ ok: false, motivo: 'sin-conexion' });
+  });
+
+  it('un 200 que no es la API (sin proxy devuelve el index.html) es sin conexión', async () => {
+    fetchFalso.mockReturnValue(Promise.resolve(new Response('<html></html>', { status: 200 })));
+    expect(await loginConCodigo('12345')).toEqual({ ok: false, motivo: 'sin-conexion' });
+  });
+});
+
+describe('con el token del niño', () => {
+  const fetchFalso = vi.fn();
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', fetchFalso);
+  });
+  afterEach(() => {
+    fetchFalso.mockReset();
+    alVencerLaSesionDelAlumno(null);
+    vi.unstubAllGlobals();
+  });
+
+  it('manda su token y, si el servidor responde 401, borra su sesión y avisa', async () => {
+    guardarSesionAlumno({ token: 'tok-1', ingresoId: 'i', estudianteId: 'est-1', lugar: 'casa' });
+    const avisar = vi.fn();
+    alVencerLaSesionDelAlumno(avisar);
+    fetchFalso.mockReturnValue(respuesta(401, { message: 'x' }));
+
+    const r = await tareas();
+
+    expect(fetchFalso.mock.calls[0][1].headers.Authorization).toBe('Bearer tok-1');
+    expect(r).toEqual({ ok: false, sinSesion: true });
+    expect(leerSesionAlumno()).toBeNull();
+    expect(avisar).toHaveBeenCalledTimes(1);
+  });
+
+  it('un 401 de un token que ya no es el de la sesión no la cierra', async () => {
+    guardarSesionAlumno({ token: 'tok-nuevo', ingresoId: 'i', estudianteId: 'est-2', lugar: 'casa' });
+    fetchFalso.mockReturnValue(respuesta(401, {}));
+    const r = await enviarRegistros('tok-viejo', { progresos: [] });
+    expect(r).toMatchObject({ ok: false, sinSesion: true });
+    expect(leerSesionAlumno()?.token).toBe('tok-nuevo');
+  });
+
+  it('entrarDesdeAula usa el token de la docente, nunca el del niño', async () => {
+    sessionStorage.setItem('servidor.token', 'tok-docente');
+    guardarSesionAlumno({ token: 'tok-nino', ingresoId: 'i', estudianteId: 'otro', lugar: 'aula' });
+    fetchFalso.mockReturnValue(respuesta(201, ingreso));
+
+    const r = await entrarDesdeAula('ses-1', 'est-1');
+
+    expect(r).toMatchObject({ ok: true, token: 'tok-1' });
+    const [url, init] = fetchFalso.mock.calls[0];
+    expect(url).toBe('/api/v1/sesiones-aula/ses-1/ingresos');
+    expect(init.headers.Authorization).toBe('Bearer tok-docente');
+    expect(JSON.parse(init.body)).toEqual({ estudiante_id: 'est-1' });
+  });
+
+  it('entrarDesdeAula: 409 y 404 son «sin sesión»; sin token de docente, «docente»', async () => {
+    sessionStorage.setItem('servidor.token', 'tok-docente');
+    fetchFalso.mockReturnValueOnce(respuesta(409, { message: 'La sesión de aula ya terminó.' }));
+    expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'sin-sesion' });
+    fetchFalso.mockReturnValueOnce(respuesta(404, {}));
+    expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'sin-sesion' });
+    sessionStorage.clear();
+    expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'docente' });
+  });
+});

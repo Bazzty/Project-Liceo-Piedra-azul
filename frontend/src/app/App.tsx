@@ -1,5 +1,4 @@
 import React, { lazy, Suspense } from 'react';
-import { MuestraComponentes } from '@/features/muestra/MuestraComponentes';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin, RequireAlumno, RequirePersonal, RequireSesionAula } from './guards';
 import { ROUTES } from './routes';
@@ -41,7 +40,6 @@ export const App: React.FC = () => (
   <Routes>
     {/* Acceso */}
     <Route path={ROUTES.inicio} element={<LoginAlumnoCasaView />} />
-    <Route path={ROUTES.muestra} element={<MuestraComponentes />} />
     <Route path={ROUTES.profesorLogin} element={<LoginProfesorView />} />
     <Route path={ROUTES.aulaEspera} element={<EsperaAulaView />} />
 

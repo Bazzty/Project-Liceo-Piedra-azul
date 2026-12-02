@@ -1,8 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Pencil } from 'lucide-react';
-import { useAlumnos, useCuentos, useProgresos } from '@/api';
+import { useAlumnos, useCuentos } from '@/api';
 import { editarEjeCurricular, listarEjesCurriculares, type EjeDelServidor } from '@/api/servidor';
+import { Cargando, ErrorDeCarga } from '@/features/docente/components/estadoDeCarga';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
+import { useActividadesDelCurso } from '@/features/docente/components/useActividadesDelCurso';
+import { mensajeDeError } from '@/api/docenteServidor';
 import { EJES_CURRICULARES, NOMBRE_JUEGO, type EjeCurricular } from '@/shared/config/curriculo';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { Button } from '@/shared/ui';
@@ -116,7 +119,9 @@ export const CurriculoPanel: React.FC = () => {
   const nombreCurso = useEtiquetaCurso();
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
-  const progresos = useProgresos();
+  const idsDelCurso = useMemo(() => (alumnos ?? []).map((a) => a.id ?? '').filter(Boolean), [alumnos]);
+  // Quién terminó qué cuento lo sabe el servidor: se pide la actividad de cada niño del curso.
+  const { porEstudiante, cargando, error: errorProgreso } = useActividadesDelCurso(idsDelCurso);
   const user = useAuthStore((s) => s.user);
   const puedeEditar = user?.role === 'admin' || !!user?.revisaCuentos;
   // Sin servidor se muestra la propuesta incluida en la app (y no se puede editar).
@@ -138,10 +143,12 @@ export const CurriculoPanel: React.FC = () => {
   }, []);
   useEffect(cargar, [cargar]);
 
-  if (!alumnos || !cuentos || !progresos || !ejes) return <p className="text-secondary font-semibold">Cargando…</p>;
+  if (!alumnos || !cuentos || !ejes || cargando) return <Cargando>Cargando…</Cargando>;
 
   const publicados = cuentos.filter((c) => c.estado === 'publicado');
-  const completados = new Set(progresos.filter((p) => p.completado).map((p) => `${p.alumnoId}|${p.cuentoId}`));
+  const completados = new Set(
+    [...porEstudiante].flatMap(([alumnoId, a]) => a.progresos.filter((p) => p.completado).map((p) => `${alumnoId}|${p.cuento}`)),
+  );
 
   return (
     <>
@@ -160,6 +167,7 @@ export const CurriculoPanel: React.FC = () => {
           {puedeEditar && delServidor && ' Puedes corregir cada eje con «Editar».'}
         </span>
       </p>
+      {errorProgreso && <ErrorDeCarga mensaje={`${mensajeDeError(errorProgreso, 'No se pudo cargar el avance del curso.')} El avance puede verse incompleto.`} />}
       {!delServidor && (
         <p role="status" className="text-sm text-secondary">
           Sin conexión con el servidor: se muestra la propuesta incluida en la app y no se puede editar.

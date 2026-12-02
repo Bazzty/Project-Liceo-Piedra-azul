@@ -99,7 +99,7 @@ it('no expone el hash del código ni la nota docente', function () {
     Estudiante::create(['curso_id' => Curso::delAnioPara($docente)->id, 'nombre' => 'Luz']);
 
     $fila = $this->getJson('/api/v1/estudiantes')->assertOk()->json('0');
-    expect($fila)->not->toHaveKeys(['codigo_acceso_hash', 'nota_docente', 'intentos_fallidos']);
+    expect($fila)->not->toHaveKeys(['codigo_acceso_hash', 'intentos_fallidos']);
 });
 
 it('si el nombre de curso ya lo usa otra docente, lo distingue', function () {

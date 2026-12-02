@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, ClipboardList, Play, Star, Volume2 } from 'lucide-react';
-import { useCuentosDeNivel, useNivel, useProgresosDeAlumno } from '@/api';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { ArrowLeft, BookOpen, ClipboardList, Play, Star, Volume2 } from 'lucide-react';
+import { obtenerNivel, useCuentosDeNivel, useProgresosDeAlumno } from '@/api';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTareasPendientes } from '@/features/tareas/useTareasPendientes';
 import { resolverYGuardarPictograma } from '@/features/tablero/arasaac';
 import { sonarToque } from '@/shared/audio/sonidos';
+import { Button } from '@/shared/ui';
 import { LayoutEstudiante } from '@/shared/components/LayoutEstudiante';
+import { OsoBurbuja } from '@/shared/components/OsoBurbuja';
 import { useHablar } from '@/shared/hooks/useHablar';
 import { usePlayerStore } from '@/shared/store/usePlayerStore';
 import type { Cuento } from '@/types';
@@ -122,13 +125,31 @@ export const CatalogoCuentos: React.FC = () => {
   const { nivelId = '' } = useParams();
   const navigate = useNavigate();
   const activeStudentId = useAuthStore((s) => s.activeStudentId);
-  const nivel = useNivel(nivelId);
+  // `undefined` = cargando; `null` = el nivel no existe
+  const nivel = useLiveQuery(() => obtenerNivel(nivelId).then((n) => n ?? null), [nivelId]);
   // Los niños solo ven los cuentos validados por la revisora
   const cuentos = useCuentosDeNivel(nivelId)?.filter((c) => c.estado === 'publicado');
   const progresos = useProgresosDeAlumno(activeStudentId);
   const tareas = useTareasPendientes(activeStudentId);
 
+  const cargando = nivel === undefined || cuentos === undefined;
+
   const completado = (cuentoId?: string) => !!cuentoId && !!progresos?.some((p) => p.cuentoId === cuentoId && p.completado);
+
+  // El nivel no existe (enlace viejo o mal escrito): sin «?», se vuelve a los niveles
+  if (nivel === null) {
+    return (
+      <LayoutEstudiante onVolver={() => navigate(ROUTES.aprender)}>
+        <main className="flex-1 flex flex-col items-center justify-center gap-8 p-6 text-center">
+          <OsoBurbuja mensaje="No encontré ese nivel" size="lg" hablarAlAparecer />
+          <Button variant="accent" size="xl" onClick={() => navigate(ROUTES.aprender)}>
+            <ArrowLeft className="w-8 h-8" aria-hidden />
+            Ver niveles
+          </Button>
+        </main>
+      </LayoutEstudiante>
+    );
+  }
 
   return (
     <LayoutEstudiante
@@ -141,15 +162,20 @@ export const CatalogoCuentos: React.FC = () => {
             className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-full bg-brand text-onBrand flex items-center justify-center text-6xl font-black shadow-card"
             aria-hidden
           >
-            {nivel?.codigo ?? '?'}
+            {nivel?.codigo ?? ''}
           </span>
           <h1 className="sr-only">Nivel {nivel?.codigo}</h1>
         </div>
 
-        {!cuentos || cuentos.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 p-10 bg-surface rounded-card border-2 border-borderCustom text-center">
-            <BookOpen className="w-20 h-20 text-secondary" aria-hidden />
-            <p className="text-3xl font-black text-primary">Pronto habrá cuentos aquí</p>
+        {cargando ? (
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-7" aria-busy="true" aria-label="Cargando cuentos">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="h-64 rounded-card bg-surface/70 border-2 border-borderCustom" aria-hidden />
+            ))}
+          </ul>
+        ) : cuentos.length === 0 ? (
+          <div className="flex flex-col items-center gap-4 p-6 text-center">
+            <OsoBurbuja mensaje="Pronto habrá cuentos aquí" clave="pronto" size="lg" hablarAlAparecer />
           </div>
         ) : (
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-7">

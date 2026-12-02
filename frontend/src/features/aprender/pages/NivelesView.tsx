@@ -23,18 +23,21 @@ interface ParadaNivelProps {
   parada: Parada;
   orden: number;
   completados: number;
-  total: number;
+  /** `undefined` mientras se cargan los cuentos del nivel: ni candado ni «Pronto» hasta saberlo. */
+  total: number | undefined;
   onElegir: () => void;
 }
 
 /** Una parada del camino: letra grande, pictograma, estrellas ganadas y candado suave si aún no hay contenido. */
 const ParadaNivel: React.FC<ParadaNivelProps> = ({ parada, orden, completados, total, onElegir }) => {
   const hablar = useHablar();
+  const cargando = total === undefined;
   const bloqueada = total === 0;
-  const ganadas = total === 0 ? 0 : Math.ceil((ESTRELLAS_POR_NIVEL * completados) / total);
+  const ganadas = !total ? 0 : Math.ceil((ESTRELLAS_POR_NIVEL * completados) / total);
 
   const alTocar = () => {
     sonarToque();
+    if (cargando) return;
     if (bloqueada) hablar('Este nivel llega pronto.', 'pronto');
     else onElegir();
   };
@@ -49,8 +52,13 @@ const ParadaNivel: React.FC<ParadaNivelProps> = ({ parada, orden, completados, t
           type="button"
           onClick={alTocar}
           aria-label={bloqueada ? `Nivel ${parada.letra}: llega pronto` : `Nivel ${parada.letra}: ${parada.nombre}`}
+          aria-busy={cargando || undefined}
           className={`group relative w-32 h-32 sm:w-40 sm:h-40 lg:w-44 lg:h-44 rounded-full flex flex-col items-center justify-center shadow-card border-b-8 border-black/20 cursor-pointer transition-transform hover:scale-110 active:scale-95 ${
-            bloqueada ? 'bg-app text-secondary !border-borderStrong border-4 border-dashed opacity-90' : parada.color
+            cargando
+              ? 'bg-app text-secondary !border-borderStrong border-4 opacity-60'
+              : bloqueada
+                ? 'bg-app text-secondary !border-borderStrong border-4 border-dashed opacity-90'
+                : parada.color
           }`}
         >
           <span className="text-7xl sm:text-8xl font-black leading-none group-hover:animate-girar">{parada.letra}</span>
@@ -71,7 +79,7 @@ const ParadaNivel: React.FC<ParadaNivelProps> = ({ parada, orden, completados, t
         </button>
       </div>
 
-      <p className="text-2xl font-black text-primary bg-surface/90 rounded-full px-4 py-0.5">{bloqueada ? 'Pronto' : parada.nombre}</p>
+      <p className="text-2xl font-black text-primary bg-surface/90 rounded-full px-4 py-0.5">{cargando ? '\u00a0' : bloqueada ? 'Pronto' : parada.nombre}</p>
       <div className="flex gap-1" role="img" aria-label={`${ganadas} de ${ESTRELLAS_POR_NIVEL} estrellas`}>
         {Array.from({ length: ESTRELLAS_POR_NIVEL }, (_, i) => (
           <Star
@@ -123,6 +131,8 @@ export const NivelesView: React.FC = () => {
   ];
 
   const publicados = (nivelIndex: number) => (cuentosPorNivel[nivelIndex] ?? []).filter((c) => c.estado === 'publicado');
+  // `undefined` = aún cargando (distinto de «sin cuentos», que es 0)
+  const totalDe = (nivelIndex: number) => (cuentosPorNivel[nivelIndex] === undefined ? undefined : publicados(nivelIndex).length);
 
   const completadosDe = (nivelIndex: number) => {
     const ids = new Set(publicados(nivelIndex).map((c) => c.id));
@@ -155,7 +165,7 @@ export const NivelesView: React.FC = () => {
                 key={p.id}
                 parada={p}
                 orden={i}
-                total={publicados(i).length}
+                total={totalDe(i)}
                 completados={completadosDe(i)}
                 // Sin voz, las instrucciones serían solo texto para quien aún no lee: se entra directo
                 onElegir={() => (sonido ? setElegida(p) : navigate(ROUTES.catalogo(p.id)))}

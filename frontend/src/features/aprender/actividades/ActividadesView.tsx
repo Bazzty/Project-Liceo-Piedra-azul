@@ -39,6 +39,21 @@ const useDecirPalabra = () => {
 	);
 };
 
+/** `setTimeout` que se cancela solo al desmontar: una ronda que se cierra no sigue disparando avisos ni registros. */
+const useTemporizadores = () => {
+	const ids = useRef<ReturnType<typeof setTimeout>[]>([]);
+	useEffect(() => {
+		const guardados = ids.current;
+		return () => guardados.forEach(clearTimeout);
+	}, []);
+	return useCallback((accion: () => void, ms: number) => {
+		ids.current.push(setTimeout(accion, ms));
+	}, []);
+};
+
+/** Misma palabra del cuento (por texto: dos referencias distintas pueden ser la misma palabra). */
+const mismaPalabra = (a: CuentoPalabra | undefined, b: CuentoPalabra | undefined) => !!a && !!b && a.texto === b.texto;
+
 /** Imagen de la palabra; las que no tienen pictograma (me, de, el…) se muestran escritas. */
 const FichaPalabra: React.FC<{ p: CuentoPalabra; className?: string }> = ({ p, className = '' }) =>
 	p.pictogramaUrl ? (
@@ -90,6 +105,7 @@ const claseOpcion = (estado: 'normal' | 'error' | 'ayuda' | 'acierto') =>
 /** Una ronda de elegir entre tres: escuchar la palabra y tocar la imagen, o ver la imagen y tocar la palabra. */
 const RondaElegir: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'escucha' | 'lee' }> }> = ({ ronda, alTerminar }) => {
 	const decir = useDecirPalabra();
+	const esperar = useTemporizadores();
 	const [fallos, setFallos] = useState<string[]>([]);
 	const [acertada, setAcertada] = useState(false);
 	const esEscucha = ronda.tipo === 'escucha';
@@ -109,7 +125,7 @@ const RondaElegir: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'escuch
 			setAcertada(true);
 			sonarAcierto();
 			useGuideStore.getState().reaccionar('feliz');
-			setTimeout(() => alTerminar(ayuda, ronda.meta.texto), PAUSA_TRAS_ACIERTO);
+			esperar(() => alTerminar(ayuda, ronda.meta.texto), PAUSA_TRAS_ACIERTO);
 		} else {
 			sonarToque();
 			useGuideStore.getState().reaccionar('animo');
@@ -172,6 +188,7 @@ const RondaElegir: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'escuch
 const RondaSonido: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'sonido' }> }> = ({ ronda, alTerminar }) => {
 	const decir = useDecirPalabra();
 	const hablar = useHablar();
+	const esperar = useTemporizadores();
 	const [fallos, setFallos] = useState<string[]>([]);
 	const [acertada, setAcertada] = useState(false);
 	const ayuda = fallos.length >= FALLOS_PARA_AYUDA;
@@ -188,7 +205,7 @@ const RondaSonido: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'sonido
 			setAcertada(true);
 			sonarAcierto();
 			useGuideStore.getState().reaccionar('feliz');
-			setTimeout(() => alTerminar(ayuda, ronda.meta.texto), PAUSA_TRAS_ACIERTO);
+			esperar(() => alTerminar(ayuda, ronda.meta.texto), PAUSA_TRAS_ACIERTO);
 		} else {
 			sonarToque();
 			useGuideStore.getState().reaccionar('animo');
@@ -219,6 +236,7 @@ const FALLOS_MEMORIA_SIN_AYUDA = 3;
 /** Memoria: se dan vuelta dos cartas y se buscan las parejas de imagen y palabra. */
 const RondaMemoria: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'memoria' }> }> = ({ ronda, alTerminar }) => {
 	const decir = useDecirPalabra();
+	const esperar = useTemporizadores();
 	const [abiertas, setAbiertas] = useState<number[]>([]);
 	const [parejas, setParejas] = useState<string[]>([]);
 	const [fallos, setFallos] = useState(0);
@@ -237,17 +255,17 @@ const RondaMemoria: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'memor
 		bloqueo.current = true;
 		const [a, b] = nuevas.map((n) => ronda.cartas[n]);
 		if (a.clave === b.clave) {
-			setTimeout(() => {
+			esperar(() => {
 				const logradas = [...parejas, a.clave];
 				setParejas(logradas);
 				setAbiertas([]);
 				bloqueo.current = false;
 				sonarAcierto();
 				useGuideStore.getState().reaccionar('feliz');
-				if (logradas.length === totalPares) setTimeout(() => alTerminar(fallos >= FALLOS_MEMORIA_SIN_AYUDA), PAUSA_TRAS_ACIERTO);
+				if (logradas.length === totalPares) esperar(() => alTerminar(fallos >= FALLOS_MEMORIA_SIN_AYUDA), PAUSA_TRAS_ACIERTO);
 			}, 600);
 		} else {
-			setTimeout(() => {
+			esperar(() => {
 				setAbiertas([]);
 				setFallos((f) => f + 1);
 				bloqueo.current = false;
@@ -294,6 +312,7 @@ const RondaMemoria: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'memor
 const RondaCompleta: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'completa' }> }> = ({ ronda, alTerminar }) => {
 	const hablar = useHablar();
 	const decir = useDecirPalabra();
+	const esperar = useTemporizadores();
 	const [fallos, setFallos] = useState<string[]>([]);
 	const [acertada, setAcertada] = useState(false);
 	const meta = ronda.palabras[ronda.hueco];
@@ -306,8 +325,8 @@ const RondaCompleta: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'comp
 			setAcertada(true);
 			sonarAcierto();
 			useGuideStore.getState().reaccionar('feliz');
-			setTimeout(() => hablar(ronda.frase), 500);
-			setTimeout(() => alTerminar(ayuda, meta.texto), PAUSA_TRAS_ACIERTO + 1200);
+			esperar(() => hablar(ronda.frase), 500);
+			esperar(() => alTerminar(ayuda, meta.texto), PAUSA_TRAS_ACIERTO + 1200);
 		} else {
 			sonarToque();
 			useGuideStore.getState().reaccionar('animo');
@@ -351,6 +370,7 @@ const RondaCompleta: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'comp
 /** Ordenar la oración: se tocan las imágenes en el orden en que se dicen. */
 const RondaOrdenar: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'ordena' }> }> = ({ ronda, alTerminar }) => {
 	const decir = useDecirPalabra();
+	const esperar = useTemporizadores();
 	const [colocadas, setColocadas] = useState<CuentoPalabra[]>([]);
 	const [fallos, setFallos] = useState(0);
 	const [hubeAyuda, setHubeAyuda] = useState(false);
@@ -363,7 +383,7 @@ const RondaOrdenar: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'orden
 	const colocar = (p: CuentoPalabra, porAyuda = false) => {
 		if (terminada) return;
 		decir(p);
-		if (p === siguiente) {
+		if (mismaPalabra(p, siguiente)) {
 			sonarToque();
 			setErrorActual(null);
 			setFallos(0);
@@ -374,7 +394,7 @@ const RondaOrdenar: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'orden
 				completaRef.current = true;
 				sonarAcierto();
 				useGuideStore.getState().reaccionar('baile');
-				setTimeout(() => alTerminar(porAyuda || hubeAyuda, ronda.frase), PAUSA_TRAS_ACIERTO + 600);
+				esperar(() => alTerminar(porAyuda || hubeAyuda, ronda.frase), PAUSA_TRAS_ACIERTO + 600);
 			}
 		} else {
 			sonarToque();
@@ -384,7 +404,14 @@ const RondaOrdenar: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'orden
 		}
 	};
 
-	const disponibles = ronda.mezcla.filter((p) => !colocadas.includes(p));
+	// Se quita de la mezcla una ficha por cada palabra ya colocada (comparadas por texto, respetando repetidas)
+	const pendientesDeQuitar = colocadas.map((c) => c.texto);
+	const disponibles = ronda.mezcla.filter((p) => {
+		const k = pendientesDeQuitar.indexOf(p.texto);
+		if (k === -1) return true;
+		pendientesDeQuitar.splice(k, 1);
+		return false;
+	});
 
 	return (
 		<div className="flex-1 w-full flex flex-col items-center justify-center gap-6 sm:gap-10">
@@ -404,8 +431,8 @@ const RondaOrdenar: React.FC<RondaProps & { ronda: Extract<Ronda, { tipo: 'orden
 				<p className="text-3xl sm:text-5xl font-black text-primary bg-surface/90 rounded-full px-8 py-2 text-center">{ronda.frase}</p>
 			) : (
 				<div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-					{disponibles.map((p) => (
-						<button key={p.texto} type="button" onClick={() => colocar(p)} aria-label={p.texto} className={`${claseOpcion(ayuda && p === siguiente ? 'ayuda' : errorActual === p.texto ? 'error' : 'normal')} w-28 h-28 sm:w-40 sm:h-40`}>
+					{disponibles.map((p, i) => (
+						<button key={`${p.texto}-${i}`} type="button" onClick={() => colocar(p)} aria-label={p.texto} className={`${claseOpcion(ayuda && mismaPalabra(p, siguiente) ? 'ayuda' : errorActual === p.texto ? 'error' : 'normal')} w-28 h-28 sm:w-40 sm:h-40`}>
 							<FichaPalabra p={p} />
 						</button>
 					))}
@@ -428,6 +455,18 @@ const OfertaDescanso: React.FC<{ alElegir: (descansar: boolean) => void }> = ({ 
 		const id = setTimeout(() => hablar('Descansemos un momento.', 'descansemos'), 400);
 		return () => clearTimeout(id);
 	}, [hablar]);
+	// Al abrir, el foco va a la primera acción; Escape equivale a «Seguir jugando» (la acción de cerrar)
+	const descansarRef = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		descansarRef.current?.focus();
+	}, []);
+	useEffect(() => {
+		const alTeclear = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') alElegir(false);
+		};
+		window.addEventListener('keydown', alTeclear);
+		return () => window.removeEventListener('keydown', alTeclear);
+	}, [alElegir]);
 	return (
 		<div role="dialog" aria-modal="true" aria-label="¿Descansamos?" className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 animate-fadeIn">
 			<div className="flex flex-col items-center gap-6 rounded-card bg-surface border-4 border-accent shadow-card p-6 sm:p-10">
@@ -437,7 +476,7 @@ const OfertaDescanso: React.FC<{ alElegir: (descansar: boolean) => void }> = ({ 
 				<div className="flex items-center gap-5">
 					<button
 						type="button"
-						onClick={() => alElegir(true)}
+						ref={descansarRef} onClick={() => alElegir(true)}
 						aria-label="Descansar"
 						className="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-btnHablar-bg text-btnHablar-text border-4 border-borderStrong flex items-center justify-center cursor-pointer active:scale-95 transition-transform shadow-card"
 					>
@@ -525,18 +564,22 @@ export const ActividadesView: React.FC = () => {
 		sonarAcierto();
 		useGuideStore.getState().reaccionar('baile');
 		if (activeStudentId && cuento && !supervision) {
-			await crearRegistro({
-				alumnoId: activeStudentId,
-				tipo: 'actividad',
-				cuentoId: cuento.id,
-				aciertos,
-				total,
-				dificiles: [...new Set(dificiles.current)],
-				...(huboDescanso ? { descanso: true } : {}),
-				detalle: `Actividades de «${cuento.titulo}»: ${aciertos} de ${total} sin ayuda`,
-				lugar: lugarDeLaSesion(useAuthStore.getState().sessionType),
-				fecha: new Date().toISOString(),
-			});
+			try {
+				await crearRegistro({
+					alumnoId: activeStudentId,
+					tipo: 'actividad',
+					cuentoId: cuento.id,
+					aciertos,
+					total,
+					dificiles: [...new Set(dificiles.current)],
+					...(huboDescanso ? { descanso: true } : {}),
+					detalle: `Actividades de «${cuento.titulo}»: ${aciertos} de ${total} sin ayuda`,
+					lugar: lugarDeLaSesion(useAuthStore.getState().sessionType),
+					fecha: new Date().toISOString(),
+				});
+			} catch (error) {
+				console.warn('No se pudo guardar el registro de las actividades', error);
+			}
 		}
 	};
 
@@ -553,6 +596,20 @@ export const ActividadesView: React.FC = () => {
 		setHuboDescanso(false);
 		setTerminado(false);
 	};
+
+	if (cuento === null) {
+		return (
+			<LayoutEstudiante onVolver={volver}>
+				<main className="flex-1 flex flex-col items-center justify-center gap-8 p-6 text-center">
+					<OsoBurbuja mensaje="No encontré ese cuento" size="lg" hablarAlAparecer />
+					<Button variant="accent" size="xl" onClick={volver}>
+						<BookOpen className="w-8 h-8" aria-hidden />
+						Ver cuentos
+					</Button>
+				</main>
+			</LayoutEstudiante>
+		);
+	}
 
 	if (!cuento || !rondas) {
 		return (
@@ -623,7 +680,7 @@ export const ActividadesView: React.FC = () => {
 	return (
 		<LayoutEstudiante
 			onVolver={volver}
-			osito={{ tipo: 'actor', lado: 'izquierda', mensaje: '¡Vamos a jugar!', clave: 'intentemos', callado: true, reaccionInicial: 'saludo', tiempoVisible: 6000, retraso: 900, posicion: 'max-lg:hidden bottom-28 left-4' }}
+			osito={{ tipo: 'actor', lado: 'izquierda', mensaje: '¡Vamos a jugar!', callado: true, reaccionInicial: 'saludo', tiempoVisible: 6000, retraso: 900, posicion: 'max-lg:hidden bottom-28 left-4' }}
 		>
 			<main className="relative flex-1 w-full max-w-5xl mx-auto px-4 py-4 sm:py-6 flex flex-col items-center gap-4">
 				<h1 className="sr-only">Actividades de {cuento.titulo}</h1>
@@ -643,7 +700,7 @@ export const ActividadesView: React.FC = () => {
 						<li key={i} aria-hidden className={`rounded-full border-2 border-borderStrong transition-all ${i === indice ? 'w-6 h-6 bg-accent border-brand' : i < indice ? 'w-4 h-4 bg-brand' : 'w-4 h-4 bg-surface'}`} />
 					))}
 				</ol>
-				{ronda.tipo === 'ordena' ? (
+				{ofreceDescanso ? null : ronda.tipo === 'ordena' ? (
 					<RondaOrdenar key={`${vuelta}-${indice}`} ronda={ronda} alTerminar={alTerminarRonda} />
 				) : ronda.tipo === 'sonido' ? (
 					<RondaSonido key={`${vuelta}-${indice}`} ronda={ronda} alTerminar={alTerminarRonda} />

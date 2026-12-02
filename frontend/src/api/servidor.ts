@@ -200,7 +200,7 @@ interface Accion {
 type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Hace una petición con la sesión de la docente. Laravel responde en inglés a un 403 o 429, así que no se muestra tal cual. */
-async function pedirConSesion<T>(
+export async function pedirConSesion<T>(
   ruta: string,
   cuerpo: object | undefined,
   accion: Accion,
@@ -442,6 +442,10 @@ export interface EstudianteDelServidor {
   inicial_apellido: string | null;
   tema_visual: 'suave' | 'alto-contraste' | 'calida' | 'monocromatica';
   personaje: string | null;
+  voz: string | null;
+  /** Observaciones de la docente: solo las ve el personal del liceo. */
+  nota_docente: string | null;
+  apoyos: Partial<Record<'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones', { activo: boolean; motivo: string | null; desde: string | null }>>;
   activo: boolean;
   /** Fecha de alta (ISO). */
   creado: string | null;
@@ -467,6 +471,26 @@ export const crearEstudiante = (datos: { nombre: string; inicial_apellido?: stri
     datos,
     accionDeEstudiantes('agregar estudiantes', 'No se pudo agregar al estudiante.'),
     (e) => Boolean(e.id),
+  );
+
+/** Cambios de los ajustes propios del niño que la docente guarda en el servidor. */
+export interface AjustesParaServidor {
+  tema_visual?: EstudianteDelServidor['tema_visual'];
+  personaje?: string | null;
+  voz?: string | null;
+  nota_docente?: string | null;
+  apoyos?: { apoyo: string; activo: boolean; motivo?: string; desde?: string }[];
+}
+
+/** Guarda color, personaje, voz, nota y apoyos de un estudiante. Devuelve cómo quedó. */
+export const guardarAjustesEnServidor = (id: string, cambios: AjustesParaServidor): Promise<EstudianteDelServidor> =>
+  pedirConSesion<EstudianteDelServidor>(
+    `/estudiantes/${encodeURIComponent(id)}`,
+    cambios,
+    accionDeEstudiantes('guardar los ajustes del estudiante', 'No se pudieron guardar los ajustes.'),
+    (e) => Boolean(e.id),
+    undefined,
+    'PATCH',
   );
 
 /** Da de baja (o reactiva) a un estudiante. No se borra: su historial queda. */
@@ -585,6 +609,8 @@ export const borrarFecha = (fechaId: string): Promise<void> =>
 
 export interface CuentoDelServidor {
   id: string;
+  /** Id que el cuento tenía en la app (solo los que ella incluye); null en los creados por docentes. */
+  clave_app?: string | null;
   nivel_codigo: string;
   tipo: 'cuento' | 'actividad';
   titulo: string;

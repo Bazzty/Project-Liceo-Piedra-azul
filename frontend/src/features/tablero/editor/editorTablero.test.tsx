@@ -1,25 +1,81 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CeldaDelServidor, TableroDelServidor } from '@/api/docenteServidor';
 import { catalogo } from '@/features/tablero/catalogoDePrueba';
+import { armarConjunto } from '@/features/tablero/edicionTablero';
+import { arbolDeConjunto } from '@/features/tablero/editor/arbolDelServidor';
 import { EditorTablero } from '@/features/tablero/editor/EditorTablero';
 import { generarAudio } from '@/api/servidor';
-import { descargarDibujo, reducirImagen } from '@/features/tablero/imagenes';
+import { reducirImagen } from '@/features/tablero/imagenes';
 import { CATEGORIAS_INICIALES, construirPlantillaGeneral } from '@/features/tablero/plantillaGeneral';
-import type { Pictograma, Tablero } from '@/types';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 
-// Un almacén en memoria con las firmas de la capa de datos, y un aviso a quien está mirando cuando algo cambia.
-const { almacen, oyentes, guardados, categoriasGuardadas } = vi.hoisted(() => ({
-  almacen: new Map<string, unknown>(),
+type Arbol = TableroDelServidor & { celdas: CeldaDelServidor[] };
+
+// El servidor de mentira: guarda en memoria lo que el editor pide y anota cada petición.
+const { srv, oyentes, categoriasGuardadas } = vi.hoisted(() => ({
+  srv: {
+    plantilla: null as unknown as Record<string, unknown>,
+    ninos: new Map<string, Record<string, unknown>>(),
+    pictogramas: [] as Record<string, unknown>[],
+    peticiones: [] as { metodo: string; ruta: string; cuerpo?: unknown }[],
+    /** Si hay texto, el próximo PUT del tablero lo rechaza con un 422. */
+    rechazo: null as string | null,
+    /** Si es cierto, el servidor no responde. */
+    caido: false,
+    /** Si hay texto, el próximo pictograma nuevo se rechaza con un 422. */
+    rechazoPictograma: null as string | null,
+  },
   oyentes: new Set<() => void>(),
-  guardados: [] as unknown[],
   categoriasGuardadas: { lista: [] as unknown[] },
 }));
 const avisar = () => oyentes.forEach((f) => f());
 
+vi.mock('@/api/servidor', () => {
+  class ErrorDeServidor extends Error {
+    estado: number;
+    constructor(mensaje: string, estado: number) {
+      super(mensaje);
+      this.estado = estado;
+    }
+  }
+  const pedirConSesion = async (ruta: string, cuerpo: unknown, _accion: unknown, _valida: unknown, _senal: unknown, metodo = 'POST') => {
+    srv.peticiones.push({ metodo, ruta, cuerpo });
+    if (srv.caido) throw new ErrorDeServidor('No hay conexión con el servidor.', 0);
+    const id = ruta.match(/^\/estudiantes\/([^/]+)\/tablero$/)?.[1];
+    if (id) {
+      if (metodo === 'GET') return structuredClone(srv.ninos.get(id) ?? { ...srv.plantilla, es_plantilla: true });
+      if (metodo === 'DELETE') {
+        srv.ninos.delete(id);
+        return undefined;
+      }
+      if (srv.rechazo) throw new ErrorDeServidor(srv.rechazo, 422);
+      srv.ninos.set(id, { ...structuredClone(cuerpo as object), es_plantilla: false });
+      return structuredClone(srv.ninos.get(id));
+    }
+    if (ruta === '/tableros/plantilla') {
+      if (metodo === 'GET') return structuredClone(srv.plantilla);
+      if (srv.rechazo) throw new ErrorDeServidor(srv.rechazo, 422);
+      srv.plantilla = { ...structuredClone(cuerpo as object), es_plantilla: true };
+      return structuredClone(srv.plantilla);
+    }
+    if (ruta.startsWith('/pictogramas')) {
+      if (metodo === 'GET') return structuredClone(srv.pictogramas);
+      if (srv.rechazoPictograma) throw new ErrorDeServidor(srv.rechazoPictograma, 422);
+      const datos = cuerpo as { palabra: string; categoria: string; imagen: string; alt_text: string; origen: string; arasaac_id?: number };
+      const creado = { ref: datos.origen === 'arasaac' ? `arasaac-${datos.arasaac_id}` : `foto-${srv.pictogramas.length}`, palabra: datos.palabra, categoria: datos.categoria, imagen: datos.imagen, alt_text: datos.alt_text, audio: null, origen: datos.origen };
+      srv.pictogramas.push(creado);
+      return structuredClone(creado);
+    }
+    throw new Error(`Ruta sin simular: ${metodo} ${ruta}`);
+  };
+  return { ErrorDeServidor, pedirConSesion, generarAudio: vi.fn() };
+});
+
 vi.mock('@/api', async () => {
   const { useEffect, useState } = await import('react');
-  const { catalogo } = await import('@/features/tablero/catalogoDePrueba');
   const alumnos = [
     { id: 'ana', nombre: 'Ana', apellido: 'Pérez' },
     { id: 'luis', nombre: 'Luis', apellido: 'Soto' },
@@ -40,7 +96,6 @@ vi.mock('@/api', async () => {
   return {
     useAlumnos: () => alumnos,
     useCategorias: () => useReactivo(() => [...categoriasGuardadas.lista]),
-    useTodosLosTableros: () => useReactivo(() => [...almacen.values()]),
     guardarCategorias: async (guardar: { id: string }[], borrar: string[] = []) => {
       const mapa = new Map((categoriasGuardadas.lista as { id: string }[]).map((c) => [c.id, c]));
       borrar.forEach((id) => mapa.delete(id));
@@ -48,57 +103,11 @@ vi.mock('@/api', async () => {
       categoriasGuardadas.lista = [...mapa.values()].sort((a, b) => (a as unknown as { orden: number }).orden - (b as unknown as { orden: number }).orden);
       avisar();
     },
-    usePictogramas: () => useReactivo(() => [...catalogo, ...(guardados as typeof catalogo)]),
-    guardarPictograma: async (p: unknown) => {
-      guardados.push(p);
-      avisar();
-    },
-    obtenerTablero: async (id: string) => almacen.get(id),
-    obtenerTableros: async (ids: string[]) => ids.map((id) => almacen.get(id)).filter(Boolean),
-    tablerosDeAlumno: async (alumnoId: string) => [...almacen.values()].filter((t) => (t as Tablero).alumnoId === alumnoId),
-    borrarTablerosDeAlumno: async (alumnoId: string) => {
-      for (const [id, t] of almacen) if ((t as Tablero).alumnoId === alumnoId) almacen.delete(id);
-      avisar();
-    },
-    guardarTableros: async (guardar: Tablero[], borrar: string[] = []) => {
-      borrar.forEach((id) => almacen.delete(id));
-      guardar.forEach((t) => almacen.set(t.id, structuredClone(t)));
-      avisar();
-    },
   };
 });
 
-// La lectura reactiva: vuelve a cargar cada vez que el almacén avisa de un cambio.
-vi.mock('@/features/tablero/useConjuntoEditable', async () => {
-  const { useEffect, useState } = await import('react');
-  const { cargarConjunto } = await import('@/features/tablero/gestionTableros');
-  return {
-    useConjuntoEditable: (destino: Parameters<typeof cargarConjunto>[0]) => {
-      const [valor, setValor] = useState<Awaited<ReturnType<typeof cargarConjunto>>>();
-      const clave = JSON.stringify(destino);
-      useEffect(() => {
-        let vigente = true;
-        const cargar = () => void cargarConjunto(destino).then((r) => vigente && setValor(r));
-        cargar();
-        oyentes.add(cargar);
-        return () => {
-          vigente = false;
-          oyentes.delete(cargar);
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [clave]);
-      return valor;
-    },
-  };
-});
-
-// El servidor de voz no está en las pruebas.
-vi.mock('@/api/servidor', () => ({ generarAudio: vi.fn() }));
-
-// Bajar y reducir imágenes necesita internet y un lienzo: se simula.
 vi.mock('@/features/tablero/imagenes', async (original) => ({
   ...(await original<typeof import('@/features/tablero/imagenes')>()),
-  descargarDibujo: vi.fn(),
   reducirImagen: vi.fn(),
 }));
 
@@ -106,33 +115,54 @@ vi.mock('@/features/tablero/arasaac', () => ({
   searchArasaacPictograms: vi.fn(async (palabra: string) => (palabra === 'galleta' ? [{ id: 123, url: 'https://arasaac.test/123.png' }] : [])),
 }));
 
-const guardadosDeAna = () => [...almacen.values()].filter((t) => (t as Tablero).alumnoId === 'ana') as Tablero[];
-const general = () => almacen.get('plantilla-general') as Tablero;
-const carpeta = (nombre: string) => ([...almacen.values()] as Tablero[]).find((t) => t.nombre === nombre && !t.alumnoId);
-const nombresDe = (t?: Tablero) => (t?.celdas ?? []).map((c) => c.textoMostrado);
+const usuario = (role: 'admin' | 'docente') =>
+  useAuthStore.setState({ user: { id: 'u', nombre: 'N', email: 'n@l.cl', role, debeCambiarClave: false, revisaCuentos: false }, role });
+
+/** La plantilla general como la entrega el servidor. */
+const plantillaDelServidor = (): Arbol => {
+  const [principal, ...carpetas] = construirPlantillaGeneral(catalogo);
+  return { ...arbolDeConjunto(armarConjunto(principal, carpetas)), es_plantilla: true, id: 1 } as Arbol;
+};
+
+const general = () => srv.plantilla as unknown as Arbol;
+const delNino = (id: string) => srv.ninos.get(id) as unknown as Arbol | undefined;
+const carpeta = (nombre: string, arbol: Arbol = general()) => arbol.celdas.find((c) => c.tipo === 'carpeta' && c.texto_mostrado === nombre)?.carpeta ?? undefined;
+const nombresDe = (celdas?: { texto_mostrado: string }[]) => (celdas ?? []).map((c) => c.texto_mostrado);
+const peticiones = (metodo: string, patron: RegExp) => srv.peticiones.filter((p) => p.metodo === metodo && patron.test(p.ruta));
 
 const abrir = async () => {
-  render(<EditorTablero />);
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={cliente}>
+      <EditorTablero />
+    </QueryClientProvider>,
+  );
   await screen.findByRole('button', { name: 'Agregar palabra' });
 };
 const tablaGrande = () => screen.getByRole('region', { name: /Tablero principal|Carpeta/ });
 const carpetas = () => screen.getByRole('navigation', { name: 'Carpetas' });
 const abrirCarpeta = (nombre: string) => userEvent.click(within(carpetas()).getByRole('button', { name: new RegExp(`Abrir la carpeta «${nombre}»`) }));
+const elegirDestino = (valor: string) => userEvent.selectOptions(screen.getByLabelText('¿Qué tablero quieres editar?'), valor);
 
 beforeEach(() => {
-  almacen.clear();
   oyentes.clear();
-  guardados.length = 0;
+  srv.plantilla = plantillaDelServidor() as unknown as Record<string, unknown>;
+  srv.ninos.clear();
+  srv.peticiones.length = 0;
+  srv.rechazo = null;
+  srv.caido = false;
+  srv.rechazoPictograma = null;
+  srv.pictogramas = catalogo.map((p) => ({ ref: p.id, palabra: p.palabra, categoria: p.categoria, imagen: p.imagenUrl, alt_text: p.palabra, audio: null, origen: 'app' }));
   categoriasGuardadas.lista = structuredClone(CATEGORIAS_INICIALES);
+  usuario('admin');
   vi.mocked(generarAudio).mockResolvedValue({ url: '/audio-generado/x.mp3', voz: 'elevenlabs', enCache: false, respaldo: false });
-  vi.mocked(descargarDibujo).mockResolvedValue('data:image/webp;base64,QUJD');
   vi.mocked(reducirImagen).mockResolvedValue('data:image/webp;base64,Rk9UTw==');
-  construirPlantillaGeneral(catalogo).forEach((t) => almacen.set(t.id, structuredClone(t)));
 });
 
 describe('Editor del tablero: lo que se ve', () => {
-  it('muestra las palabras siempre a la vista, la grilla y las carpetas', async () => {
+  it('pide la plantilla al servidor al abrir y muestra las palabras siempre a la vista, la grilla y las carpetas', async () => {
     await abrir();
+    expect(peticiones('GET', /^\/tableros\/plantilla$/)).toHaveLength(1);
     const arriba = screen.getByRole('region', { name: 'Palabras siempre a la vista' });
     expect(within(arriba).getAllByRole('button', { name: /^Editar «/ })).toHaveLength(8);
     expect(within(tablaGrande()).getByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
@@ -147,10 +177,43 @@ describe('Editor del tablero: lo que se ve', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Volver al tablero principal' }));
     expect(within(tablaGrande()).getByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
   });
+
+  it('si el servidor no responde lo dice y deja reintentar', async () => {
+    srv.caido = true;
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={cliente}>
+        <EditorTablero />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión con el servidor.');
+
+    srv.caido = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('button', { name: 'Agregar palabra' })).toBeInTheDocument();
+  });
+});
+
+describe('Editor del tablero: quién edita qué', () => {
+  it('administración parte por la plantilla; una docente no la ve y parte por el primer niño', async () => {
+    usuario('docente');
+    await abrir();
+    expect(screen.queryByRole('group', { name: 'Plantilla' })).toBeNull();
+    expect(screen.getByLabelText('¿Qué tablero quieres editar?')).toHaveDisplayValue('Ana Pérez');
+    expect(peticiones('GET', /^\/estudiantes\/ana\/tablero$/)).toHaveLength(1);
+    expect(peticiones('GET', /^\/tableros\/plantilla$/)).toHaveLength(0);
+  });
+
+  it('en administración la plantilla está en la lista y se guarda con PUT a la plantilla', async () => {
+    await abrir();
+    expect(within(screen.getByRole('group', { name: 'Plantilla' })).getAllByRole('option')).toHaveLength(1);
+    await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
+    await waitFor(() => expect(peticiones('PUT', /^\/tableros\/plantilla$/)).toHaveLength(1));
+  });
 });
 
 describe('Editor del tablero: agregar', () => {
-  it('agrega una palabra con un dibujo de la app y queda guardada al instante', async () => {
+  it('agrega una palabra con un dibujo del servidor y queda guardada al instante', async () => {
     await abrir();
     await userEvent.click(screen.getByRole('button', { name: 'Agregar palabra' }));
     const agregar = screen.getByRole('button', { name: 'Agregar' });
@@ -159,19 +222,21 @@ describe('Editor del tablero: agregar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Usar el dibujo de «agua»' }));
     await userEvent.click(screen.getByRole('button', { name: 'Agregar' }));
     expect(await within(tablaGrande()).findByRole('button', { name: 'Editar «agua»' })).toBeInTheDocument();
-    expect(nombresDe(general())).toContain('agua');
+    expect(nombresDe(general().celdas)).toContain('agua');
     expect(await screen.findByText('«agua» agregada. Guardado.')).toBeInTheDocument();
   });
 
-  it('busca en ARASAAC, guarda el dibujo elegido como pictograma y lo usa', async () => {
+  it('busca en ARASAAC, guarda el dibujo en el servidor con su descripción y lo usa', async () => {
     await abrir();
     await userEvent.click(screen.getByRole('button', { name: 'Agregar palabra' }));
     await userEvent.type(screen.getByLabelText('Palabra'), 'galleta');
     await userEvent.click(await screen.findByRole('button', { name: 'Usar la opción 1 de ARASAAC para «galleta»' }, { timeout: 2000 }));
-    expect(guardados[0]).toMatchObject({ id: 'arasaac-123', palabra: 'galleta', imagenUrl: 'data:image/webp;base64,QUJD' } satisfies Partial<Pictograma>);
+    expect(await screen.findByText('Dibujo guardado.')).toBeInTheDocument();
+    const creacion = peticiones('POST', /^\/pictogramas$/)[0];
+    expect(creacion.cuerpo).toEqual({ palabra: 'galleta', categoria: 'basicas', imagen: 'https://arasaac.test/123.png', alt_text: 'Pictograma de «galleta»', origen: 'arasaac', arasaac_id: 123 });
     await userEvent.click(screen.getByRole('button', { name: 'Agregar' }));
     expect(await within(tablaGrande()).findByRole('button', { name: 'Editar «galleta»' })).toBeInTheDocument();
-    expect(general().celdas.at(-1)).toMatchObject({ tipo: 'palabra', pictogramaId: 'arasaac-123', textoMostrado: 'galleta' });
+    expect(general().celdas.at(-1)).toMatchObject({ tipo: 'palabra', pictograma: 'arasaac-123', texto_mostrado: 'galleta' });
   });
 
   it('avisa cuando no encuentra dibujos', async () => {
@@ -190,6 +255,7 @@ describe('Editor del tablero: agregar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Agregar' }));
     const arriba = screen.getByRole('region', { name: 'Palabras siempre a la vista' });
     expect(await within(arriba).findByRole('button', { name: 'Editar «agua»' })).toBeInTheDocument();
+    await waitFor(() => expect(general().celdas.at(-1)).toMatchObject({ texto_mostrado: 'agua', es_nucleo: true }));
   });
 
   it('dentro de una carpeta no ofrece «siempre a la vista»', async () => {
@@ -208,6 +274,7 @@ describe('Editor del tablero: agregar', () => {
     await within(carpetas()).findByRole('button', { name: /Abrir la carpeta «Comida»/ });
     await abrirCarpeta('Comida');
     expect(await screen.findByText('Aún no hay palabras aquí.')).toBeInTheDocument();
+    await waitFor(() => expect(carpeta('Comida')).toEqual({ nombre: 'Comida', volver_al_elegir: true, celdas: [] }));
   });
 });
 
@@ -223,7 +290,7 @@ describe('Editor del tablero: editar, mover y quitar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     expect(await within(tablaGrande()).findByRole('button', { name: 'Editar «Hola amigo»' })).toBeInTheDocument();
     expect(screen.getByText('Dice: «Hola, ¿cómo estás?»')).toBeInTheDocument();
-    expect(general().celdas.find((c) => c.id === 'celda-pic-hola')).toMatchObject({ textoMostrado: 'Hola amigo', textoHablado: 'Hola, ¿cómo estás?', pictogramaId: 'pic-hola' });
+    await waitFor(() => expect(general().celdas.find((c) => c.pictograma === 'pic-hola')).toMatchObject({ texto_mostrado: 'Hola amigo', texto_hablado: 'Hola, ¿cómo estás?' }));
   });
 
   it('marcar una palabra como «siempre a la vista» la sube a la fila de arriba', async () => {
@@ -240,7 +307,7 @@ describe('Editor del tablero: editar, mover y quitar', () => {
     await abrirCarpeta('Necesidades');
     expect(screen.getByRole('button', { name: 'Mover «agua» antes' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Mover «agua» después' }));
-    await waitFor(() => expect(nombresDe(carpeta('Necesidades'))).toEqual(['comer', 'agua']));
+    await waitFor(() => expect(nombresDe(carpeta('Necesidades')?.celdas)).toEqual(['comer', 'agua']));
     expect(screen.getByRole('button', { name: 'Mover «agua» después' })).toBeDisabled();
   });
 
@@ -250,9 +317,9 @@ describe('Editor del tablero: editar, mover y quitar', () => {
     expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Quitar «comer»' }));
     expect(await screen.findByText('Palabra «comer» quitada. Guardado.')).toBeInTheDocument();
-    expect(nombresDe(carpeta('Necesidades'))).toEqual(['agua']);
+    expect(nombresDe(carpeta('Necesidades')?.celdas)).toEqual(['agua']);
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
-    await waitFor(() => expect(nombresDe(carpeta('Necesidades'))).toEqual(['agua', 'comer']));
+    await waitFor(() => expect(nombresDe(carpeta('Necesidades')?.celdas)).toEqual(['agua', 'comer']));
     expect(screen.getByText('Cambio deshecho.')).toBeInTheDocument();
   });
 
@@ -262,7 +329,7 @@ describe('Editor del tablero: editar, mover y quitar', () => {
     await waitFor(() => expect(carpeta('Acciones')).toBeUndefined());
     expect(within(carpetas()).queryByRole('button', { name: /Abrir la carpeta «Acciones»/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
-    await waitFor(() => expect(nombresDe(carpeta('Acciones'))).toEqual(['abrazo', 'jugar']));
+    await waitFor(() => expect(nombresDe(carpeta('Acciones')?.celdas)).toEqual(['abrazo', 'jugar']));
   });
 
   it('arrastrar una palabra sobre una carpeta la pasa a esa carpeta', async () => {
@@ -273,8 +340,8 @@ describe('Editor del tablero: editar, mover y quitar', () => {
     fireEvent.dragStart(origen, { dataTransfer });
     fireEvent.dragOver(destino, { dataTransfer });
     fireEvent.drop(destino, { dataTransfer });
-    await waitFor(() => expect(nombresDe(carpeta('Personas'))).toContain('hola'));
-    expect(general().celdas.some((c) => c.id === 'celda-pic-hola')).toBe(false);
+    await waitFor(() => expect(nombresDe(carpeta('Personas')?.celdas)).toContain('hola'));
+    expect(general().celdas.some((c) => c.pictograma === 'pic-hola')).toBe(false);
   });
 
   it('arrastrar una palabra sobre otra de la misma carpeta toma su lugar', async () => {
@@ -286,81 +353,100 @@ describe('Editor del tablero: editar, mover y quitar', () => {
     const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
     fireEvent.dragStart(agua, { dataTransfer });
     fireEvent.drop(comer, { dataTransfer });
-    await waitFor(() => expect(nombresDe(carpeta('Necesidades'))).toEqual(['comer', 'agua']));
+    await waitFor(() => expect(nombresDe(carpeta('Necesidades')?.celdas)).toEqual(['comer', 'agua']));
   });
 });
 
 describe('Editor del tablero: el tablero de un niño', () => {
-  const elegirANa = async () => {
-    await userEvent.selectOptions(screen.getByLabelText('¿Qué tablero quieres editar?'), 'alumno:ana');
+  const elegirAna = async () => {
+    await elegirDestino('alumno:ana');
     await screen.findByText(/usa la plantilla general/);
   };
 
-  it('un niño sin tablero propio usa la plantilla general y no se escribe nada al mirarlo', async () => {
+  it('un niño sin tablero propio usa la plantilla y no se guarda nada al mirarlo', async () => {
     await abrir();
-    const antes = almacen.size;
-    await elegirANa();
-    expect(almacen.size).toBe(antes);
-    expect(screen.queryByRole('button', { name: /Restablecer/ })).toBeNull();
+    await elegirAna();
+    expect(peticiones('GET', /^\/estudiantes\/ana\/tablero$/)).toHaveLength(1);
+    expect(srv.peticiones.filter((p) => p.metodo === 'PUT' || p.metodo === 'DELETE')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /Volver a la plantilla/ })).toBeNull();
   });
 
-  it('el primer cambio le crea su tablero propio sin tocar la plantilla general', async () => {
+  it('el primer cambio le crea su tablero propio con PUT, sin tocar la plantilla', async () => {
     await abrir();
-    await elegirANa();
-    const generalAntes = JSON.stringify(general());
+    await elegirAna();
+    const plantillaAntes = JSON.stringify(general());
     await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
     await screen.findByText(/tiene su propio tablero/);
-    expect(guardadosDeAna()).toHaveLength(6);
-    expect(JSON.stringify(general())).toBe(generalAntes);
+    const puts = peticiones('PUT', /^\/estudiantes\/ana\/tablero$/);
+    expect(puts).toHaveLength(1);
+    expect(nombresDe(delNino('ana')?.celdas)).not.toContain('hola');
+    expect(JSON.stringify(general())).toBe(plantillaAntes);
     expect(within(tablaGrande()).queryByRole('button', { name: 'Editar «hola»' })).toBeNull();
   });
 
-  it('deshacer el primer cambio de un niño con plantilla general no le deja una copia propia idéntica', async () => {
+  it('deshacer el primer cambio de un niño con plantilla no le deja una copia propia idéntica (DELETE)', async () => {
     await abrir();
-    await elegirANa();
+    await elegirAna();
     await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
     await screen.findByText(/tiene su propio tablero/);
-    expect(guardadosDeAna()).toHaveLength(6);
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
     await screen.findByText(/usa la plantilla general/);
-    expect(guardadosDeAna()).toHaveLength(0);
+    expect(delNino('ana')).toBeUndefined();
+    expect(peticiones('DELETE', /^\/estudiantes\/ana\/tablero$/)).toHaveLength(1);
     expect(within(tablaGrande()).getByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
   });
 
   it('si ya tenía copia propia, deshacer un cambio solo revierte ese cambio y la copia se queda', async () => {
     await abrir();
-    await elegirANa();
+    await elegirAna();
     await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
     await screen.findByText(/tiene su propio tablero/);
     await userEvent.click(within(carpetas()).getByRole('button', { name: 'Quitar «Acciones»' }));
-    await waitFor(() => expect(guardadosDeAna().some((t) => t.nombre === 'Acciones')).toBe(false));
+    await waitFor(() => expect(carpeta('Acciones', delNino('ana') as Arbol)).toBeUndefined());
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
     await waitFor(() => expect(screen.getByText('Cambio deshecho.')).toBeInTheDocument());
-    expect(guardadosDeAna().some((t) => t.nombre === 'Acciones')).toBe(true);
+    expect(carpeta('Acciones', delNino('ana') as Arbol)).toBeDefined();
     expect(screen.getByText(/tiene su propio tablero/)).toBeInTheDocument();
+    expect(peticiones('DELETE', /tablero$/)).toHaveLength(0);
   });
 
-  it('«Restablecer a la plantilla» le devuelve la plantilla general y se puede deshacer', async () => {
+  it('«Volver a la plantilla» borra su tablero propio (DELETE) y se puede deshacer', async () => {
     await abrir();
-    await elegirANa();
+    await elegirAna();
     await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
-    await userEvent.click(await screen.findByRole('button', { name: /Restablecer a la plantilla/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Volver a la plantilla/ }));
     await screen.findByText(/usa la plantilla general/);
-    expect(guardadosDeAna()).toHaveLength(0);
+    expect(delNino('ana')).toBeUndefined();
     expect(within(tablaGrande()).getByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
     await screen.findByText(/tiene su propio tablero/);
-    expect(guardadosDeAna()).toHaveLength(6);
+    expect(nombresDe(delNino('ana')?.celdas)).not.toContain('hola');
   });
 
   it('al cambiar de tablero se limpia lo que se estaba haciendo', async () => {
     await abrir();
     await abrirCarpeta('Necesidades');
     await userEvent.click(screen.getByRole('button', { name: 'Quitar «comer»' }));
-    await userEvent.selectOptions(screen.getByLabelText('¿Qué tablero quieres editar?'), 'alumno:ana');
-    await screen.findByText(/usa la plantilla general/);
+    await elegirAna();
     expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled();
     expect(within(tablaGrande()).getByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
+  });
+});
+
+describe('Editor del tablero: cuando el servidor no acepta el cambio', () => {
+  it('un 422 se explica con la palabra y la carpeta a revisar, y la pantalla vuelve a lo guardado', async () => {
+    await abrir();
+    await elegirDestino('alumno:ana');
+    await screen.findByText(/usa la plantilla general/);
+    srv.rechazo = 'The celdas.8.carpeta.celdas.0.es_nucleo field is prohibited.';
+    await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent(/revisa/);
+    expect(delNino('ana')).toBeUndefined();
+    expect(await within(tablaGrande()).findByRole('button', { name: 'Editar «hola»' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled();
+    expect(screen.getByText(/usa la plantilla general/)).toBeInTheDocument();
   });
 });
 
@@ -372,161 +458,6 @@ describe('Editor del tablero: probar', () => {
     await userEvent.click(screen.getByRole('button', { name: /Probar el tablero/ }));
     expect(useTableroStore.getState().abierto).toBe(true);
     act(() => useTableroStore.setState({ abierto: false }));
-  });
-});
-
-const plantillasGuardadas = () => ([...almacen.values()] as Tablero[]).filter((t) => t.esPlantilla && t.principal);
-const elegirDestino = (valor: string) => userEvent.selectOptions(screen.getByLabelText('¿Qué tablero quieres editar?'), valor);
-const crearPlantillaNueva = async (nombre: string) => {
-  await userEvent.click(screen.getByRole('button', { name: 'Nueva plantilla' }));
-  await userEvent.type(screen.getByLabelText('Nombre de la plantilla'), nombre);
-  await userEvent.click(screen.getByRole('button', { name: 'Crear plantilla' }));
-  await screen.findByText(`Plantilla «${nombre}» creada.`);
-};
-
-describe('Editor del tablero: plantillas', () => {
-  it('lista las plantillas, la general primero', async () => {
-    await abrir();
-    const opciones = within(screen.getByRole('group', { name: 'Plantillas' })).getAllByRole('option');
-    expect(opciones.map((o) => o.textContent)).toEqual(['Plantilla general (la que trae la app)']);
-  });
-
-  it('crea una plantilla copiando la general, pasa a editarla y se puede deshacer', async () => {
-    await abrir();
-    await crearPlantillaNueva('Para el recreo');
-    expect(plantillasGuardadas().map((t) => t.nombre).sort()).toEqual(['Para el recreo', 'Plantilla general']);
-    expect(screen.getByLabelText('¿Qué tablero quieres editar?')).toHaveDisplayValue('Para el recreo');
-    expect(await within(carpetas()).findAllByRole('button', { name: /^Abrir la carpeta/ })).toHaveLength(5);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
-    await waitFor(() => expect(plantillasGuardadas()).toHaveLength(1));
-    expect(screen.getByLabelText('¿Qué tablero quieres editar?')).toHaveDisplayValue(/Plantilla general/);
-  });
-
-  it('editar una plantilla nueva no cambia la general', async () => {
-    await abrir();
-    await crearPlantillaNueva('Otra');
-    await userEvent.click(await within(tablaGrande()).findByRole('button', { name: 'Quitar «hola»' }));
-    await waitFor(() => expect(general().celdas.some((c) => c.id === 'celda-pic-hola')).toBe(true));
-    const otra = plantillasGuardadas().find((t) => t.nombre === 'Otra');
-    expect(otra?.celdas.some((c) => c.id === 'celda-pic-hola')).toBe(false);
-  });
-
-  it('no deja crear una plantilla sin nombre', async () => {
-    await abrir();
-    await userEvent.click(screen.getByRole('button', { name: 'Nueva plantilla' }));
-    expect(screen.getByRole('button', { name: 'Crear plantilla' })).toBeDisabled();
-  });
-
-  it('cambia el nombre de una plantilla, salvo la general', async () => {
-    await abrir();
-    expect(screen.queryByRole('button', { name: 'Cambiar nombre' })).toBeNull();
-    await crearPlantillaNueva('Vieja');
-    await userEvent.click(screen.getByRole('button', { name: 'Cambiar nombre' }));
-    const campo = screen.getByLabelText('Nombre de la plantilla');
-    expect(campo).toHaveValue('Vieja');
-    await userEvent.clear(campo);
-    await userEvent.type(campo, 'Nueva');
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar nombre' }));
-    await waitFor(() => expect(plantillasGuardadas().map((t) => t.nombre)).toContain('Nueva'));
-    expect(plantillasGuardadas().map((t) => t.nombre)).not.toContain('Vieja');
-  });
-
-  it('elimina una plantilla con sus carpetas, vuelve a la general y se puede recuperar; la general no se elimina', async () => {
-    await abrir();
-    expect(screen.queryByRole('button', { name: 'Eliminar plantilla' })).toBeNull();
-    await crearPlantillaNueva('Borrar');
-    await userEvent.click(screen.getByRole('button', { name: 'Eliminar plantilla' }));
-    await screen.findByText(/«Borrar» eliminada/);
-    expect(plantillasGuardadas()).toHaveLength(1);
-    expect(([...almacen.values()] as Tablero[]).filter((t) => t.esPlantilla)).toHaveLength(6);
-    expect(screen.getByLabelText('¿Qué tablero quieres editar?')).toHaveDisplayValue(/Plantilla general/);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
-    await screen.findByText(/«Borrar» recuperada/);
-    expect(plantillasGuardadas()).toHaveLength(2);
-    expect(screen.getByLabelText('¿Qué tablero quieres editar?')).toHaveDisplayValue('Borrar');
-  });
-
-  it('restablece la plantilla general de fábrica y se puede deshacer', async () => {
-    await abrir();
-    await userEvent.click(within(tablaGrande()).getByRole('button', { name: 'Quitar «hola»' }));
-    await waitFor(() => expect(general().celdas.some((c) => c.id === 'celda-pic-hola')).toBe(false));
-    await userEvent.click(screen.getByRole('button', { name: 'Restablecer de fábrica' }));
-    await screen.findByText('La plantilla general volvió a como la trae la app.');
-    await waitFor(() => expect(general().celdas.some((c) => c.id === 'celda-pic-hola')).toBe(true));
-    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
-    await waitFor(() => expect(general().celdas.some((c) => c.id === 'celda-pic-hola')).toBe(false));
-  });
-
-  it('«Restablecer de fábrica» solo aparece en la general', async () => {
-    await abrir();
-    await crearPlantillaNueva('Otra');
-    expect(screen.queryByRole('button', { name: 'Restablecer de fábrica' })).toBeNull();
-  });
-});
-
-describe('Editor del tablero: asignar a niños', () => {
-  it('asigna una plantilla a los niños marcados, avisa y se puede deshacer', async () => {
-    await abrir();
-    await crearPlantillaNueva('Para Ana');
-    await userEvent.click(screen.getByRole('button', { name: 'Asignar a niños' }));
-    expect(screen.getByRole('radio', { name: 'Para Ana' })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Asignar' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Ana Pérez' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Asignar' }));
-    await screen.findByText('Plantilla «Para Ana» asignada a 1 niño.');
-    expect(guardadosDeAna()).toHaveLength(6);
-    expect(guardadosDeAna().find((t) => t.principal)?.copiadoDe).toBe(plantillasGuardadas().find((t) => t.nombre === 'Para Ana')?.id);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
-    await waitFor(() => expect(guardadosDeAna()).toHaveLength(0));
-  });
-
-  it('«Todos» marca a todos los niños', async () => {
-    await abrir();
-    await userEvent.click(screen.getByRole('button', { name: 'Asignar a niños' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Todos' }));
-    expect(screen.getByRole('checkbox', { name: 'Ana Pérez' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Luis Soto' })).toBeChecked();
-  });
-
-  it('avisa que reemplaza el tablero propio de un niño', async () => {
-    await abrir();
-    await elegirDestino('alumno:ana');
-    await userEvent.click(await within(tablaGrande()).findByRole('button', { name: 'Quitar «hola»' }));
-    await screen.findByText(/tiene su propio tablero/);
-    await userEvent.click(screen.getByRole('button', { name: 'Cambiar de plantilla' }));
-    expect(screen.getByRole('checkbox', { name: /Ana Pérez.*ya tiene tablero propio/ })).toBeChecked(); // parte con el niño que se está viendo
-    expect(screen.getByText(/Un niño ya tiene tablero propio: se reemplazará/)).toBeInTheDocument();
-  });
-
-  it('desde el tablero de un niño se le cambia la plantilla', async () => {
-    await abrir();
-    await crearPlantillaNueva('Otra');
-    await elegirDestino('alumno:ana');
-    await screen.findByText(/usa la plantilla general/);
-    await userEvent.click(screen.getByRole('button', { name: 'Cambiar de plantilla' }));
-    await userEvent.click(screen.getByRole('radio', { name: 'Otra' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Asignar' }));
-    await screen.findByText(/tiene su propio tablero/);
-    expect(guardadosDeAna().find((t) => t.principal)?.nombre).toBe('Otra');
-  });
-
-  it('guarda el tablero propio de un niño como una plantilla nueva', async () => {
-    await abrir();
-    await elegirDestino('alumno:ana');
-    expect(screen.queryByRole('button', { name: 'Guardar como plantilla' })).toBeNull(); // aún no tiene tablero propio
-    await userEvent.click(await within(tablaGrande()).findByRole('button', { name: 'Quitar «hola»' }));
-    await screen.findByText(/tiene su propio tablero/);
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar como plantilla' }));
-    expect(screen.getByText(/el tablero de Ana Pérez/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Nombre de la plantilla'), 'Como el de Ana');
-    await userEvent.click(screen.getByRole('button', { name: 'Crear plantilla' }));
-    await screen.findByText('Plantilla «Como el de Ana» creada.');
-    const nueva = plantillasGuardadas().find((t) => t.nombre === 'Como el de Ana');
-    expect(nueva?.celdas.some((c) => c.id === 'celda-pic-hola')).toBe(false); // trae lo que Ana tenía
-    expect(nueva?.alumnoId).toBeUndefined();
   });
 });
 
@@ -602,30 +533,29 @@ describe('Editor del tablero: selector de dibujos', () => {
   const entradaDeFoto = () => screen.getByLabelText('Elegir una foto de este equipo');
   const foto = (nombre = 'liceo.jpg', tipo = 'image/jpeg') => new File(['x'], nombre, { type: tipo });
   const elegirOpcionDeArasaac = () => screen.findByRole('button', { name: 'Usar la opción 1 de ARASAAC para «galleta»' }, { timeout: 2000 });
+  const describirFoto = (texto = 'Fachada del liceo') => userEvent.type(screen.getByLabelText(/Descripción de la foto/), texto);
 
-  it('un dibujo de ARASAAC se baja y se guarda para verse sin internet, y avisa', async () => {
+  it('un dibujo de ARASAAC se guarda en el servidor y avisa', async () => {
     await abrirDialogoDePalabra('galleta');
     await userEvent.click(await elegirOpcionDeArasaac());
-    expect(descargarDibujo).toHaveBeenCalledWith('https://arasaac.test/123.png');
-    expect(await screen.findByText('Dibujo guardado: se verá también sin internet.')).toBeInTheDocument();
-    expect(guardados[0]).toMatchObject({ id: 'arasaac-123', imagenUrl: 'data:image/webp;base64,QUJD', esFotoReal: false });
+    expect(await screen.findByText('Dibujo guardado.')).toBeInTheDocument();
+    expect(peticiones('POST', /^\/pictogramas$/)).toHaveLength(1);
   });
 
-  it('si no se pudo bajar, usa la dirección de internet y avisa que solo se verá con conexión', async () => {
-    vi.mocked(descargarDibujo).mockResolvedValue(null);
+  it('si el servidor no guarda el dibujo, lo dice y no lo elige', async () => {
+    srv.rechazoPictograma = 'El texto alternativo es obligatorio.';
     await abrirDialogoDePalabra('galleta');
     await userEvent.click(await elegirOpcionDeArasaac());
-    expect(await screen.findByText(/solo con conexión/)).toBeInTheDocument();
-    expect(guardados[0]).toMatchObject({ imagenUrl: 'https://arasaac.test/123.png' });
+    expect(await screen.findByText('El texto alternativo es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agregar' })).toBeDisabled();
   });
 
-  it('un dibujo ya guardado se reutiliza sin volver a bajarlo', async () => {
+  it('un dibujo ya guardado se reutiliza sin volver a crearlo', async () => {
     await abrirDialogoDePalabra('galleta');
     await userEvent.click(await elegirOpcionDeArasaac());
-    await screen.findByText('Dibujo guardado: se verá también sin internet.');
+    await screen.findByText('Dibujo guardado.');
     await userEvent.click(screen.getByRole('button', { name: 'Usar la opción 1 de ARASAAC para «galleta»' }));
-    expect(descargarDibujo).toHaveBeenCalledTimes(1);
-    expect(guardados).toHaveLength(1);
+    expect(peticiones('POST', /^\/pictogramas$/)).toHaveLength(1);
   });
 
   it('muestra la atribución de ARASAAC junto a sus dibujos y al pie de la página', async () => {
@@ -636,17 +566,17 @@ describe('Editor del tablero: selector de dibujos', () => {
     expect(screen.getAllByRole('link', { name: 'ARASAAC' })[0]).toHaveAttribute('href', 'https://arasaac.org');
   });
 
-  it('sube una foto propia: se reduce, se guarda como pictograma de foto y queda elegida', async () => {
+  it('sube una foto propia con su descripción: se reduce, se guarda en el servidor y queda elegida', async () => {
     await abrirDialogoDePalabra('liceo');
+    await describirFoto();
     const archivo = foto();
     await userEvent.upload(entradaDeFoto(), archivo);
     expect(reducirImagen).toHaveBeenCalledWith(archivo);
     expect(await screen.findByText('Foto guardada.')).toBeInTheDocument();
-    expect(guardados[0]).toMatchObject({ palabra: 'liceo', categoria: 'propias', imagenUrl: 'data:image/webp;base64,Rk9UTw==', esFotoReal: true });
-    expect((guardados[0] as { id: string }).id).toMatch(/^foto-/);
+    expect(peticiones('POST', /^\/pictogramas$/)[0].cuerpo).toEqual({ palabra: 'liceo', categoria: 'propias', imagen: 'data:image/webp;base64,Rk9UTw==', alt_text: 'Fachada del liceo', origen: 'foto' });
     await userEvent.click(screen.getByRole('button', { name: 'Agregar' }));
     expect(await within(tablaGrande()).findByRole('button', { name: 'Editar «liceo»' })).toBeInTheDocument();
-    expect(general().celdas.at(-1)?.pictogramaId).toMatch(/^foto-/);
+    expect(general().celdas.at(-1)?.pictograma).toMatch(/^foto-/);
   });
 
   it('sin palabra no se puede subir una foto, y lo explica', async () => {
@@ -655,8 +585,17 @@ describe('Editor del tablero: selector de dibujos', () => {
     expect(screen.getByText('Escribe primero la palabra para poder subir su foto.')).toBeInTheDocument();
   });
 
+  it('sin descripción tampoco: el texto alternativo es obligatorio', async () => {
+    await abrirDialogoDePalabra('liceo');
+    expect(screen.getByRole('button', { name: 'Subir una foto' })).toBeDisabled();
+    expect(screen.getByText(/Escribe la descripción de la foto/)).toBeInTheDocument();
+    await describirFoto('Patio');
+    expect(screen.getByRole('button', { name: 'Subir una foto' })).toBeEnabled();
+  });
+
   it('avisa que no se suban fotos de niños', async () => {
     await abrirDialogoDePalabra('liceo');
+    await describirFoto();
     expect(screen.getByText(/No subas fotos de niños/)).toBeInTheDocument();
   });
 
@@ -669,19 +608,30 @@ describe('Editor del tablero: selector de dibujos', () => {
     fireEvent.change(entradaDeFoto(), { target: { files: [pesada] } });
     expect(await screen.findByText(/más de 10 MB/)).toBeInTheDocument();
     expect(reducirImagen).not.toHaveBeenCalled();
-    expect(guardados).toHaveLength(0);
+    expect(peticiones('POST', /^\/pictogramas$/)).toHaveLength(0);
+  });
+
+  it('si la foto reducida pasa los 300 KB del servidor, avisa y no la envía', async () => {
+    vi.mocked(reducirImagen).mockResolvedValue(`data:image/webp;base64,${'A'.repeat(400_100)}`);
+    await abrirDialogoDePalabra('liceo');
+    await describirFoto();
+    await userEvent.upload(entradaDeFoto(), foto());
+    expect(await screen.findByText(/máximo 300 KB/)).toBeInTheDocument();
+    expect(peticiones('POST', /^\/pictogramas$/)).toHaveLength(0);
   });
 
   it('si la foto no se puede preparar, avisa y no guarda nada', async () => {
     vi.mocked(reducirImagen).mockRejectedValue(new Error('imagen rota'));
     await abrirDialogoDePalabra('liceo');
+    await describirFoto();
     await userEvent.upload(entradaDeFoto(), foto());
-    expect(await screen.findByText('No se pudo usar esa foto. Prueba con otra.')).toBeInTheDocument();
-    expect(guardados).toHaveLength(0);
+    expect(await screen.findByText('imagen rota')).toBeInTheDocument();
+    expect(peticiones('POST', /^\/pictogramas$/)).toHaveLength(0);
   });
 
   it('las fotos ya subidas quedan en «Mis fotos» para volver a usarlas', async () => {
     await abrirDialogoDePalabra('liceo');
+    await describirFoto();
     await userEvent.upload(entradaDeFoto(), foto());
     await screen.findByText('Foto guardada.');
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -709,15 +659,15 @@ describe('Editor del tablero: audio de las palabras nuevas', () => {
     await agregarConLoQueDice();
     expect(await screen.findByText(`Audio de «${frase}» listo.`)).toBeInTheDocument();
     expect(generarAudio).toHaveBeenCalledWith(frase);
-    expect(celdaAgregada()).toMatchObject({ textoMostrado: 'agua', audioUrl: '/audio-generado/x.mp3', audioTexto: frase });
+    expect(celdaAgregada()).toMatchObject({ texto_mostrado: 'agua', audio_path: '/audio-generado/x.mp3', audio_texto: frase });
   });
 
   it('si el servidor falla, la palabra se guarda igual y se avisa que sonará con la voz del navegador', async () => {
     vi.mocked(generarAudio).mockRejectedValue(new Error('Para generar audio, vuelve a ingresar con tu cuenta de docente.'));
     await agregarConLoQueDice();
     expect(await screen.findByText(/vuelve a ingresar con tu cuenta de docente.*voz del navegador/)).toBeInTheDocument();
-    expect(celdaAgregada()).toMatchObject({ textoMostrado: 'agua' });
-    expect(celdaAgregada()?.audioUrl).toBeUndefined();
+    expect(celdaAgregada()).toMatchObject({ texto_mostrado: 'agua' });
+    expect(celdaAgregada()?.audio_path).toBeUndefined();
   });
 
   it('el botón «Generar audios que faltan» reintenta lo que no se pudo y se apaga al terminar', async () => {
@@ -726,7 +676,7 @@ describe('Editor del tablero: audio de las palabras nuevas', () => {
     await screen.findByText(/voz del navegador/);
     vi.mocked(generarAudio).mockResolvedValue({ url: '/audio-generado/y.mp3', voz: 'piper', enCache: false, respaldo: true });
     await userEvent.click(screen.getByRole('button', { name: /Generar audios que faltan \(\d+\)/ }));
-    await waitFor(() => expect(celdaAgregada()).toMatchObject({ audioUrl: '/audio-generado/y.mp3', audioTexto: frase }));
+    await waitFor(() => expect(celdaAgregada()).toMatchObject({ audio_path: '/audio-generado/y.mp3', audio_texto: frase }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Generar audios que faltan (0)' })).toBeDisabled());
   });
 
@@ -738,7 +688,7 @@ describe('Editor del tablero: audio de las palabras nuevas', () => {
     await userEvent.clear(campo);
     await userEvent.type(campo, 'Quiero un zapallo');
     await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-    await waitFor(() => expect(celdaAgregada()).toMatchObject({ audioTexto: 'Quiero un zapallo' }));
+    await waitFor(() => expect(celdaAgregada()).toMatchObject({ audio_texto: 'Quiero un zapallo' }));
     expect(generarAudio).toHaveBeenLastCalledWith('Quiero un zapallo');
   });
 });

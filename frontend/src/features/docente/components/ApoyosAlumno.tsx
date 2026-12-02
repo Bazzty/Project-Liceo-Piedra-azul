@@ -1,23 +1,27 @@
 import React, { useState } from 'react';
 import { HeartHandshake } from 'lucide-react';
-import { actualizarAlumno } from '@/api';
+import { guardarAjustesEstudiante } from '@/api';
 import { Hoja } from '@/features/docente/components/Hoja';
 import { APOYOS } from '@/shared/config/apoyos';
 import type { Alumno, ApoyoId } from '@/types';
 
 const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
-const FilaApoyo: React.FC<{ alumno: Alumno; id: ApoyoId }> = ({ alumno, id }) => {
+const FilaApoyo: React.FC<{ alumno: Alumno; id: ApoyoId; alFallar: (mensaje: string | null) => void }> = ({ alumno, id, alFallar }) => {
   const config = APOYOS.find((a) => a.id === id);
   const actual = alumno.apoyos?.[id];
   const [motivo, setMotivo] = useState<string | null>(null);
   if (!config || !alumno.id) return null;
   const alumnoId = alumno.id;
 
-  const guardar = (cambios: Partial<NonNullable<typeof actual>>) =>
-    actualizarAlumno(alumnoId, {
-      apoyos: { ...alumno.apoyos, [id]: { activo: false, ...actual, ...cambios } },
-    });
+  const guardar = async (cambios: Partial<NonNullable<typeof actual>>) => {
+    alFallar(null);
+    try {
+      await guardarAjustesEstudiante(alumnoId, { apoyos: { [id]: { activo: false, ...actual, ...cambios } } });
+    } catch (e) {
+      alFallar(e instanceof Error ? e.message : 'No se pudo guardar el apoyo.');
+    }
+  };
 
   return (
     <li className="border-t border-borderCustom py-3 first:border-t-0 first:pt-0">
@@ -54,7 +58,9 @@ const FilaApoyo: React.FC<{ alumno: Alumno; id: ApoyoId }> = ({ alumno, id }) =>
 };
 
 /** Apoyos del PIE de un niño: qué ajustes usa y por qué. Se aplican solos cuando él entra. */
-export const ApoyosAlumno: React.FC<{ alumno: Alumno }> = ({ alumno }) => (
+export const ApoyosAlumno: React.FC<{ alumno: Alumno }> = ({ alumno }) => {
+  const [error, setError] = useState<string | null>(null);
+  return (
   <Hoja aria-label="Apoyos del PIE">
     <h2 className="font-display text-2xl font-semibold text-primary inline-flex items-center gap-2">
       <HeartHandshake className="w-5 h-5 text-brand" aria-hidden /> Apoyos del PIE
@@ -62,11 +68,13 @@ export const ApoyosAlumno: React.FC<{ alumno: Alumno }> = ({ alumno }) => (
     <p className="text-xs text-secondary">Se aplican solos cuando {alumno.nombre} entra. Queda anotado el motivo para el equipo.</p>
     <ul className="mt-3 flex flex-col">
       {APOYOS.map((a) => (
-        <FilaApoyo key={a.id} alumno={alumno} id={a.id} />
+        <FilaApoyo key={a.id} alumno={alumno} id={a.id} alFallar={setError} />
       ))}
     </ul>
+    {error && <p role="alert" className="mt-2 text-sm font-semibold text-statusDanger">{error}</p>}
   </Hoja>
-);
+  );
+};
 
 /** Apoyos activos, para el informe impreso. */
 export const ApoyosEnInforme: React.FC<{ alumno: Alumno }> = ({ alumno }) => {

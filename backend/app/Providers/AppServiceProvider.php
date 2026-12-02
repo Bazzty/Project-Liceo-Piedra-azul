@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Cuentos\GeneradorDeCuentos;
 use App\Cuentos\OllamaGenerador;
+use App\Models\Estudiante;
 use App\Models\User;
 use App\Voz\ElevenLabsProvider;
 use App\Voz\PiperProvider;
@@ -87,9 +88,21 @@ class AppServiceProvider extends ServiceProvider
         // Cerrar o reabrir un semestre pide la contraseña: pocos intentos por minuto.
         RateLimiter::for('confirmar-clave', fn (Request $request) => Limit::perMinute(5)->by((string) $request->user()?->getKey()));
 
+        // Login del alumno por código: sin sesión, así que se limita por IP. Es el freno real contra adivinar códigos.
+        // Con códigos de 5 dígitos, además del cupo por minuto hay un tope diario por IP para que adivinar no compense.
+        RateLimiter::for('alumno-login', fn (Request $request) => [
+            Limit::perMinute(10)->by('min:'.$request->ip()),
+            Limit::perDay(100)->by('dia:'.$request->ip()),
+        ]);
+
+        // Rutas del alumno: por token (o por IP si algo llega sin usuario).
+        RateLimiter::for('alumno', fn (Request $request) => Limit::perMinute(120)->by((string) ($request->user()?->currentAccessToken()?->getKey() ?? $request->ip())));
+
         // Una cuenta desactivada pierde sus tokens vigentes de inmediato, no cuando vencen.
         Sanctum::authenticateAccessTokensUsing(
-            fn (PersonalAccessToken $token, bool $valido) => $valido && $token->tokenable instanceof User && $token->tokenable->activo,
+            fn (PersonalAccessToken $token, bool $valido) => $valido
+                && ($token->tokenable instanceof User || $token->tokenable instanceof Estudiante)
+                && $token->tokenable->activo,
         );
     }
 }

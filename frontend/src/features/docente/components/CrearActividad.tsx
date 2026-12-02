@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Plus, Search, Wand2 } from 'lucide-react';
-import { crearCuento, useNiveles } from '@/api';
+import { actualizarCuento, crearCuento, useNiveles } from '@/api';
 import { Hoja } from '@/features/docente/components/Hoja';
 import { resolverImagenes } from '@/features/docente/components/resolverImagenes';
-import { PictoImg } from '@/features/docente/components/widgets';
+import { PalabraConDibujo } from '@/features/docente/components/PalabraConDibujo';
 import { idUnico } from '@/shared/idUnico';
 import { Button } from '@/shared/ui';
 import type { Cuento } from '@/types';
@@ -16,71 +16,112 @@ const CAMPO = 'w-full min-h-12 rounded-control border border-borderStrong bg-sur
 const palabrasDe = (texto: string) =>
   [...new Set(texto.split(/[\n,;]+/).map((p) => p.trim().replace(/[.!?¡¿]/g, '')).filter(Boolean))].slice(0, MAXIMO_PALABRAS);
 
+interface Props {
+  alCrear: (cuentoId: string) => void;
+  /** Una actividad propia ya creada: el formulario se abre precargado y al guardar la actualiza. */
+  cuento?: Cuento;
+  alCerrar?: () => void;
+}
+
+type Dibujos = Record<string, string | undefined>;
+
+const dibujosDe = (c?: Cuento): Dibujos => Object.fromEntries((c?.paginas ?? []).map((p) => [p.textoCompleto, p.palabras[0]?.pictogramaUrl]));
+
 /**
- * Crear una actividad propia: la docente escribe palabras, la app busca sus dibujos y de ahí salen solos los
- * juegos (escuchar, leer, sonido inicial, memoria). No hace falta armar cada juego a mano.
+ * Crear (o editar) una actividad propia: la docente escribe palabras, la app busca sus dibujos y de ahí salen solos los
+ * juegos (escuchar, leer, sonido inicial, memoria). Cada dibujo se puede cambiar, quitar o reemplazar por una foto.
  */
-export const CrearActividad: React.FC<{ alCrear: (cuentoId: string) => void }> = ({ alCrear }) => {
+export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) => {
   const niveles = useNiveles();
-  const [abierto, setAbierto] = useState(false);
-  const [titulo, setTitulo] = useState('');
-  const [texto, setTexto] = useState('');
-  const [nivel, setNivel] = useState('nivel-c');
-  const [vista, setVista] = useState<Map<string, string | undefined> | null>(null);
+  const edita = !!cuento?.id;
+  const [abierto, setAbierto] = useState(edita);
+  const [titulo, setTitulo] = useState(cuento?.titulo ?? '');
+  const [texto, setTexto] = useState(cuento ? cuento.paginas.map((p) => p.textoCompleto).join('\n') : '');
+  const [nivel, setNivel] = useState(cuento?.nivelId ?? 'nivel-c');
+  /** Dibujo de cada palabra ya buscada; se conserva al cambiar el texto para no volver a buscar todo. */
+  const [dibujos, setDibujos] = useState<Dibujos | null>(cuento ? dibujosDe(cuento) : null);
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
 
   const palabras = palabrasDe(texto);
-  const conImagen = vista ? palabras.filter((p) => vista.get(p)) : [];
-  const sinImagen = vista ? palabras.filter((p) => !vista.get(p)) : [];
+  const pendientes = dibujos ? palabras.filter((p) => !(p in dibujos)) : palabras;
+  const buscadas = dibujos ? palabras.filter((p) => p in dibujos) : [];
+  const conImagen = buscadas.filter((p) => dibujos?.[p]);
+  const sinImagen = buscadas.filter((p) => !dibujos?.[p]);
+  const motivoSinGuardar =
+    pendientes.length > 0
+      ? `Toca «Buscar dibujos» para ${pendientes.length === 1 ? 'la palabra nueva' : 'las palabras nuevas'}.`
+      : conImagen.length < MIN_CON_IMAGEN
+        ? `Hacen falta al menos ${MIN_CON_IMAGEN} palabras con dibujo (ahora hay ${conImagen.length}). Toca una palabra para buscar o subir su dibujo.`
+        : '';
 
   const buscar = async () => {
     setError('');
     if (palabras.length < MIN_CON_IMAGEN) return setError(`Escribe al menos ${MIN_CON_IMAGEN} palabras.`);
     setBuscando(true);
-    setVista(await resolverImagenes(palabras));
-    setBuscando(false);
+    try {
+      const nuevas = await resolverImagenes(pendientes);
+      setDibujos((previos) => ({ ...(previos ?? {}), ...Object.fromEntries(nuevas) }));
+    } finally {
+      setBuscando(false);
+    }
+  };
+
+  const cambiarDibujo = (palabra: string, url: string | undefined) => setDibujos((d) => ({ ...(d ?? {}), [palabra]: url }));
+
+  const limpiar = () => {
+    setTitulo('');
+    setTexto('');
+    setDibujos(null);
+    setAbierto(false);
+    alCerrar?.();
   };
 
   const guardar = async () => {
     setError('');
     if (!titulo.trim()) return setError('Ponle un nombre a la actividad.');
-    if (conImagen.length < MIN_CON_IMAGEN) return setError(`Hacen falta al menos ${MIN_CON_IMAGEN} palabras con dibujo para armar los juegos.`);
-    const id = `actividad-propia-${idUnico().slice(0, 8)}`;
-    const cuento: Cuento = {
-      id,
-      nivelId: nivel,
-      titulo: titulo.trim(),
-      descripcion: 'Actividad creada por la docente',
-      portadaUrl: vista?.get(conImagen[0]),
-      // Material de su propio curso: no pasa por revisión porque no se comparte con otros cursos
-      estado: 'publicado',
-      // Sigue solo en este navegador: la sincronización con el servidor nunca la toca
-      origen: 'local',
-      fechaCreacion: new Date().toISOString(),
-      paginas: conImagen.map((p, i) => ({
-        numeroPagina: i + 1,
-        textoCompleto: p,
-        palabras: [{ texto: p, pictogramaUrl: vista?.get(p) }],
-      })),
-    };
-    await crearCuento(cuento);
-    setAviso(`«${cuento.titulo}» está lista. Ya puedes asignarla.`);
+    if (motivoSinGuardar) return setError(motivoSinGuardar);
+    const paginas = conImagen.map((p, i) => ({
+      numeroPagina: i + 1,
+      textoCompleto: p,
+      palabras: [{ texto: p, pictogramaUrl: dibujos?.[p] }],
+    }));
+    const portadaUrl = dibujos?.[conImagen[0]];
+    let id: string;
+    if (cuento?.id) {
+      // Mismo id, origen, estado y fecha de creación: solo cambia lo que la docente editó
+      id = cuento.id;
+      await actualizarCuento(id, { nivelId: nivel, titulo: titulo.trim(), portadaUrl, paginas, fechaCambio: new Date().toISOString() });
+      setAviso(`«${titulo.trim()}» se actualizó.`);
+    } else {
+      id = `actividad-propia-${idUnico().slice(0, 8)}`;
+      await crearCuento({
+        id,
+        nivelId: nivel,
+        titulo: titulo.trim(),
+        descripcion: 'Actividad creada por la docente',
+        portadaUrl,
+        // Material de su propio curso: no pasa por revisión porque no se comparte con otros cursos
+        estado: 'publicado',
+        // Sigue solo en este navegador: la sincronización con el servidor nunca la toca
+        origen: 'local',
+        fechaCreacion: new Date().toISOString(),
+        paginas,
+      });
+      setAviso(`«${titulo.trim()}» está lista. Ya puedes asignarla.`);
+    }
     setTimeout(() => setAviso(''), 5000);
-    setTitulo('');
-    setTexto('');
-    setVista(null);
-    setAbierto(false);
+    limpiar();
     alCrear(id);
   };
 
   return (
-    <Hoja aria-label="Crear actividad propia">
+    <Hoja aria-label={edita ? 'Editar actividad propia' : 'Crear actividad propia'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-semibold text-primary inline-flex items-center gap-2">
-            <Wand2 className="w-5 h-5 text-brand" aria-hidden /> Crear actividad propia
+            <Wand2 className="w-5 h-5 text-brand" aria-hidden /> {edita ? 'Editar actividad propia' : 'Crear actividad propia'}
           </h2>
           <p className="text-xs text-secondary">Escribe palabras y se arman solos los juegos con sus dibujos.</p>
         </div>
@@ -121,7 +162,6 @@ export const CrearActividad: React.FC<{ alCrear: (cuentoId: string) => void }> =
               value={texto}
               onChange={(e) => {
                 setTexto(e.target.value);
-                setVista(null);
               }}
               rows={3}
               placeholder={'vaca\ngallina\ncaballo'}
@@ -136,19 +176,16 @@ export const CrearActividad: React.FC<{ alCrear: (cuentoId: string) => void }> =
             <span className="text-xs text-secondary">Usa los dibujos del proyecto y, con internet, busca en ARASAAC.</span>
           </div>
 
-          {vista && (
+          {dibujos && buscadas.length > 0 && (
             <div>
               <ul className="flex flex-wrap gap-3" aria-label="Vista previa">
-                {palabras.map((p) => (
-                  <li key={p} className="flex flex-col items-center gap-1 w-20">
-                    <PictoImg src={vista.get(p)} alt={p} className="w-16 h-16" />
-                    <span className={`text-xs font-bold ${vista.get(p) ? 'text-primary' : 'text-statusDanger'}`}>{p}</span>
-                  </li>
+                {buscadas.map((p) => (
+                  <PalabraConDibujo key={p} palabra={p} url={dibujos[p]} alCambiar={(url) => cambiarDibujo(p, url)} />
                 ))}
               </ul>
               {sinImagen.length > 0 && (
                 <p className="mt-2 text-xs text-statusWarn font-semibold">
-                  Sin dibujo: {sinImagen.join(', ')}. Se dejarán fuera; cambia la palabra por otra parecida si la necesitas.
+                  {sinImagen.length === 1 ? '1 palabra quedará fuera' : `${sinImagen.length} palabras quedarán fuera`} porque no tienen dibujo: {sinImagen.join(', ')}. Toca la palabra para buscar o subir uno.
                 </p>
               )}
               <p className="mt-2 text-xs text-secondary">
@@ -157,10 +194,13 @@ export const CrearActividad: React.FC<{ alCrear: (cuentoId: string) => void }> =
             </div>
           )}
 
+          {motivoSinGuardar && (
+            <p id="act-motivo" className="text-xs text-secondary text-right">{motivoSinGuardar}</p>
+          )}
           <div className="flex flex-wrap justify-end gap-3">
-            <Button variant="ghost" size="md" onClick={() => setAbierto(false)}>Cancelar</Button>
-            <Button size="md" onClick={guardar} disabled={!vista || conImagen.length < MIN_CON_IMAGEN}>
-              Guardar actividad
+            <Button variant="ghost" size="md" onClick={limpiar}>Cancelar</Button>
+            <Button size="md" onClick={guardar} disabled={!!motivoSinGuardar} aria-describedby={motivoSinGuardar ? 'act-motivo' : undefined}>
+              {edita ? 'Guardar cambios' : 'Guardar actividad'}
             </Button>
           </div>
         </div>

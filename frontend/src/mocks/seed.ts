@@ -1,90 +1,16 @@
 import { db } from '@/db/db';
-import { DATOS_DEMO } from '@/shared/config/demo';
 import { sembrarCuentosKinder } from '@/mocks/cuentosKinder';
 import { sembrarNiveles } from '@/mocks/niveles';
 import { sembrarCuentosPalabras } from '@/mocks/cuentosPalabras';
 import { sembrarCuentosVocales } from '@/mocks/cuentosVocales';
 import { sembrarTableros } from '@/mocks/tableros';
 import { limpiarDatosDemo } from '@/mocks/limpiarDemo';
-import type { ActividadCalma, Alumno, Cuento, Registro } from '@/types';
+import type { Cuento } from '@/types';
 
 // ---------------------------------------------------------------------------
-// Este archivo separa dos cosas:
-//  - sembrarContenido(): lo que la app necesita siempre (niveles, pictogramas, cuentos, categorías y plantilla del tablero).
-//  - sembrarDemo(): alumnos ficticios con sus apoyos, progresos y registros. Solo corre con DATOS_DEMO (desarrollo).
-// Los nombres ficticios NO corresponden a estudiantes reales.
+// Siembra el contenido real que la app necesita siempre: niveles, pictogramas, cuentos, categorías y plantilla del tablero.
+// No crea alumnos, progresos ni registros: esos datos llegan desde el servidor o del uso real de la app.
 // ---------------------------------------------------------------------------
-
-// Fecha relativa a hoy: hace(2, 10, 40) = hace 2 días a las 10:40
-const hace = (dias: number, hora: number, minuto = 0): string => {
-	const d = new Date();
-	d.setDate(d.getDate() - dias);
-	d.setHours(hora, minuto, 0, 0);
-	return d.toISOString();
-};
-
-/**
- * Resultados de juegos de ejemplo (con aciertos, palabras difíciles y una historia por niño: uno mejora, otro se
- * mantiene, otro baja) para que el panel docente tenga qué mostrar. Llevan `demo: true`. Se agregan también en
- * navegadores que ya tenían datos: si no hay ninguno marcado, se reemplazan los de versiones anteriores del
- * ejemplo. Los juegos que haga un niño de verdad no se tocan.
- */
-async function sembrarResultadosDeActividades() {
-	const actuales = await db.registros.toArray();
-	if (actuales.some((r) => r.demo && r.tipo === 'actividad')) return;
-
-	// Ejemplos de la versión anterior: se reconocen por alumno, cuento, aciertos y palabras
-	const anteriores = [
-		'estudiante-mateo|cuento-auto-ana|4|5|azul',
-		'estudiante-sofia|cuento-auto-ana|5|5|',
-		'estudiante-benjamin|actividad-palabras-m-l-s-p-d|2|5|pelo,lupa',
-		'estudiante-benjamin|actividad-palabras-m-l-s-p-d|1|5|lupa,pala,pelo',
-		'estudiante-joaquin|actividad-palabras-m-l-s-p-d|4|5|sala',
-	];
-	const clave = (r: Registro) => `${r.alumnoId}|${r.cuentoId}|${r.aciertos}|${r.total}|${(r.dificiles ?? []).join(',')}`;
-	const sobran = actuales
-		.filter((r) => r.tipo === 'actividad' && (anteriores.includes(clave(r)) || /^Actividades de «El Auto de Ana»: [45] de 5 sin ayuda$/.test(r.detalle)))
-		.map((r) => r.id)
-		.filter((id): id is string => id !== undefined);
-	if (sobran.length > 0) await db.registros.bulkDelete(sobran);
-
-	const act = (alumnoId: string, cuentoId: string, titulo: string, aciertos: number, total: number, lugar: 'liceo' | 'casa', fecha: string, dificiles: string[] = []): Registro => ({
-		alumnoId,
-		tipo: 'actividad',
-		cuentoId,
-		detalle: `Actividades de «${titulo}»: ${aciertos} de ${total} sin ayuda`,
-		lugar,
-		fecha,
-		aciertos,
-		total,
-		dificiles,
-		demo: true,
-	});
-	const auto = ['cuento-auto-ana', 'El Auto de Ana'] as const;
-	const mama = ['cuento-mi-mama', 'Mi Mamá me Ama'] as const;
-	const palabras = ['actividad-palabras-m-l-s-p-d', 'Mis Primeras Palabras (M, L, S, P, D)'] as const;
-	await db.registros.bulkAdd([
-		// Mateo: va mejorando
-		act('estudiante-mateo', ...palabras, 2, 5, 'liceo', hace(12, 10, 20), ['masa', 'mula']),
-		act('estudiante-mateo', ...palabras, 3, 5, 'liceo', hace(9, 10, 25), ['mula']),
-		act('estudiante-mateo', ...mama, 3, 5, 'casa', hace(6, 18, 5), ['ama']),
-		act('estudiante-mateo', ...auto, 4, 5, 'casa', hace(3, 18, 30), ['azul']),
-		act('estudiante-mateo', ...mama, 4, 5, 'liceo', hace(1, 10, 40)),
-		// Sofía: se mantiene
-		act('estudiante-sofia', ...palabras, 4, 5, 'liceo', hace(10, 9, 30), ['pelo']),
-		act('estudiante-sofia', ...mama, 5, 5, 'liceo', hace(7, 9, 35)),
-		act('estudiante-sofia', ...auto, 5, 5, 'liceo', hace(4, 10, 35)),
-		act('estudiante-sofia', ...auto, 5, 5, 'liceo', hace(1, 10, 35)),
-		// Benjamín: le está costando más
-		act('estudiante-benjamin', ...palabras, 3, 5, 'liceo', hace(9, 9, 40), ['pelo']),
-		act('estudiante-benjamin', ...palabras, 3, 5, 'liceo', hace(6, 9, 45), ['lupa']),
-		act('estudiante-benjamin', ...palabras, 2, 5, 'liceo', hace(2, 9, 45), ['pelo', 'lupa']),
-		act('estudiante-benjamin', ...palabras, 1, 5, 'liceo', hace(1, 9, 50), ['lupa', 'pala', 'pelo']),
-		// Joaquín: sube un poco
-		act('estudiante-joaquin', ...palabras, 3, 5, 'liceo', hace(8, 11, 40), ['sala', 'sapo']),
-		act('estudiante-joaquin', ...palabras, 4, 5, 'liceo', hace(4, 11, 45), ['sala']),
-	]);
-}
 
 /** Palabras clave del tablero «Hablar» (sí, no, más…): se agregan también en navegadores que ya tenían datos. */
 async function sembrarPalabrasNucleo() {
@@ -106,146 +32,6 @@ async function sembrarPalabrasNucleo() {
 			esFotoReal: false,
 		})),
 	);
-}
-
-/** Apoyos del PIE de ejemplo, para que la ficha tenga qué mostrar (solo si nadie tiene apoyos aún). */
-async function sembrarApoyosDemo() {
-	const alumnos = await db.alumnos.toArray();
-	if (alumnos.some((a) => a.apoyos)) return;
-	const desde = hace(20, 9);
-	const demo: Record<string, Alumno['apoyos']> = {
-		'estudiante-benjamin': {
-			pocasOpciones: { activo: true, motivo: 'Se abruma cuando hay muchas opciones en pantalla', desde },
-			vozLenta: { activo: true, motivo: 'Necesita más tiempo para procesar lo que escucha', desde },
-		},
-		'estudiante-valentina': { sinMovimiento: { activo: true, motivo: 'Se sobreestimula con el movimiento', desde } },
-	};
-	for (const [id, apoyos] of Object.entries(demo)) {
-		if (alumnos.some((a) => a.id === id)) await db.alumnos.update(id, { apoyos });
-	}
-}
-
-/** Momentos de calma de ejemplo (Benjamín la busca seguido; Mateo, una vez). Llevan `demo: true`. */
-async function sembrarCalmaDemo() {
-	const actuales = await db.registros.toArray();
-	if (actuales.some((r) => r.tipo === 'calma')) return;
-	const calma = (alumnoId: string, dias: number, hora: number, actividades: ActividadCalma[], animo: 'peor' | 'igual' | 'mejor', segundos: number): Registro => ({
-		alumnoId,
-		tipo: 'calma',
-		detalle: `Usó la calma y se sintió ${animo === 'mejor' ? 'mejor' : animo === 'igual' ? 'igual' : 'peor'}`,
-		lugar: 'liceo',
-		fecha: hace(dias, hora),
-		calma: { actividades, animo, segundos },
-		demo: true,
-	});
-	await db.registros.bulkAdd([
-		calma('estudiante-benjamin', 0, 10, ['respirar'], 'mejor', 90),
-		calma('estudiante-benjamin', 1, 11, ['luciernagas', 'burbujas'], 'mejor', 140),
-		calma('estudiante-benjamin', 3, 9, ['dibujar'], 'igual', 120),
-		calma('estudiante-mateo', 2, 10, ['burbujas'], 'mejor', 60),
-	]);
-}
-
-async function seedDemoDocente() {
-	// Solo se ejecuta una vez (si ya hay bitácora, no se vuelve a sembrar)
-	if ((await db.registros.count()) > 0) return;
-
-	const ahora = new Date().toISOString();
-
-	// Alumnos ficticios adicionales (Mateo ya existe en el seed base)
-	await db.alumnos.bulkPut([
-		{ id: 'estudiante-sofia', nombre: 'Sofía', apellido: 'Rojas', temaId: 'calida', personajeId: 'oso', vozId: 'catalina-cl', fechaCreacion: ahora },
-		{ id: 'estudiante-benjamin', nombre: 'Benjamín', apellido: 'Soto', temaId: 'suave', personajeId: 'oso', vozId: 'catalina-cl', fechaCreacion: ahora },
-		{ id: 'estudiante-valentina', nombre: 'Valentina', apellido: 'Muñoz', temaId: 'alto-contraste', personajeId: 'oso', vozId: 'catalina-cl', fechaCreacion: ahora },
-		{ id: 'estudiante-joaquin', nombre: 'Joaquín', apellido: 'Díaz', temaId: 'suave', personajeId: 'oso', vozId: 'catalina-cl', fechaCreacion: ahora },
-		{ id: 'estudiante-emilia', nombre: 'Emilia', apellido: 'Vera', temaId: 'calida', personajeId: 'oso', vozId: 'catalina-cl', fechaCreacion: ahora },
-	]);
-
-	// Mateo: asignarle voz por defecto sin pisar sus demás datos
-	await db.alumnos.update('estudiante-mateo', { vozId: 'catalina-cl' });
-
-	// Progreso por alumno y cuento
-	const A = 'actividad-palabras-m-l-s-p-d';
-	const B1 = 'cuento-auto-ana';
-	const B2 = 'cuento-mi-mama';
-
-	const prog = (alumnoId: string, cuentoId: string, completado: boolean, dias: number, hora: number) => ({
-		alumnoId,
-		cuentoId,
-		completado,
-		paginaActual: completado ? 1 : 0,
-		fechaUltimoAcceso: hace(dias, hora, 15),
-	});
-
-	await db.progresos.bulkAdd([
-		prog('estudiante-mateo', A, true, 0, 10), prog('estudiante-mateo', B1, true, 1, 11), prog('estudiante-mateo', B2, false, 0, 10),
-		prog('estudiante-sofia', A, true, 1, 10), prog('estudiante-sofia', B1, true, 1, 10), prog('estudiante-sofia', B2, true, 2, 9),
-		prog('estudiante-benjamin', A, true, 2, 9), prog('estudiante-benjamin', B1, false, 0, 11),
-		prog('estudiante-valentina', A, false, 3, 10),
-		prog('estudiante-joaquin', A, true, 4, 11), prog('estudiante-joaquin', B1, false, 2, 10),
-		// Emilia aún no inicia ninguna lectura
-	]);
-
-	// Bitácora de actividad (sesiones, lecturas y uso del tablero)
-	const reg = (
-		alumnoId: string,
-		tipo: 'sesion' | 'lectura' | 'tablero' | 'actividad',
-		detalle: string,
-		lugar: 'liceo' | 'casa',
-		fecha: string,
-		extra: { palabrasEscuchadas?: number; pictogramaIds?: string[] } = {}
-	) => ({ alumnoId, tipo, detalle, lugar, fecha, ...extra });
-
-	await db.registros.bulkAdd([
-		// Mateo
-		reg('estudiante-mateo', 'sesion', 'Sesión en el liceo', 'liceo', hace(0, 10, 0)),
-		reg('estudiante-mateo', 'lectura', 'Comenzó «Mi Mamá me Ama»', 'liceo', hace(0, 10, 40), { palabrasEscuchadas: 4 }),
-		reg('estudiante-mateo', 'tablero', 'Tablero: «yo quiero agua»', 'liceo', hace(0, 10, 55), { pictogramaIds: ['pic-yo', 'pic-quiero', 'pic-agua'] }),
-		reg('estudiante-mateo', 'sesion', 'Sesión en casa', 'casa', hace(1, 18, 10)),
-		reg('estudiante-mateo', 'lectura', 'Terminó «El Auto de Ana»', 'casa', hace(1, 18, 15), { palabrasEscuchadas: 5 }),
-		reg('estudiante-mateo', 'lectura', 'Terminó «Mis Primeras Palabras (M, L, S, P, D)»', 'liceo', hace(2, 10, 30), { palabrasEscuchadas: 18 }),
-		// Sofía
-		reg('estudiante-sofia', 'sesion', 'Sesión en el liceo', 'liceo', hace(1, 10, 0)),
-		reg('estudiante-sofia', 'lectura', 'Terminó «Mi Mamá me Ama»', 'liceo', hace(2, 9, 20), { palabrasEscuchadas: 4 }),
-		reg('estudiante-sofia', 'lectura', 'Terminó «El Auto de Ana»', 'liceo', hace(1, 10, 20), { palabrasEscuchadas: 5 }),
-		reg('estudiante-sofia', 'tablero', 'Tablero: «mamá feliz»', 'liceo', hace(1, 10, 45), { pictogramaIds: ['pic-mama', 'pic-feliz'] }),
-		// Benjamín
-		reg('estudiante-benjamin', 'sesion', 'Sesión en el liceo', 'liceo', hace(2, 9, 0)),
-		reg('estudiante-benjamin', 'lectura', 'Terminó «Mis Primeras Palabras (M, L, S, P, D)»', 'liceo', hace(2, 9, 30), { palabrasEscuchadas: 12 }),
-		reg('estudiante-benjamin', 'tablero', 'Tablero: «quiero jugar»', 'liceo', hace(0, 11, 20), { pictogramaIds: ['pic-quiero', 'pic-jugar'] }),
-		// Valentina
-		reg('estudiante-valentina', 'sesion', 'Sesión en el liceo', 'liceo', hace(3, 10, 0)),
-		reg('estudiante-valentina', 'lectura', 'Comenzó «Mis Primeras Palabras (M, L, S, P, D)»', 'liceo', hace(3, 10, 25), { palabrasEscuchadas: 7 }),
-		reg('estudiante-valentina', 'tablero', 'Tablero: «ayuda»', 'liceo', hace(3, 10, 50), { pictogramaIds: ['pic-ayuda'] }),
-		// Joaquín
-		reg('estudiante-joaquin', 'sesion', 'Sesión en el liceo', 'liceo', hace(4, 11, 0)),
-		reg('estudiante-joaquin', 'lectura', 'Terminó «Mis Primeras Palabras (M, L, S, P, D)»', 'liceo', hace(4, 11, 30), { palabrasEscuchadas: 9 }),
-		reg('estudiante-joaquin', 'sesion', 'Sesión en casa', 'casa', hace(2, 17, 30)),
-		reg('estudiante-joaquin', 'tablero', 'Tablero: «yo quiero comer»', 'casa', hace(2, 17, 40), { pictogramaIds: ['pic-yo', 'pic-quiero', 'pic-comer'] }),
-		// Emilia
-		reg('estudiante-emilia', 'sesion', 'Sesión en el liceo', 'liceo', hace(5, 10, 0)),
-		reg('estudiante-emilia', 'tablero', 'Tablero: «agua»', 'liceo', hace(5, 10, 10), { pictogramaIds: ['pic-agua'] }),
-	]);
-}
-
-/**
- * Borra TODAS las tablas locales y vuelve a cargar los datos de demostración.
- * Solo actúa con DATOS_DEMO (desarrollo): en producción no hace nada.
- */
-export async function resetDemoData() {
-	if (!DATOS_DEMO) return;
-	await Promise.all([
-		db.alumnos.clear(),
-		db.niveles.clear(),
-		db.pictogramas.clear(),
-		db.cuentos.clear(),
-		db.progresos.clear(),
-		db.registros.clear(),
-		db.misCuentos.clear(),
-		db.categorias.clear(),
-		db.tableros.clear(),
-	]);
-	await seedDatabase();
 }
 
 /**
@@ -526,32 +312,7 @@ export async function sembrarContenido() {
 }
 
 /**
- * Datos ficticios para probar el panel docente: alumnos, sus apoyos, progresos y registros.
- * Solo corre con DATOS_DEMO (desarrollo). Depende del contenido ya sembrado (cuentos y pictogramas por id).
- */
-export async function sembrarDemo() {
-	// Alumno ficticio base
-	if ((await db.alumnos.count()) === 0) {
-		await db.alumnos.bulkPut([
-			{
-				id: 'estudiante-mateo',
-				nombre: 'Mateo',
-				apellido: 'Pérez',
-				temaId: 'suave',
-				personajeId: 'oso',
-				fechaCreacion: new Date().toISOString(),
-			},
-		]);
-	}
-	// Alumnos ficticios, progresos y bitácora (solo si aún no hay registros)
-	await seedDemoDocente();
-	await sembrarResultadosDeActividades();
-	await sembrarApoyosDemo();
-	await sembrarCalmaDemo();
-}
-
-/**
- * Punto de entrada al iniciar la app. Siempre siembra el contenido; los datos de demostración, solo con DATOS_DEMO.
+ * Punto de entrada al iniciar la app. Siembra el contenido real y quita la demostración que haya quedado de versiones anteriores.
  * La limpieza de fotos es migración de datos (privacidad) y corre siempre, también con alumnos reales.
  */
 export async function seedDatabase() {
@@ -563,9 +324,8 @@ export async function seedDatabase() {
 		});
 
 		await sembrarContenido();
-		// Sin modo demo, se borran los alumnos ficticios que dejaron versiones anteriores en este navegador.
-		if (DATOS_DEMO) await sembrarDemo();
-		else await limpiarDatosDemo();
+		// Se borran los alumnos ficticios que dejaron versiones anteriores con datos de demostración en este navegador.
+		await limpiarDatosDemo();
 
 		console.log('✅ Base de datos inicializada correctamente.');
 	} catch (error) {

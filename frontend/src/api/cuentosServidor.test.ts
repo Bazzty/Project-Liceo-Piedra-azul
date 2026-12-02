@@ -57,6 +57,22 @@ describe('cuentos del servidor en el navegador', () => {
     publicados.lista = [];
   });
 
+  it('un publicado con clave_app queda con ese id y reemplaza al sembrado sin duplicarlo', async () => {
+    await db.cuentos.put(local('cuento-x', { titulo: 'Sembrado' }));
+    publicados.lista = [delServidor('01ULIDSERVIDOR', { clave_app: 'cuento-x', titulo: 'Del servidor' })];
+
+    await sincronizarCuentosPublicados();
+
+    const todos = await db.cuentos.toArray();
+    expect(todos).toHaveLength(1);
+    expect(todos[0]).toMatchObject({ id: 'cuento-x', titulo: 'Del servidor', origen: 'servidor' });
+    expect(await db.cuentos.get('01ULIDSERVIDOR')).toBeUndefined();
+
+    // Una segunda sincronización tampoco lo borra ni lo duplica.
+    await sincronizarCuentosPublicados();
+    expect(await db.cuentos.count()).toBe(1);
+  });
+
   it('el mapeo deja origen «servidor» y el nivel local que corresponde al código', () => {
     const c = aCuentoLocal(delServidor('s1', { nivel_codigo: 'A', comentario_revision: 'Falta audio', orden: 3 }), niveles);
 

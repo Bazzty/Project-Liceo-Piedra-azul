@@ -33,7 +33,7 @@ describe('NivelesView', () => {
   beforeEach(() => {
     hablar.mockClear();
     callar.mockClear();
-    useAjustesStore.setState({ sonido: true });
+    useAjustesStore.setState({ sonido: true, alumnoId: null, porAlumno: {} });
     useAuthStore.setState({ activeStudentId: 'ana', role: 'estudiante', sessionType: 'casa', supervision: false });
   });
 
@@ -89,7 +89,9 @@ describe('NivelesView', () => {
   });
 
   it('sin sonido entra directo al nivel, porque las instrucciones serían solo texto', async () => {
-    useAjustesStore.setState({ sonido: false });
+    // El sonido es de cada niño: se apaga a nombre de Ana, que es quien tiene la sesión
+    useAjustesStore.getState().cargarAlumno('ana');
+    useAjustesStore.getState().setSonido(false);
     renderNiveles();
 
     await userEvent.click(screen.getByRole('button', { name: 'Nivel A: Sílabas' }));

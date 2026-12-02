@@ -81,7 +81,7 @@ export const Modal: React.FC<ModalProps> = ({
           {dismissible && (
             <button
               onClick={onClose}
-              className="p-2 bg-surface hover:border-brand text-primary rounded-control border-2 border-borderCustom transition-colors cursor-pointer"
+              className="p-2 min-h-12 min-w-12 flex items-center justify-center bg-surface hover:border-brand text-primary rounded-control border-2 border-borderCustom transition-colors cursor-pointer"
               aria-label="Cerrar"
             >
               <X className="w-5 h-5" />

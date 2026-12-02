@@ -15,7 +15,7 @@ class UsuarioController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(User::with('cursos:id')->orderBy('nombre')->get()->map(fn (User $u) => $this->presentar($u))->all());
+        return response()->json(User::with('cursos:id')->where('email', '!=', User::EMAIL_SISTEMA)->orderBy('nombre')->get()->map(fn (User $u) => $this->presentar($u))->all());
     }
 
     public function store(Request $request): JsonResponse
@@ -55,6 +55,9 @@ class UsuarioController extends Controller
 
     public function restablecerClave(Request $request, User $usuario): JsonResponse
     {
+        // El autor de los contenidos de la app no es una cuenta: no se activa ni se le da clave.
+        abort_if($usuario->email === User::EMAIL_SISTEMA, 404);
+
         // La propia clave se cambia en «Cambiar contraseña»: restablecerla aquí cerraría la sesión en curso.
         if ($usuario->is($request->user())) {
             throw ValidationException::withMessages(['usuario' => 'Para tu propia cuenta usa «Cambiar contraseña».']);
@@ -73,6 +76,9 @@ class UsuarioController extends Controller
 
     public function update(Request $request, User $usuario): JsonResponse
     {
+        // El autor de los contenidos de la app no es una cuenta: no se activa ni se le da clave.
+        abort_if($usuario->email === User::EMAIL_SISTEMA, 404);
+
         $datos = $request->validate([
             'activo' => ['required_without:revisa_cuentos', 'boolean'],
             'revisa_cuentos' => ['sometimes', 'boolean'],
@@ -154,6 +160,9 @@ class UsuarioController extends Controller
     /** Deja a la cuenta exactamente con estos cursos (varias docentes pueden compartir un curso). */
     public function asignarCursos(Request $request, User $usuario): JsonResponse
     {
+        // El autor de los contenidos de la app no es una cuenta: no se activa ni se le da clave.
+        abort_if($usuario->email === User::EMAIL_SISTEMA, 404);
+
         $datos = $request->validate([
             'curso_ids' => ['present', 'array', 'max:50'],
             'curso_ids.*' => ['string', 'distinct', 'exists:cursos,id'],

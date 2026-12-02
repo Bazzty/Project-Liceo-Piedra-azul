@@ -35,7 +35,7 @@ const iniciar = (u: User) => useAuthStore.setState({ user: u, role: u.role });
 
 describe('guardas de ruta', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, isClassroomSessionActive: false, retomandoSesion: false });
+    useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, isClassroomSessionActive: false, retomandoSesion: false, retomandoAlumno: false, lugarAlSalir: null });
   });
 
   it.each(['admin', 'docente'] as const)('RequirePersonal deja pasar a %s', (rol) => {
@@ -107,5 +107,24 @@ describe('guardas de ruta', () => {
     useAuthStore.setState({ activeStudentId: 'ana' });
     renderEn(ROUTES.menu);
     expect(screen.getByText('Menú')).toBeInTheDocument();
+  });
+
+  it('RequireAlumno espera mientras se retoma la sesión del niño tras recargar', () => {
+    useAuthStore.setState({ retomandoAlumno: true });
+    renderEn(ROUTES.menu);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByText('Inicio')).not.toBeInTheDocument();
+  });
+
+  it('si la sesión del niño se cierra en el aula con la clase abierta, vuelve al mosaico', () => {
+    useAuthStore.setState({ lugarAlSalir: 'aula', isClassroomSessionActive: true });
+    renderEn(ROUTES.menu);
+    expect(screen.getByText('Mosaico')).toBeInTheDocument();
+  });
+
+  it('si la sesión del niño se cierra en casa (o la clase ya terminó), vuelve al inicio', () => {
+    useAuthStore.setState({ lugarAlSalir: 'casa', isClassroomSessionActive: true });
+    renderEn(ROUTES.menu);
+    expect(screen.getByText('Inicio')).toBeInTheDocument();
   });
 });

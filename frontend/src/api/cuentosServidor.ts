@@ -43,7 +43,8 @@ export function aCuentoLocal(c: CuentoDelServidor, niveles: Nivel[]): Cuento | n
     return null;
   }
   return {
-    id: c.id,
+    // Los cuentos incluidos en la app conservan su id: la copia del servidor reemplaza al sembrado en vez de duplicarlo.
+    id: c.clave_app ?? c.id,
     nivelId: nivel.id,
     titulo: c.titulo,
     descripcion: c.descripcion ?? '',
@@ -69,7 +70,7 @@ export async function copiarCuentos(lista: CuentoDelServidor[], quitarQueNoEstan
     const niveles = await db.niveles.toArray();
     const llegaron = new Set<string>();
     for (const c of lista) {
-      llegaron.add(c.id);
+      llegaron.add(c.clave_app ?? c.id);
       const local = aCuentoLocal(c, niveles);
       if (local) await db.cuentos.put(local);
     }

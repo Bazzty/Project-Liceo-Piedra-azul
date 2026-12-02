@@ -2,25 +2,21 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardCheck } from 'lucide-react';
 import { ROUTES } from '@/app/routes';
-import { useAlumnos, useCuentos, useRegistros } from '@/api';
-import { destinatarios, estadoTarea } from '@/features/tareas/estadoTarea';
-import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
+import { useTareasDelCurso } from '@/api/docenteServidor';
+import { useCursoStore } from '@/features/docente/useCursoStore';
 
 /** Una línea con la tarea vigente más reciente y cuántos ya la hicieron. */
 export const TareaDeHoy: React.FC = () => {
-  const alumnos = useAlumnos();
-  const cuentos = useCuentos();
-  const registros = useRegistros();
-  const asignaciones = useAsignacionesStore((s) => s.asignaciones);
-  if (!alumnos || !cuentos || !registros) return null;
+  const cursoId = useCursoStore((s) => s.cursoId);
+  const { data: tareas } = useTareasDelCurso(cursoId);
+  if (!tareas) return null;
 
   const hoy = new Date().toISOString().slice(0, 10);
-  const tarea = [...asignaciones].filter((a) => !a.limite || a.limite >= hoy).sort((x, y) => y.creada.localeCompare(x.creada))[0];
+  const tarea = [...tareas].filter((t) => !t.limite || t.limite >= hoy).sort((x, y) => y.creada_at.localeCompare(x.creada_at))[0];
   if (!tarea) return null;
 
-  const ids = destinatarios(tarea, alumnos.flatMap((a) => (a.id ? [a.id] : [])));
-  const hechas = ids.filter((id) => estadoTarea(tarea, id, registros) === 'hecha').length;
-  const titulo = cuentos.find((c) => c.id === tarea.cuentoId)?.titulo ?? 'Tarea';
+  const hechas = tarea.estudiantes.filter((e) => e.estado === 'hecha').length;
+  const titulo = tarea.titulo || 'Tarea';
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-borderCustom bg-surface px-4 py-3">
@@ -29,7 +25,7 @@ export const TareaDeHoy: React.FC = () => {
           <ClipboardCheck className="h-[1.125rem] w-[1.125rem]" aria-hidden />
         </span>
         <span>
-          Tarea de hoy: <strong className="font-semibold">{titulo}</strong> · {hechas} de {ids.length} la hicieron
+          Tarea de hoy: <strong className="font-semibold">{titulo}</strong> · {hechas} de {tarea.estudiantes.length} la hicieron
         </span>
       </p>
       <Link to={ROUTES.profesorActividades} className="text-sm font-medium text-brand hover:text-brand-hover">

@@ -7,7 +7,10 @@ import type { EjeDelServidor } from '@/api/servidor';
 
 const api = vi.hoisted(() => ({ listarEjesCurriculares: vi.fn(), editarEjeCurricular: vi.fn() }));
 vi.mock('@/api/servidor', () => api);
-vi.mock('@/api', () => ({ useAlumnos: () => [], useCuentos: () => [], useProgresos: () => [] }));
+vi.mock('@/api', () => ({ useAlumnos: () => [], useCuentos: () => [] }));
+vi.mock('@/features/docente/components/useActividadesDelCurso', () => ({
+  useActividadesDelCurso: () => ({ porEstudiante: new Map(), cargando: false, error: null }),
+}));
 vi.mock('@/features/docente/useCursoStore', () => ({ useEtiquetaCurso: () => 'Kínder A' }));
 
 const eje: EjeDelServidor = {

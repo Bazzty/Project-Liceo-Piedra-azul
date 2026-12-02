@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BookOpen, CreditCard, KeyRound, Gauge, GraduationCap, LayoutGrid, ListChecks, Menu, MessageSquare, Users, X, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
@@ -7,6 +8,7 @@ import { BotonHablar } from '@/shared/components/BotonHablar';
 import { MarcaPiedra } from '@/features/docente/components/MarcaPiedra';
 import { useThemeStore } from '@/shared/store/useThemeStore';
 import { sincronizarCuentosSiHaceFalta, sincronizarEstudiantesSiHaceFalta } from '@/api';
+import { clienteDeConsultas } from '@/api/docenteServidor';
 import { etiquetaDeCurso, useCursoStore } from '@/features/docente/useCursoStore';
 
 export type AdminSection = 'dashboard' | 'alumnos' | 'actividades' | 'curriculo' | 'cuentos' | 'tarjetas' | 'aula' | 'tablero' | 'usuarios';
@@ -80,11 +82,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
   const cerrarSesion = () => {
     // Otra cuenta en este equipo debe ver sus propios cursos.
     useCursoStore.setState({ cursos: [], cargado: false, cargadoPara: null, cargadoEn: 0, error: null });
+    clienteDeConsultas.clear();
     logout();
     navigate(ROUTES.inicio);
   };
 
   return (
+    <QueryClientProvider client={clienteDeConsultas}>
     <div className="min-h-screen bg-app text-primary flex flex-col md:flex-row">
       {/* Barra superior en móvil */}
       <div className="md:hidden print:hidden bg-rail text-rail-text border-b border-rail-line px-4 py-3 flex items-center justify-between sticky top-0 z-40">
@@ -192,5 +196,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
 
       <main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-10 py-6 md:py-8 flex flex-col gap-5 print:p-0">{children}</main>
     </div>
+    </QueryClientProvider>
   );
 };

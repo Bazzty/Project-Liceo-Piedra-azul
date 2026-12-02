@@ -94,6 +94,10 @@ export const OsitoActor: React.FC<OsitoActorProps> = ({
 	const [texto, setTexto] = useState<string | undefined>(mensaje);
 	const [particulas, setParticulas] = useState<Particula[]>([]);
 	const [miradaLibre, setMiradaLibre] = useState<{ x: number; y: number } | null>(null);
+	// Ajuste «Sin movimiento» del niño o movimiento reducido del sistema: sin animaciones de desplazamiento ni acciones libres
+	const movimiento = useAjustesStore((s) => s.movimiento);
+	const sinMovimiento = !movimiento || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+	const sinAnimar = sinMovimiento ? { animation: 'none' } : undefined;
 
 	const ocupadoHasta = useRef(0);
 	const toquesRef = useRef(0);
@@ -256,7 +260,7 @@ export const OsitoActor: React.FC<OsitoActorProps> = ({
 		let id: ReturnType<typeof setTimeout>;
 		const siguiente = () => {
 			id = setTimeout(() => {
-				if (faseRef.current === 'quieto' && Date.now() > ocupadoHasta.current && !hablaRef.current) {
+				if (faseRef.current === 'quieto' && Date.now() > ocupadoHasta.current && !hablaRef.current && useAjustesStore.getState().movimiento) {
 					if (Math.random() < 0.55) {
 						// Solo mira hacia otro lado un ratito
 						setMiradaLibre({ x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.7) * 1.4 });
@@ -286,8 +290,8 @@ export const OsitoActor: React.FC<OsitoActorProps> = ({
 	const mirada = accion === 'pensando' ? { x: -0.8, y: -1 } : accion === 'asombro' ? { x: 0, y: -1 } : miradaLibre;
 
 	return (
-		<div className={`osito-actor fixed z-40 pointer-events-none ${posicionFinal}`} data-fase={fase} data-lado={izq ? 'izq' : 'der'} aria-live="polite">
-			<div className="osito-bob" data-caminando={fase === 'quieto' ? '0' : '1'}>
+		<div className={`osito-actor fixed z-40 pointer-events-none ${posicionFinal}`} data-fase={fase} data-lado={izq ? 'izq' : 'der'} aria-live="polite" style={sinAnimar}>
+			<div className="osito-bob" data-caminando={fase === 'quieto' ? '0' : '1'} style={sinAnimar}>
 				{texto && fase === 'quieto' && (
 					<div key={texto} className="osito-globo" role="status">
 						{texto}
@@ -297,6 +301,7 @@ export const OsitoActor: React.FC<OsitoActorProps> = ({
 				<div className="osito-flip">
 				<div
 					className="osito-acc pointer-events-auto cursor-pointer"
+					style={sinAnimar}
 					data-accion={accion ?? ''}
 					role="button"
 					tabIndex={0}

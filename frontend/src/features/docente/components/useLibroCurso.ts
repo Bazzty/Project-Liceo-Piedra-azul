@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
 import type { Alumno } from '@/types';
-import { useAlumnos, useCuentos, useProgresos, useRegistros } from '@/api';
+import { useAlumnos } from '@/api';
+import { mensajeDeError, useResumenDelCurso, type FilaDeResumen } from '@/api/docenteServidor';
 import { NIVELES_CAMINO } from '@/shared/config/niveles';
-import { palabrasDificiles, promedioReciente, resultadosDeRegistros } from '@/features/docente/components/resultados';
 import { UMBRALES } from '@/features/docente/components/umbrales';
-import { esParaAlumno, estadoTarea } from '@/features/tareas/estadoTarea';
-import { useAsignacionesStore } from '@/features/tareas/useAsignacionesStore';
+import { useCursoStore } from '@/features/docente/useCursoStore';
 
 /** «nuevo»: se agregó hace poco y aún no entra; no es motivo de alarma. */
 export type EstadoAlumno = 'al_dia' | 'atencion' | 'sin_actividad' | 'nuevo';
@@ -47,17 +46,16 @@ export interface LibroCurso {
   leyeronHoy: number;
   activosSemana: number;
   cuentosSemana: number;
-  cuentosSemanaAnterior: number;
+  /** null si el servidor no pudo dar la semana anterior. */
+  cuentosSemanaAnterior: number | null;
   sesionesSemana: number;
   palabrasEscuchadas: number;
   calmaSemana: number;
-  calmaHoy: number;
+  /** null si el servidor no pudo dar el día de hoy. */
+  calmaHoy: number | null;
   cuentosPorDia: { etiqueta: string; valor: number }[];
   notas: NotaDelDia[];
 }
-
-const claveDia = (fecha: Date) =>
-  `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
 
 const DIA_MS = 86_400_000;
 const inicioDelDia = (fecha: Date) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()).getTime();
@@ -67,41 +65,53 @@ const etiquetaDia = (fecha: Date) => {
   return corto.charAt(0).toUpperCase() + corto.slice(1);
 };
 
+/** La letra del nivel más alto: el servidor puede mandar la letra o el id del nivel. */
+const letraDeNivel = (valor: string | null): string => {
+  if (!valor) return 'A';
+  return NIVELES_CAMINO.find((n) => n.id === valor || n.letra === valor)?.letra ?? valor;
+};
+
+const sinAyudaDe = (j: FilaDeResumen['juegos']): number | null => (j.total > 0 ? Math.round((j.aciertos / j.total) * 100) : null);
+
+const masReciente = (...fechas: (string | null)[]): string | null => fechas.filter((f): f is string => Boolean(f)).sort((a, b) => b.localeCompare(a))[0] ?? null;
+
+const suma = (filas: FilaDeResumen[], campo: (f: FilaDeResumen) => number) => filas.reduce((t, f) => t + campo(f), 0);
+
 /**
  * Datos del "libro del curso": una fila por estudiante con sus últimos 7 días, indicadores de la semana
- * y las notas del día (a quién apoyar primero). Se calcula en vivo desde IndexedDB.
+ * y las notas del día (a quién apoyar primero). Salen del resumen del curso que calcula el servidor; el nombre,
+ * el avatar y la fecha de ingreso de cada niño, de este navegador.
+ * `libro` es null mientras carga; si falla, `error` dice por qué y `reintentar` vuelve a pedirlo.
  */
-export function useLibroCurso(): LibroCurso | null {
+export function useLibroCurso() {
   const alumnos = useAlumnos();
-  const cuentos = useCuentos();
-  const progresos = useProgresos();
-  const registros = useRegistros();
-  const asignaciones = useAsignacionesStore((s) => s.asignaciones);
+  const cursoId = useCursoStore((s) => s.cursoId);
+  const semana = useResumenDelCurso(cursoId, 7);
+  // La semana anterior y hoy se sacan de resumenes de 14 y 1 día; si no llegan, solo se omite esa nota.
+  const dosSemanas = useResumenDelCurso(cursoId, 14);
+  const hoyResumen = useResumenDelCurso(cursoId, 1);
+  const resumen = semana.data;
+  const catorce = dosSemanas.data;
+  const unDia = hoyResumen.data;
 
-  return useMemo(() => {
-    if (!alumnos || !cuentos || !progresos || !registros) return null;
+  const libro = useMemo((): LibroCurso | null => {
+    if (!alumnos || !resumen) return null;
 
     const hoy = new Date();
-    const dias = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(hoy);
-      d.setDate(hoy.getDate() - (6 - i));
-      return d;
-    });
-    const nivelDeCuento = new Map(cuentos.map((c) => [c.id, c.nivelId]));
+    const alumnoPorId = new Map(alumnos.map((a) => [a.id, a]));
 
-    const filas: FilaLibro[] = alumnos.map((alumno) => {
-      const fechas = [
-        ...registros.filter((r) => r.alumnoId === alumno.id && r.tipo !== 'calma').map((r) => r.fecha),
-        ...progresos.filter((p) => p.alumnoId === alumno.id).map((p) => p.fechaUltimoAcceso),
-      ];
-      const conActividad = new Set(fechas.map((f) => claveDia(new Date(f))));
-      const semana = dias.map((d) => conActividad.has(claveDia(d)));
-      const ultimoAcceso = fechas.sort((a, b) => b.localeCompare(a))[0] ?? null;
-      const diasSinActividad = ultimoAcceso
-        ? Math.round((inicioDelDia(hoy) - inicioDelDia(new Date(ultimoAcceso))) / DIA_MS)
-        : null;
-      const completados = new Set(progresos.filter((p) => p.alumnoId === alumno.id && p.completado).map((p) => p.cuentoId));
-      const diasActivos = semana.filter(Boolean).length;
+    const filas: FilaLibro[] = resumen.estudiantes.map((r) => {
+      const alumno: Alumno = alumnoPorId.get(r.estudiante_id) ?? {
+        id: r.estudiante_id,
+        nombre: r.nombre,
+        apellido: r.inicial_apellido ?? '',
+        temaId: 'suave',
+        fechaCreacion: '',
+      };
+      const semanaDelNino = Array.from({ length: 7 }, (_, i) => Boolean(r.semana[i]));
+      const ultimoAcceso = masReciente(r.ultima_actividad_at, r.ultimo_ingreso_at);
+      const diasSinActividad = ultimoAcceso ? Math.round((inicioDelDia(hoy) - inicioDelDia(new Date(ultimoAcceso))) / DIA_MS) : null;
+      const diasActivos = semanaDelNino.filter(Boolean).length;
 
       // Quien llegó hace menos de una semana aún no tiene una semana completa que comparar.
       const diasEnElCurso = Math.round((inicioDelDia(hoy) - inicioDelDia(new Date(alumno.fechaCreacion))) / DIA_MS);
@@ -113,14 +123,9 @@ export function useLibroCurso(): LibroCurso | null {
       else if (!reciente && diasActivos <= UMBRALES.diasActivosMinimos) estado = 'atencion';
 
       // Cómo le va en los juegos y si dejó tareas sin hacer
-      const delAlumno = registros.filter((r) => r.alumnoId === alumno.id);
-      const resultados = resultadosDeRegistros(delAlumno, cuentos);
-      const sinAyuda = promedioReciente(resultados);
-      const dificiles = palabrasDificiles(resultados, 3).map((d) => d.palabra);
-      const tareasVencidas = asignaciones.filter(
-        (a) => alumno.id && esParaAlumno(a, alumno.id) && estadoTarea(a, alumno.id, registros) === 'vencida',
-      ).length;
-      const calmaSemana = delAlumno.filter((r) => r.tipo === 'calma' && dias.some((d) => claveDia(d) === claveDia(new Date(r.fecha)))).length;
+      const sinAyuda = sinAyudaDe(r.juegos);
+      const tareasVencidas = r.tareas_atrasadas ?? 0;
+      const calmaSemana = r.momentos_calma ?? 0;
       const lecturaBaja = sinAyuda !== null && sinAyuda < UMBRALES.porcentajeSinAyudaBajo;
 
       const motivos: string[] = [];
@@ -133,41 +138,30 @@ export function useLibroCurso(): LibroCurso | null {
 
       return {
         alumno,
-        nivel: NIVELES_CAMINO.filter((n) => [...completados].some((id) => nivelDeCuento.get(id) === n.id)).at(-1)?.letra ?? 'A',
-        semana,
-        cuentos: completados.size,
+        nivel: letraDeNivel(r.nivel_mas_alto),
+        semana: semanaDelNino,
+        cuentos: r.cuentos_completados_total ?? r.cuentos_completados ?? 0,
         ultimoAcceso,
         diasSinActividad,
         estado,
         sinAyuda,
-        palabrasDificiles: dificiles,
+        palabrasDificiles: (r.palabras_dificiles ?? []).slice(0, 3),
         tareasVencidas,
         calmaSemana,
         motivos,
       };
     });
 
-    // Todos los indicadores usan la misma base: solo los estudiantes del curso y los mismos 7 días de calendario
+    // Todos los indicadores usan la misma base: los estudiantes del curso y los mismos 7 días de calendario
     // que muestran los cuadros de cada fila (hoy incluido). Así las cifras cuadran entre sí.
-    const delCurso = new Set(alumnos.map((a) => a.id));
-    const diasSemana = new Set(dias.map(claveDia));
-    const diasSemanaAnterior = new Set(
-      Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(hoy);
-        d.setDate(hoy.getDate() - (13 - i));
-        return claveDia(d);
-      }),
-    );
-    const enSemana = (iso: string) => diasSemana.has(claveDia(new Date(iso)));
-    const completadosConFecha = progresos.filter((p) => p.completado && delCurso.has(p.alumnoId));
-    const registrosDelCurso = registros.filter((r) => delCurso.has(r.alumnoId));
-    const cuentosPorDia = dias.map((d) => ({
-      etiqueta: etiquetaDia(d),
-      valor: completadosConFecha.filter((p) => claveDia(new Date(p.fechaUltimoAcceso)) === claveDia(d)).length,
-    }));
+    const fechasSemana = resumen.semana?.length === 7 ? resumen.semana.map((f) => new Date(`${f}T12:00:00`)) : null;
+    const cuentosPorDia = Array.from({ length: 7 }, (_, i) => {
+      const d = fechasSemana?.[i] ?? new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - (6 - i));
+      const dato = resumen.cuentos_por_dia.find((c) => c.fecha === resumen.semana?.[i]) ?? resumen.cuentos_por_dia.at(i - 7);
+      return { etiqueta: etiquetaDia(d), valor: dato?.valor ?? 0 };
+    });
     const cuentosSemana = cuentosPorDia.reduce((t, d) => t + d.valor, 0);
-    const cuentosSemanaAnterior = completadosConFecha.filter((p) => diasSemanaAnterior.has(claveDia(new Date(p.fechaUltimoAcceso)))).length;
-    const calmaDelCurso = registrosDelCurso.filter((r) => r.tipo === 'calma');
+    const cuentosSemanaAnterior = catorce ? Math.max(0, suma(catorce.estudiantes, (f) => f.cuentos_completados ?? 0) - suma(resumen.estudiantes, (f) => f.cuentos_completados ?? 0)) : null;
 
     const gravedad: Record<EstadoAlumno, number> = { sin_actividad: 0, atencion: 1, al_dia: 2, nuevo: 3 };
     const CONSEJOS: Record<EstadoAlumno, string> = {
@@ -203,13 +197,19 @@ export function useLibroCurso(): LibroCurso | null {
       activosSemana: filas.filter((f) => f.semana.some(Boolean)).length,
       cuentosSemana,
       cuentosSemanaAnterior,
-      // Un día con actividad de un estudiante = una sesión (la app no registra el inicio de sesión por separado).
+      // Un día con actividad de un estudiante = una sesión.
       sesionesSemana: filas.reduce((t, f) => t + f.semana.filter(Boolean).length, 0),
-      calmaSemana: calmaDelCurso.filter((r) => enSemana(r.fecha)).length,
-      calmaHoy: calmaDelCurso.filter((r) => claveDia(new Date(r.fecha)) === claveDia(hoy)).length,
-      palabrasEscuchadas: registrosDelCurso.reduce((t, r) => t + (r.palabrasEscuchadas ?? 0), 0),
+      calmaSemana: suma(resumen.estudiantes, (f) => f.momentos_calma ?? 0),
+      calmaHoy: unDia ? suma(unDia.estudiantes, (f) => f.momentos_calma ?? 0) : null,
+      palabrasEscuchadas: suma(resumen.estudiantes, (f) => f.palabras_escuchadas ?? 0),
       cuentosPorDia,
       notas,
     };
-  }, [alumnos, cuentos, progresos, registros, asignaciones]);
+  }, [alumnos, resumen, catorce, unDia]);
+
+  return {
+    libro,
+    error: semana.error ? mensajeDeError(semana.error, 'No se pudo cargar el resumen del curso.') : null,
+    reintentar: () => void semana.refetch(),
+  };
 }

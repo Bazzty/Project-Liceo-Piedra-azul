@@ -1,0 +1,2789 @@
+{
+  "cuentos": [
+    {
+      "clave_app": "act-dado",
+      "titulo": "Dado",
+      "descripcion": "Actividad individual: Dado",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Dado",
+            "palabras": [
+              {
+                "texto": "Dado",
+                "pictogramaUrl": "/pictogramas/arasaac/dado.png",
+                "audioUrl": "/audio/palabras/da_dado.mp3",
+                "silabas": [
+                  {
+                    "texto": "DA",
+                    "audioUrl": "/audio/fonemas/da.mp3"
+                  },
+                  {
+                    "texto": "DO",
+                    "audioUrl": "/audio/fonemas/do.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/dado.png"
+      }
+    },
+    {
+      "clave_app": "act-dama",
+      "titulo": "Dama",
+      "descripcion": "Actividad individual: Dama",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Dama",
+            "palabras": [
+              {
+                "texto": "Dama",
+                "pictogramaUrl": "/pictogramas/arasaac/dama.png",
+                "audioUrl": "/audio/palabras/da_dama.mp3",
+                "silabas": [
+                  {
+                    "texto": "DA",
+                    "audioUrl": "/audio/fonemas/da.mp3"
+                  },
+                  {
+                    "texto": "MA",
+                    "audioUrl": "/audio/fonemas/ma.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/dama.png"
+      }
+    },
+    {
+      "clave_app": "act-dedo",
+      "titulo": "Dedo",
+      "descripcion": "Actividad individual: Dedo",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Dedo",
+            "palabras": [
+              {
+                "texto": "Dedo",
+                "pictogramaUrl": "/pictogramas/arasaac/dedo.png",
+                "audioUrl": "/audio/palabras/de_dedo.mp3",
+                "silabas": [
+                  {
+                    "texto": "DE",
+                    "audioUrl": "/audio/fonemas/de.mp3"
+                  },
+                  {
+                    "texto": "DO",
+                    "audioUrl": "/audio/fonemas/do.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/dedo.png"
+      }
+    },
+    {
+      "clave_app": "act-lana",
+      "titulo": "Lana",
+      "descripcion": "Actividad individual: Lana",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Lana",
+            "palabras": [
+              {
+                "texto": "Lana",
+                "pictogramaUrl": "/pictogramas/arasaac/lana.png",
+                "audioUrl": "/audio/palabras/la_lana.mp3",
+                "silabas": [
+                  {
+                    "texto": "LA",
+                    "audioUrl": "/audio/fonemas/la.mp3"
+                  },
+                  {
+                    "texto": "NA",
+                    "audioUrl": "/audio/fonemas/a.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/lana.png"
+      }
+    },
+    {
+      "clave_app": "act-lila",
+      "titulo": "Lila",
+      "descripcion": "Actividad individual: Lila",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Lila",
+            "palabras": [
+              {
+                "texto": "Lila",
+                "pictogramaUrl": "/pictogramas/arasaac/lila.png",
+                "audioUrl": "/audio/palabras/li_lila.mp3",
+                "silabas": [
+                  {
+                    "texto": "LI",
+                    "audioUrl": "/audio/fonemas/li.mp3"
+                  },
+                  {
+                    "texto": "LA",
+                    "audioUrl": "/audio/fonemas/la.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/lila.png"
+      }
+    },
+    {
+      "clave_app": "act-lima",
+      "titulo": "Lima",
+      "descripcion": "Actividad individual: Lima",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Lima",
+            "palabras": [
+              {
+                "texto": "Lima",
+                "pictogramaUrl": "/pictogramas/arasaac/lima.png",
+                "audioUrl": "/audio/palabras/li_lima.mp3",
+                "silabas": [
+                  {
+                    "texto": "LI",
+                    "audioUrl": "/audio/fonemas/li.mp3"
+                  },
+                  {
+                    "texto": "MA",
+                    "audioUrl": "/audio/fonemas/ma.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/lima.png"
+      }
+    },
+    {
+      "clave_app": "act-lupa",
+      "titulo": "Lupa",
+      "descripcion": "Actividad individual: Lupa",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Lupa",
+            "palabras": [
+              {
+                "texto": "Lupa",
+                "pictogramaUrl": "/pictogramas/arasaac/lupa.png",
+                "audioUrl": "/audio/palabras/lu_lupa.mp3",
+                "silabas": [
+                  {
+                    "texto": "LU",
+                    "audioUrl": "/audio/fonemas/lu.mp3"
+                  },
+                  {
+                    "texto": "PA",
+                    "audioUrl": "/audio/fonemas/pa.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/lupa.png"
+      }
+    },
+    {
+      "clave_app": "act-masa",
+      "titulo": "Masa",
+      "descripcion": "Actividad individual: Masa",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Masa",
+            "palabras": [
+              {
+                "texto": "Masa",
+                "pictogramaUrl": "/pictogramas/arasaac/masa.png",
+                "audioUrl": "/audio/palabras/ma_masa.mp3",
+                "silabas": [
+                  {
+                    "texto": "MA",
+                    "audioUrl": "/audio/fonemas/ma.mp3"
+                  },
+                  {
+                    "texto": "SA",
+                    "audioUrl": "/audio/fonemas/sa.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/masa.png"
+      }
+    },
+    {
+      "clave_app": "act-mesa",
+      "titulo": "Mesa",
+      "descripcion": "Actividad individual: Mesa",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Mesa",
+            "palabras": [
+              {
+                "texto": "Mesa",
+                "pictogramaUrl": "/pictogramas/arasaac/mesa.png",
+                "audioUrl": "/audio/palabras/me_mesa.mp3",
+                "silabas": [
+                  {
+                    "texto": "ME",
+                    "audioUrl": "/audio/fonemas/me.mp3"
+                  },
+                  {
+                    "texto": "SA",
+                    "audioUrl": "/audio/fonemas/sa.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/mesa.png"
+      }
+    },
+    {
+      "clave_app": "act-mula",
+      "titulo": "Mula",
+      "descripcion": "Actividad individual: Mula",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Mula",
+            "palabras": [
+              {
+                "texto": "Mula",
+                "pictogramaUrl": "/pictogramas/arasaac/mula.png",
+                "audioUrl": "/audio/palabras/mu_mula.mp3",
+                "silabas": [
+                  {
+                    "texto": "MU",
+                    "audioUrl": "/audio/fonemas/mu.mp3"
+                  },
+                  {
+                    "texto": "LA",
+                    "audioUrl": "/audio/fonemas/la.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/mula.png"
+      }
+    },
+    {
+      "clave_app": "act-pala",
+      "titulo": "Pala",
+      "descripcion": "Actividad individual: Pala",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Pala",
+            "palabras": [
+              {
+                "texto": "Pala",
+                "pictogramaUrl": "/pictogramas/arasaac/pala.png",
+                "audioUrl": "/audio/palabras/pa_pala.mp3",
+                "silabas": [
+                  {
+                    "texto": "PA",
+                    "audioUrl": "/audio/fonemas/pa.mp3"
+                  },
+                  {
+                    "texto": "LA",
+                    "audioUrl": "/audio/fonemas/la.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/pala.png"
+      }
+    },
+    {
+      "clave_app": "act-pelo",
+      "titulo": "Pelo",
+      "descripcion": "Actividad individual: Pelo",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Pelo",
+            "palabras": [
+              {
+                "texto": "Pelo",
+                "pictogramaUrl": "/pictogramas/arasaac/pelo.png",
+                "audioUrl": "/audio/palabras/pe_pelo.mp3",
+                "silabas": [
+                  {
+                    "texto": "PE",
+                    "audioUrl": "/audio/fonemas/pe.mp3"
+                  },
+                  {
+                    "texto": "LO",
+                    "audioUrl": "/audio/fonemas/lo.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/pelo.png"
+      }
+    },
+    {
+      "clave_app": "act-piso",
+      "titulo": "Piso",
+      "descripcion": "Actividad individual: Piso",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Piso",
+            "palabras": [
+              {
+                "texto": "Piso",
+                "pictogramaUrl": "/pictogramas/arasaac/piso.png",
+                "audioUrl": "/audio/palabras/pi_piso.mp3",
+                "silabas": [
+                  {
+                    "texto": "PI",
+                    "audioUrl": "/audio/fonemas/pi.mp3"
+                  },
+                  {
+                    "texto": "SO",
+                    "audioUrl": "/audio/fonemas/so.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/piso.png"
+      }
+    },
+    {
+      "clave_app": "act-puma",
+      "titulo": "Puma",
+      "descripcion": "Actividad individual: Puma",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Puma",
+            "palabras": [
+              {
+                "texto": "Puma",
+                "pictogramaUrl": "/pictogramas/arasaac/puma.png",
+                "audioUrl": "/audio/palabras/pu_puma.mp3",
+                "silabas": [
+                  {
+                    "texto": "PU",
+                    "audioUrl": "/audio/fonemas/pu.mp3"
+                  },
+                  {
+                    "texto": "MA",
+                    "audioUrl": "/audio/fonemas/ma.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/puma.png"
+      }
+    },
+    {
+      "clave_app": "act-sala",
+      "titulo": "Sala",
+      "descripcion": "Actividad individual: Sala",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Sala",
+            "palabras": [
+              {
+                "texto": "Sala",
+                "pictogramaUrl": "/pictogramas/arasaac/sala.png",
+                "audioUrl": "/audio/palabras/sa_sala.mp3",
+                "silabas": [
+                  {
+                    "texto": "SA",
+                    "audioUrl": "/audio/fonemas/sa.mp3"
+                  },
+                  {
+                    "texto": "LA",
+                    "audioUrl": "/audio/fonemas/la.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/sala.png"
+      }
+    },
+    {
+      "clave_app": "act-sapo",
+      "titulo": "Sapo",
+      "descripcion": "Actividad individual: Sapo",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Sapo",
+            "palabras": [
+              {
+                "texto": "Sapo",
+                "pictogramaUrl": "/pictogramas/arasaac/sapo.png",
+                "audioUrl": "/audio/palabras/sa_sapo.mp3",
+                "silabas": [
+                  {
+                    "texto": "SA",
+                    "audioUrl": "/audio/fonemas/sa.mp3"
+                  },
+                  {
+                    "texto": "PO",
+                    "audioUrl": "/audio/fonemas/po.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/sapo.png"
+      }
+    },
+    {
+      "clave_app": "act-sopa",
+      "titulo": "Sopa",
+      "descripcion": "Actividad individual: Sopa",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Sopa",
+            "palabras": [
+              {
+                "texto": "Sopa",
+                "pictogramaUrl": "/pictogramas/arasaac/sopa.png",
+                "audioUrl": "/audio/palabras/so_sopa.mp3",
+                "silabas": [
+                  {
+                    "texto": "SO",
+                    "audioUrl": "/audio/fonemas/so.mp3"
+                  },
+                  {
+                    "texto": "PA",
+                    "audioUrl": "/audio/fonemas/pa.mp3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/sopa.png"
+      }
+    },
+    {
+      "clave_app": "actividad-palabras-m-l-s-p-d",
+      "titulo": "Mis Primeras Palabras (M, L, S, P, D)",
+      "descripcion": "Asociación fonética de vocales y palabras simples",
+      "nivel_codigo": "A",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Práctica de palabras con D, L, M, P, S",
+            "audioPaginaUrl": "/audio/cuentos/actividad_instruccion.mp3",
+            "palabras": [
+              {
+                "texto": "dado",
+                "pictogramaUrl": "/pictogramas/arasaac/dado.png",
+                "audioUrl": "/audio/palabras/da_dado.mp3"
+              },
+              {
+                "texto": "dama",
+                "pictogramaUrl": "/pictogramas/arasaac/dama.png",
+                "audioUrl": "/audio/palabras/da_dama.mp3"
+              },
+              {
+                "texto": "dedo",
+                "pictogramaUrl": "/pictogramas/arasaac/dedo.png",
+                "audioUrl": "/audio/palabras/de_dedo.mp3"
+              },
+              {
+                "texto": "lana",
+                "pictogramaUrl": "/pictogramas/arasaac/lana.png",
+                "audioUrl": "/audio/palabras/la_lana.mp3"
+              },
+              {
+                "texto": "lila",
+                "pictogramaUrl": "/pictogramas/arasaac/lila.png",
+                "audioUrl": "/audio/palabras/li_lila.mp3"
+              },
+              {
+                "texto": "lima",
+                "pictogramaUrl": "/pictogramas/arasaac/lima.png",
+                "audioUrl": "/audio/palabras/li_lima.mp3"
+              },
+              {
+                "texto": "lupa",
+                "pictogramaUrl": "/pictogramas/arasaac/lupa.png",
+                "audioUrl": "/audio/palabras/lu_lupa.mp3"
+              },
+              {
+                "texto": "masa",
+                "pictogramaUrl": "/pictogramas/arasaac/masa.png",
+                "audioUrl": "/audio/palabras/ma_masa.mp3"
+              },
+              {
+                "texto": "mesa",
+                "pictogramaUrl": "/pictogramas/arasaac/mesa.png",
+                "audioUrl": "/audio/palabras/me_mesa.mp3"
+              },
+              {
+                "texto": "mimi",
+                "pictogramaUrl": "/pictogramas/arasaac/mimi.png",
+                "audioUrl": "/audio/palabras/mi_mimi.mp3"
+              },
+              {
+                "texto": "mula",
+                "pictogramaUrl": "/pictogramas/arasaac/mula.png",
+                "audioUrl": "/audio/palabras/mu_mula.mp3"
+              },
+              {
+                "texto": "pala",
+                "pictogramaUrl": "/pictogramas/arasaac/pala.png",
+                "audioUrl": "/audio/palabras/pa_pala.mp3"
+              },
+              {
+                "texto": "pelo",
+                "pictogramaUrl": "/pictogramas/arasaac/pelo.png",
+                "audioUrl": "/audio/palabras/pe_pelo.mp3"
+              },
+              {
+                "texto": "piso",
+                "pictogramaUrl": "/pictogramas/arasaac/piso.png",
+                "audioUrl": "/audio/palabras/pi_piso.mp3"
+              },
+              {
+                "texto": "puma",
+                "pictogramaUrl": "/pictogramas/arasaac/puma.png",
+                "audioUrl": "/audio/palabras/pu_puma.mp3"
+              },
+              {
+                "texto": "sala",
+                "pictogramaUrl": "/pictogramas/arasaac/sala.png",
+                "audioUrl": "/audio/palabras/sa_sala.mp3"
+              },
+              {
+                "texto": "sapo",
+                "pictogramaUrl": "/pictogramas/arasaac/sapo.png",
+                "audioUrl": "/audio/palabras/sa_sapo.mp3"
+              },
+              {
+                "texto": "sopa",
+                "pictogramaUrl": "/pictogramas/arasaac/sopa.png",
+                "audioUrl": "/audio/palabras/so_sopa.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/mesa.png"
+      }
+    },
+    {
+      "clave_app": "cuento-auto-ana",
+      "titulo": "El Auto de Ana",
+      "descripcion": "Cuento corto para la práctica de vocales",
+      "nivel_codigo": "D",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Ana ve un auto azul",
+            "audioPaginaUrl": "/audio/cuentos/cuento-auto-ana-p1.mp3",
+            "palabras": [
+              {
+                "texto": "Ana",
+                "pictogramaUrl": "/pictogramas/arasaac/nina.png",
+                "audioUrl": "/audio/pictogramas/nina.mp3"
+              },
+              {
+                "texto": "ve",
+                "pictogramaUrl": "/pictogramas/arasaac/ver.png",
+                "audioUrl": "/audio/pictogramas/ver.mp3"
+              },
+              {
+                "texto": "un",
+                "audioUrl": "/audio/fonemas/u.mp3"
+              },
+              {
+                "texto": "auto",
+                "pictogramaUrl": "/pictogramas/arasaac/auto.png",
+                "audioUrl": "/audio/pictogramas/auto.mp3"
+              },
+              {
+                "texto": "azul",
+                "pictogramaUrl": "/pictogramas/arasaac/azul.png",
+                "audioUrl": "/audio/pictogramas/azul.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/auto.png"
+      }
+    },
+    {
+      "clave_app": "cuento-escuela",
+      "titulo": "Mi Liceo Piedra Azul",
+      "descripcion": "Asociación de palabras del entorno escolar",
+      "nivel_codigo": "D",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Yo voy a mi escuela feliz",
+            "audioPaginaUrl": "/audio/cuentos/cuento-escuela-p1.mp3",
+            "palabras": [
+              {
+                "texto": "Yo",
+                "pictogramaUrl": "/pictogramas/arasaac/yo.png",
+                "audioUrl": "/audio/pictogramas/yo.mp3"
+              },
+              {
+                "texto": "voy",
+                "pictogramaUrl": "/pictogramas/arasaac/ir.png",
+                "audioUrl": "/audio/pictogramas/ir.mp3"
+              },
+              {
+                "texto": "a",
+                "audioUrl": "/audio/fonemas/a.mp3"
+              },
+              {
+                "texto": "mi",
+                "audioUrl": "/audio/fonemas/mi.mp3"
+              },
+              {
+                "texto": "escuela",
+                "pictogramaUrl": "/pictogramas/arasaac/colegio.png",
+                "audioUrl": "/audio/pictogramas/colegio.mp3"
+              },
+              {
+                "texto": "feliz",
+                "pictogramaUrl": "/pictogramas/arasaac/feliz.png",
+                "audioUrl": "/audio/pictogramas/feliz.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/colegio.png"
+      }
+    },
+    {
+      "clave_app": "cuento-mi-dia",
+      "titulo": "Mi Día",
+      "descripcion": "Las cosas que hago en mi día: comer, ir al colegio, jugar y dormir",
+      "nivel_codigo": "E",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Yo como pan.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mi-dia-p1.mp3",
+            "palabras": [
+              {
+                "texto": "Yo",
+                "pictogramaUrl": "/pictogramas/arasaac/yo.png",
+                "audioUrl": "/audio/pictogramas/yo.mp3"
+              },
+              {
+                "texto": "como",
+                "pictogramaUrl": "/pictogramas/arasaac/comer.png",
+                "clave": "comer"
+              },
+              {
+                "texto": "pan",
+                "pictogramaUrl": "/pictogramas/arasaac/pan.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "Yo voy al colegio.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mi-dia-p2.mp3",
+            "palabras": [
+              {
+                "texto": "Yo",
+                "pictogramaUrl": "/pictogramas/arasaac/yo.png",
+                "audioUrl": "/audio/pictogramas/yo.mp3"
+              },
+              {
+                "texto": "voy",
+                "pictogramaUrl": "/pictogramas/arasaac/ir.png",
+                "clave": "ir"
+              },
+              {
+                "texto": "al"
+              },
+              {
+                "texto": "colegio",
+                "pictogramaUrl": "/pictogramas/arasaac/colegio.png",
+                "audioUrl": "/audio/pictogramas/colegio.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "Yo juego con mi amigo.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mi-dia-p3.mp3",
+            "palabras": [
+              {
+                "texto": "Yo",
+                "pictogramaUrl": "/pictogramas/arasaac/yo.png",
+                "audioUrl": "/audio/pictogramas/yo.mp3"
+              },
+              {
+                "texto": "juego",
+                "pictogramaUrl": "/pictogramas/arasaac/jugar.png",
+                "clave": "jugar"
+              },
+              {
+                "texto": "con"
+              },
+              {
+                "texto": "mi"
+              },
+              {
+                "texto": "amigo",
+                "pictogramaUrl": "/pictogramas/arasaac/amigo.png",
+                "audioUrl": "/audio/pictogramas/amigo.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "Mamá me abraza.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mi-dia-p4.mp3",
+            "palabras": [
+              {
+                "texto": "Mamá",
+                "pictogramaUrl": "/pictogramas/arasaac/mama.png",
+                "audioUrl": "/audio/pictogramas/mama.mp3"
+              },
+              {
+                "texto": "me"
+              },
+              {
+                "texto": "abraza",
+                "pictogramaUrl": "/pictogramas/arasaac/abrazar.png",
+                "clave": "abrazar"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 5,
+            "textoCompleto": "Yo duermo en mi cama.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mi-dia-p5.mp3",
+            "palabras": [
+              {
+                "texto": "Yo",
+                "pictogramaUrl": "/pictogramas/arasaac/yo.png",
+                "audioUrl": "/audio/pictogramas/yo.mp3"
+              },
+              {
+                "texto": "duermo",
+                "pictogramaUrl": "/pictogramas/arasaac/dormir.png",
+                "clave": "dormir"
+              },
+              {
+                "texto": "en"
+              },
+              {
+                "texto": "mi"
+              },
+              {
+                "texto": "cama",
+                "pictogramaUrl": "/pictogramas/arasaac/cama.png"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/colegio.png"
+      }
+    },
+    {
+      "clave_app": "cuento-mi-mama",
+      "titulo": "Mi Mamá me Ama",
+      "descripcion": "Lectura asistida con enfoque en la consonante M",
+      "nivel_codigo": "D",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Mi mamá me ama",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mi-mama-p1.mp3",
+            "palabras": [
+              {
+                "texto": "Mi",
+                "audioUrl": "/audio/fonemas/mi.mp3"
+              },
+              {
+                "texto": "mamá",
+                "pictogramaUrl": "/pictogramas/arasaac/mama.png",
+                "audioUrl": "/audio/pictogramas/mama.mp3"
+              },
+              {
+                "texto": "me",
+                "audioUrl": "/audio/fonemas/me.mp3"
+              },
+              {
+                "texto": "ama",
+                "pictogramaUrl": "/pictogramas/arasaac/ama.png",
+                "audioUrl": "/audio/pictogramas/ama.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/mama.png"
+      }
+    },
+    {
+      "clave_app": "cuento-mimi-lana",
+      "titulo": "Mimi y la Lana",
+      "descripcion": "Una gatita juega con una lana lila (M, L)",
+      "nivel_codigo": "E",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Mimi es una gata.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mimi-lana-p1.mp3",
+            "palabras": [
+              {
+                "texto": "Mimi"
+              },
+              {
+                "texto": "es"
+              },
+              {
+                "texto": "una"
+              },
+              {
+                "texto": "gata",
+                "pictogramaUrl": "/pictogramas/arasaac/gato.png",
+                "clave": "gato"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "Mimi ve lana lila.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mimi-lana-p2.mp3",
+            "palabras": [
+              {
+                "texto": "Mimi"
+              },
+              {
+                "texto": "ve",
+                "pictogramaUrl": "/pictogramas/arasaac/ver.png",
+                "clave": "ver"
+              },
+              {
+                "texto": "lana",
+                "pictogramaUrl": "/pictogramas/arasaac/lana.png",
+                "audioUrl": "/audio/palabras/la_lana.mp3"
+              },
+              {
+                "texto": "lila",
+                "pictogramaUrl": "/pictogramas/arasaac/lila.png",
+                "audioUrl": "/audio/palabras/li_lila.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "Mimi juega con la lana.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mimi-lana-p3.mp3",
+            "palabras": [
+              {
+                "texto": "Mimi"
+              },
+              {
+                "texto": "juega",
+                "pictogramaUrl": "/pictogramas/arasaac/jugar.png",
+                "clave": "jugar"
+              },
+              {
+                "texto": "con"
+              },
+              {
+                "texto": "la"
+              },
+              {
+                "texto": "lana",
+                "pictogramaUrl": "/pictogramas/arasaac/lana.png",
+                "audioUrl": "/audio/palabras/la_lana.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "Mimi salta en la mesa.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mimi-lana-p4.mp3",
+            "palabras": [
+              {
+                "texto": "Mimi"
+              },
+              {
+                "texto": "salta",
+                "pictogramaUrl": "/pictogramas/arasaac/saltar.png",
+                "clave": "saltar"
+              },
+              {
+                "texto": "en"
+              },
+              {
+                "texto": "la"
+              },
+              {
+                "texto": "mesa",
+                "pictogramaUrl": "/pictogramas/arasaac/mesa.png",
+                "audioUrl": "/audio/pictogramas/mesa.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 5,
+            "textoCompleto": "Mimi duerme feliz.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-mimi-lana-p5.mp3",
+            "palabras": [
+              {
+                "texto": "Mimi"
+              },
+              {
+                "texto": "duerme",
+                "pictogramaUrl": "/pictogramas/arasaac/dormir.png",
+                "clave": "dormir"
+              },
+              {
+                "texto": "feliz",
+                "pictogramaUrl": "/pictogramas/arasaac/feliz.png",
+                "audioUrl": "/audio/pictogramas/feliz.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/gato.png"
+      }
+    },
+    {
+      "clave_app": "cuento-sapo-pepe",
+      "titulo": "El Sapo Pepe",
+      "descripcion": "Un sapo salta, mira con una lupa y toma sopa (S, P, L)",
+      "nivel_codigo": "E",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "Pepe es un sapo.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-sapo-pepe-p1.mp3",
+            "palabras": [
+              {
+                "texto": "Pepe"
+              },
+              {
+                "texto": "es"
+              },
+              {
+                "texto": "un"
+              },
+              {
+                "texto": "sapo",
+                "pictogramaUrl": "/pictogramas/arasaac/sapo.png",
+                "audioUrl": "/audio/palabras/sa_sapo.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "Pepe salta en la sala.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-sapo-pepe-p2.mp3",
+            "palabras": [
+              {
+                "texto": "Pepe"
+              },
+              {
+                "texto": "salta",
+                "pictogramaUrl": "/pictogramas/arasaac/saltar.png",
+                "clave": "saltar"
+              },
+              {
+                "texto": "en"
+              },
+              {
+                "texto": "la"
+              },
+              {
+                "texto": "sala",
+                "pictogramaUrl": "/pictogramas/arasaac/sala.png",
+                "audioUrl": "/audio/palabras/sa_sala.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "Pepe ve una lupa.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-sapo-pepe-p3.mp3",
+            "palabras": [
+              {
+                "texto": "Pepe"
+              },
+              {
+                "texto": "ve",
+                "pictogramaUrl": "/pictogramas/arasaac/ver.png",
+                "clave": "ver"
+              },
+              {
+                "texto": "una"
+              },
+              {
+                "texto": "lupa",
+                "pictogramaUrl": "/pictogramas/arasaac/lupa.png",
+                "audioUrl": "/audio/palabras/lu_lupa.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "Pepe toma sopa.",
+            "audioPaginaUrl": "/audio/cuentos/cuento-sapo-pepe-p4.mp3",
+            "palabras": [
+              {
+                "texto": "Pepe"
+              },
+              {
+                "texto": "toma",
+                "pictogramaUrl": "/pictogramas/arasaac/tomar.png",
+                "clave": "tomar"
+              },
+              {
+                "texto": "sopa",
+                "pictogramaUrl": "/pictogramas/arasaac/sopa.png",
+                "audioUrl": "/audio/palabras/so_sopa.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 5,
+            "textoCompleto": "¡Pepe es feliz!",
+            "audioPaginaUrl": "/audio/cuentos/cuento-sapo-pepe-p5.mp3",
+            "palabras": [
+              {
+                "texto": "Pepe"
+              },
+              {
+                "texto": "es"
+              },
+              {
+                "texto": "feliz",
+                "pictogramaUrl": "/pictogramas/arasaac/feliz.png",
+                "audioUrl": "/audio/pictogramas/feliz.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/sapo.png"
+      }
+    },
+    {
+      "clave_app": "palabras-acciones",
+      "titulo": "Lo Que Hago",
+      "descripcion": "Acciones de todos los días",
+      "nivel_codigo": "C",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "comer",
+            "audioPaginaUrl": "/audio/pictogramas/comer.mp3",
+            "palabras": [
+              {
+                "texto": "comer",
+                "pictogramaUrl": "/pictogramas/arasaac/comer.png",
+                "audioUrl": "/audio/pictogramas/comer.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "dormir",
+            "audioPaginaUrl": "/audio/pictogramas/dormir.mp3",
+            "palabras": [
+              {
+                "texto": "dormir",
+                "pictogramaUrl": "/pictogramas/arasaac/dormir.png",
+                "audioUrl": "/audio/pictogramas/dormir.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "jugar",
+            "audioPaginaUrl": "/audio/pictogramas/jugar.mp3",
+            "palabras": [
+              {
+                "texto": "jugar",
+                "pictogramaUrl": "/pictogramas/arasaac/jugar.png",
+                "audioUrl": "/audio/pictogramas/jugar.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "ir",
+            "audioPaginaUrl": "/audio/pictogramas/ir.mp3",
+            "palabras": [
+              {
+                "texto": "ir",
+                "pictogramaUrl": "/pictogramas/arasaac/ir.png",
+                "audioUrl": "/audio/pictogramas/ir.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 5,
+            "textoCompleto": "ver",
+            "audioPaginaUrl": "/audio/pictogramas/ver.mp3",
+            "palabras": [
+              {
+                "texto": "ver",
+                "pictogramaUrl": "/pictogramas/arasaac/ver.png",
+                "audioUrl": "/audio/pictogramas/ver.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 6,
+            "textoCompleto": "escuchar",
+            "audioPaginaUrl": "/audio/pictogramas/escuchar.mp3",
+            "palabras": [
+              {
+                "texto": "escuchar",
+                "pictogramaUrl": "/pictogramas/arasaac/escuchar.png",
+                "audioUrl": "/audio/pictogramas/escuchar.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 7,
+            "textoCompleto": "Yo quiero jugar.",
+            "palabras": [
+              {
+                "texto": "yo",
+                "pictogramaUrl": "/pictogramas/arasaac/yo.png",
+                "audioUrl": "/audio/pictogramas/yo.mp3"
+              },
+              {
+                "texto": "quiero",
+                "pictogramaUrl": "/pictogramas/arasaac/quiero.png",
+                "audioUrl": "/audio/pictogramas/quiero.mp3"
+              },
+              {
+                "texto": "jugar",
+                "pictogramaUrl": "/pictogramas/arasaac/jugar.png",
+                "audioUrl": "/audio/pictogramas/jugar.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/jugar.png"
+      }
+    },
+    {
+      "clave_app": "palabras-cosas",
+      "titulo": "Mis Cosas",
+      "descripcion": "Objetos del colegio y de la casa",
+      "nivel_codigo": "C",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "auto",
+            "audioPaginaUrl": "/audio/pictogramas/auto.mp3",
+            "palabras": [
+              {
+                "texto": "auto",
+                "pictogramaUrl": "/pictogramas/arasaac/auto.png",
+                "audioUrl": "/audio/pictogramas/auto.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "libro",
+            "audioPaginaUrl": "/audio/pictogramas/libro.mp3",
+            "palabras": [
+              {
+                "texto": "libro",
+                "pictogramaUrl": "/pictogramas/arasaac/libro.png",
+                "audioUrl": "/audio/pictogramas/libro.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "lápiz",
+            "audioPaginaUrl": "/audio/pictogramas/lapiz.mp3",
+            "palabras": [
+              {
+                "texto": "lápiz",
+                "pictogramaUrl": "/pictogramas/arasaac/lapiz.png",
+                "audioUrl": "/audio/pictogramas/lapiz.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "mesa",
+            "audioPaginaUrl": "/audio/pictogramas/mesa.mp3",
+            "palabras": [
+              {
+                "texto": "mesa",
+                "pictogramaUrl": "/pictogramas/arasaac/mesa.png",
+                "audioUrl": "/audio/pictogramas/mesa.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 5,
+            "textoCompleto": "silla",
+            "audioPaginaUrl": "/audio/pictogramas/silla.mp3",
+            "palabras": [
+              {
+                "texto": "silla",
+                "pictogramaUrl": "/pictogramas/arasaac/silla.png",
+                "audioUrl": "/audio/pictogramas/silla.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 6,
+            "textoCompleto": "mochila",
+            "audioPaginaUrl": "/audio/pictogramas/mochila.mp3",
+            "palabras": [
+              {
+                "texto": "mochila",
+                "pictogramaUrl": "/pictogramas/arasaac/mochila.png",
+                "audioUrl": "/audio/pictogramas/mochila.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 7,
+            "textoCompleto": "Mochila azul.",
+            "palabras": [
+              {
+                "texto": "mochila",
+                "pictogramaUrl": "/pictogramas/arasaac/mochila.png",
+                "audioUrl": "/audio/pictogramas/mochila.mp3"
+              },
+              {
+                "texto": "azul",
+                "pictogramaUrl": "/pictogramas/arasaac/azul.png",
+                "audioUrl": "/audio/pictogramas/azul.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/mochila.png"
+      }
+    },
+    {
+      "clave_app": "palabras-emociones",
+      "titulo": "Cómo Me Siento",
+      "descripcion": "Emociones y cómo pedir ayuda",
+      "nivel_codigo": "C",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "feliz",
+            "audioPaginaUrl": "/audio/pictogramas/feliz.mp3",
+            "palabras": [
+              {
+                "texto": "feliz",
+                "pictogramaUrl": "/pictogramas/arasaac/feliz.png",
+                "audioUrl": "/audio/pictogramas/feliz.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "triste",
+            "audioPaginaUrl": "/audio/pictogramas/triste.mp3",
+            "palabras": [
+              {
+                "texto": "triste",
+                "pictogramaUrl": "/pictogramas/arasaac/triste.png",
+                "audioUrl": "/audio/pictogramas/triste.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "enojado",
+            "audioPaginaUrl": "/audio/pictogramas/enojado.mp3",
+            "palabras": [
+              {
+                "texto": "enojado",
+                "pictogramaUrl": "/pictogramas/arasaac/enojado.png",
+                "audioUrl": "/audio/pictogramas/enojado.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "asustado",
+            "audioPaginaUrl": "/audio/pictogramas/asustado.mp3",
+            "palabras": [
+              {
+                "texto": "asustado",
+                "pictogramaUrl": "/pictogramas/arasaac/asustado.png",
+                "audioUrl": "/audio/pictogramas/asustado.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 5,
+            "textoCompleto": "cansado",
+            "audioPaginaUrl": "/audio/pictogramas/cansado.mp3",
+            "palabras": [
+              {
+                "texto": "cansado",
+                "pictogramaUrl": "/pictogramas/arasaac/cansado.png",
+                "audioUrl": "/audio/pictogramas/cansado.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 6,
+            "textoCompleto": "bien",
+            "audioPaginaUrl": "/audio/pictogramas/bien.mp3",
+            "palabras": [
+              {
+                "texto": "bien",
+                "pictogramaUrl": "/pictogramas/arasaac/bien.png",
+                "audioUrl": "/audio/pictogramas/bien.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 7,
+            "textoCompleto": "Yo quiero ayuda.",
+            "palabras": [
+              {
+                "texto": "yo",
+                "pictogramaUrl": "/pictogramas/arasaac/yo.png",
+                "audioUrl": "/audio/pictogramas/yo.mp3"
+              },
+              {
+                "texto": "quiero",
+                "pictogramaUrl": "/pictogramas/arasaac/quiero.png",
+                "audioUrl": "/audio/pictogramas/quiero.mp3"
+              },
+              {
+                "texto": "ayuda",
+                "pictogramaUrl": "/pictogramas/arasaac/ayuda.png",
+                "audioUrl": "/audio/pictogramas/ayuda.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/feliz.png"
+      }
+    },
+    {
+      "clave_app": "palabras-familia",
+      "titulo": "Mi Familia y Mis Amigos",
+      "descripcion": "Las personas que quiero",
+      "nivel_codigo": "C",
+      "orden": null,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "mamá",
+            "audioPaginaUrl": "/audio/pictogramas/mama.mp3",
+            "palabras": [
+              {
+                "texto": "mamá",
+                "pictogramaUrl": "/pictogramas/arasaac/mama.png",
+                "audioUrl": "/audio/pictogramas/mama.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "papá",
+            "audioPaginaUrl": "/audio/pictogramas/papa.mp3",
+            "palabras": [
+              {
+                "texto": "papá",
+                "pictogramaUrl": "/pictogramas/arasaac/papa.png",
+                "audioUrl": "/audio/pictogramas/papa.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "niño",
+            "audioPaginaUrl": "/audio/pictogramas/nino.mp3",
+            "palabras": [
+              {
+                "texto": "niño",
+                "pictogramaUrl": "/pictogramas/arasaac/nino.png",
+                "audioUrl": "/audio/pictogramas/nino.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "niña",
+            "audioPaginaUrl": "/audio/pictogramas/nina.mp3",
+            "palabras": [
+              {
+                "texto": "niña",
+                "pictogramaUrl": "/pictogramas/arasaac/nina.png",
+                "audioUrl": "/audio/pictogramas/nina.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 5,
+            "textoCompleto": "amigo",
+            "audioPaginaUrl": "/audio/pictogramas/amigo.mp3",
+            "palabras": [
+              {
+                "texto": "amigo",
+                "pictogramaUrl": "/pictogramas/arasaac/amigo.png",
+                "audioUrl": "/audio/pictogramas/amigo.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 6,
+            "textoCompleto": "profesor",
+            "audioPaginaUrl": "/audio/pictogramas/profesor.mp3",
+            "palabras": [
+              {
+                "texto": "profesor",
+                "pictogramaUrl": "/pictogramas/arasaac/profesor.png",
+                "audioUrl": "/audio/pictogramas/profesor.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 7,
+            "textoCompleto": "Mamá ama papá.",
+            "palabras": [
+              {
+                "texto": "mamá",
+                "pictogramaUrl": "/pictogramas/arasaac/mama.png",
+                "audioUrl": "/audio/pictogramas/mama.mp3"
+              },
+              {
+                "texto": "ama",
+                "pictogramaUrl": "/pictogramas/arasaac/ama.png",
+                "audioUrl": "/audio/pictogramas/ama.mp3"
+              },
+              {
+                "texto": "papá",
+                "pictogramaUrl": "/pictogramas/arasaac/papa.png",
+                "audioUrl": "/audio/pictogramas/papa.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/mama.png"
+      }
+    },
+    {
+      "clave_app": "vocal-a",
+      "titulo": "La vocal A",
+      "descripcion": "Conoce la A y palabras que empiezan con ella",
+      "nivel_codigo": "B",
+      "orden": 1,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "A",
+            "audioPaginaUrl": "/audio/fonemas/a.mp3",
+            "palabras": [
+              {
+                "texto": "A a",
+                "audioUrl": "/audio/fonemas/a.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "auto",
+            "audioPaginaUrl": "/audio/pictogramas/auto.mp3",
+            "palabras": [
+              {
+                "texto": "auto",
+                "pictogramaUrl": "/pictogramas/arasaac/auto.png",
+                "audioUrl": "/audio/pictogramas/auto.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "agua",
+            "audioPaginaUrl": "/audio/pictogramas/agua.mp3",
+            "palabras": [
+              {
+                "texto": "agua",
+                "pictogramaUrl": "/pictogramas/arasaac/agua.png",
+                "audioUrl": "/audio/pictogramas/agua.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "abeja",
+            "palabras": [
+              {
+                "texto": "abeja",
+                "pictogramaUrl": "/pictogramas/arasaac/abeja.png"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/auto.png"
+      }
+    },
+    {
+      "clave_app": "vocal-e",
+      "titulo": "La vocal E",
+      "descripcion": "Conoce la E y palabras que empiezan con ella",
+      "nivel_codigo": "B",
+      "orden": 2,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "E",
+            "audioPaginaUrl": "/audio/fonemas/e.mp3",
+            "palabras": [
+              {
+                "texto": "E e",
+                "audioUrl": "/audio/fonemas/e.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "elefante",
+            "palabras": [
+              {
+                "texto": "elefante",
+                "pictogramaUrl": "/pictogramas/arasaac/elefante.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "escalera",
+            "palabras": [
+              {
+                "texto": "escalera",
+                "pictogramaUrl": "/pictogramas/arasaac/escalera.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "escuchar",
+            "audioPaginaUrl": "/audio/pictogramas/escuchar.mp3",
+            "palabras": [
+              {
+                "texto": "escuchar",
+                "pictogramaUrl": "/pictogramas/arasaac/escuchar.png",
+                "audioUrl": "/audio/pictogramas/escuchar.mp3"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/elefante.png"
+      }
+    },
+    {
+      "clave_app": "vocal-i",
+      "titulo": "La vocal I",
+      "descripcion": "Conoce la I y palabras que empiezan con ella",
+      "nivel_codigo": "B",
+      "orden": 3,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "I",
+            "audioPaginaUrl": "/audio/fonemas/i.mp3",
+            "palabras": [
+              {
+                "texto": "I i",
+                "audioUrl": "/audio/fonemas/i.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "isla",
+            "palabras": [
+              {
+                "texto": "isla",
+                "pictogramaUrl": "/pictogramas/arasaac/isla.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "iguana",
+            "palabras": [
+              {
+                "texto": "iguana",
+                "pictogramaUrl": "/pictogramas/arasaac/iguana.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "imán",
+            "palabras": [
+              {
+                "texto": "imán",
+                "pictogramaUrl": "/pictogramas/arasaac/iman.png"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/isla.png"
+      }
+    },
+    {
+      "clave_app": "vocal-o",
+      "titulo": "La vocal O",
+      "descripcion": "Conoce la O y palabras que empiezan con ella",
+      "nivel_codigo": "B",
+      "orden": 4,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "O",
+            "audioPaginaUrl": "/audio/fonemas/o.mp3",
+            "palabras": [
+              {
+                "texto": "O o",
+                "audioUrl": "/audio/fonemas/o.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "oso",
+            "palabras": [
+              {
+                "texto": "oso",
+                "pictogramaUrl": "/pictogramas/arasaac/oso.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "ojo",
+            "palabras": [
+              {
+                "texto": "ojo",
+                "pictogramaUrl": "/pictogramas/arasaac/ojo.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "oreja",
+            "palabras": [
+              {
+                "texto": "oreja",
+                "pictogramaUrl": "/pictogramas/arasaac/oreja.png"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/oso.png"
+      }
+    },
+    {
+      "clave_app": "vocal-u",
+      "titulo": "La vocal U",
+      "descripcion": "Conoce la U y palabras que empiezan con ella",
+      "nivel_codigo": "B",
+      "orden": 5,
+      "contenido": {
+        "paginas": [
+          {
+            "numeroPagina": 1,
+            "textoCompleto": "U",
+            "audioPaginaUrl": "/audio/fonemas/u.mp3",
+            "palabras": [
+              {
+                "texto": "U u",
+                "audioUrl": "/audio/fonemas/u.mp3"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 2,
+            "textoCompleto": "uva",
+            "palabras": [
+              {
+                "texto": "uva",
+                "pictogramaUrl": "/pictogramas/arasaac/uva.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 3,
+            "textoCompleto": "uña",
+            "palabras": [
+              {
+                "texto": "uña",
+                "pictogramaUrl": "/pictogramas/arasaac/unia.png"
+              }
+            ]
+          },
+          {
+            "numeroPagina": 4,
+            "textoCompleto": "unicornio",
+            "palabras": [
+              {
+                "texto": "unicornio",
+                "pictogramaUrl": "/pictogramas/arasaac/unicornio.png"
+              }
+            ]
+          }
+        ],
+        "portadaUrl": "/pictogramas/arasaac/uva.png"
+      }
+    }
+  ],
+  "categorias": [
+    {
+      "clave_app": "necesidades",
+      "nombre": "Necesidades",
+      "color": "alerta",
+      "orden": 1
+    },
+    {
+      "clave_app": "emociones",
+      "nombre": "Emociones",
+      "color": "colores",
+      "orden": 2
+    },
+    {
+      "clave_app": "personas",
+      "nombre": "Personas",
+      "color": "logros",
+      "orden": 3
+    },
+    {
+      "clave_app": "acciones",
+      "nombre": "Acciones",
+      "color": "hablar",
+      "orden": 4
+    },
+    {
+      "clave_app": "objetos",
+      "nombre": "Objetos",
+      "color": "aprender",
+      "orden": 5
+    },
+    {
+      "clave_app": "basicas",
+      "nombre": "Básicas",
+      "color": "aprender",
+      "orden": 6
+    }
+  ],
+  "pictogramas": [
+    {
+      "clave_app": "pic-abrazar",
+      "palabra": "abrazo",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/abrazar.png",
+      "alt_text": "Pictograma de abrazo",
+      "audio_path": "/audio/pictogramas/abrazar.mp3"
+    },
+    {
+      "clave_app": "pic-agua",
+      "palabra": "agua",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/agua.png",
+      "alt_text": "Pictograma de agua",
+      "audio_path": "/audio/pictogramas/agua.mp3"
+    },
+    {
+      "clave_app": "pic-ama",
+      "palabra": "ama",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/ama.png",
+      "alt_text": "Pictograma de ama",
+      "audio_path": "/audio/pictogramas/ama.mp3"
+    },
+    {
+      "clave_app": "pic-amigo",
+      "palabra": "amigo",
+      "categoria_clave": "personas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/amigo.png",
+      "alt_text": "Pictograma de amigo",
+      "audio_path": "/audio/pictogramas/amigo.mp3"
+    },
+    {
+      "clave_app": "pic-asustado",
+      "palabra": "asustado",
+      "categoria_clave": "emociones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/asustado.png",
+      "alt_text": "Pictograma de asustado",
+      "audio_path": "/audio/pictogramas/asustado.mp3"
+    },
+    {
+      "clave_app": "pic-auto",
+      "palabra": "auto",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/auto.png",
+      "alt_text": "Pictograma de auto",
+      "audio_path": "/audio/pictogramas/auto.mp3"
+    },
+    {
+      "clave_app": "pic-ayuda",
+      "palabra": "ayuda",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/ayuda.png",
+      "alt_text": "Pictograma de ayuda",
+      "audio_path": "/audio/pictogramas/ayuda.mp3"
+    },
+    {
+      "clave_app": "pic-azul",
+      "palabra": "azul",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/azul.png",
+      "alt_text": "Pictograma de azul",
+      "audio_path": "/audio/pictogramas/azul.mp3"
+    },
+    {
+      "clave_app": "pic-bano",
+      "palabra": "baño",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/bano.png",
+      "alt_text": "Pictograma de baño",
+      "audio_path": "/audio/pictogramas/bano.mp3"
+    },
+    {
+      "clave_app": "pic-bien",
+      "palabra": "bien",
+      "categoria_clave": "emociones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/bien.png",
+      "alt_text": "Pictograma de bien",
+      "audio_path": "/audio/pictogramas/bien.mp3"
+    },
+    {
+      "clave_app": "pic-calor",
+      "palabra": "calor",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/calor.png",
+      "alt_text": "Pictograma de calor",
+      "audio_path": "/audio/pictogramas/calor.mp3"
+    },
+    {
+      "clave_app": "pic-cansado",
+      "palabra": "cansado",
+      "categoria_clave": "emociones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/cansado.png",
+      "alt_text": "Pictograma de cansado",
+      "audio_path": "/audio/pictogramas/cansado.mp3"
+    },
+    {
+      "clave_app": "pic-colegio",
+      "palabra": "colegio",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/colegio.png",
+      "alt_text": "Pictograma de colegio",
+      "audio_path": "/audio/pictogramas/colegio.mp3"
+    },
+    {
+      "clave_app": "pic-comer",
+      "palabra": "comer",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/comer.png",
+      "alt_text": "Pictograma de comer",
+      "audio_path": "/audio/pictogramas/comer.mp3"
+    },
+    {
+      "clave_app": "pic-dolor",
+      "palabra": "dolor",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/dolor.png",
+      "alt_text": "Pictograma de dolor",
+      "audio_path": "/audio/pictogramas/dolor.mp3"
+    },
+    {
+      "clave_app": "pic-dormir",
+      "palabra": "dormir",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/dormir.png",
+      "alt_text": "Pictograma de dormir",
+      "audio_path": "/audio/pictogramas/dormir.mp3"
+    },
+    {
+      "clave_app": "pic-enojado",
+      "palabra": "enojado",
+      "categoria_clave": "emociones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/enojado.png",
+      "alt_text": "Pictograma de enojado",
+      "audio_path": "/audio/pictogramas/enojado.mp3"
+    },
+    {
+      "clave_app": "pic-escuchar",
+      "palabra": "escuchar",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/escuchar.png",
+      "alt_text": "Pictograma de escuchar",
+      "audio_path": "/audio/pictogramas/escuchar.mp3"
+    },
+    {
+      "clave_app": "pic-feliz",
+      "palabra": "feliz",
+      "categoria_clave": "emociones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/feliz.png",
+      "alt_text": "Pictograma de feliz",
+      "audio_path": "/audio/pictogramas/feliz.mp3"
+    },
+    {
+      "clave_app": "pic-frio",
+      "palabra": "frío",
+      "categoria_clave": "necesidades",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/frio.png",
+      "alt_text": "Pictograma de frío",
+      "audio_path": "/audio/pictogramas/frio.mp3"
+    },
+    {
+      "clave_app": "pic-gracias",
+      "palabra": "gracias",
+      "categoria_clave": "basicas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/gracias.png",
+      "alt_text": "Pictograma de gracias",
+      "audio_path": "/audio/pictogramas/gracias.mp3"
+    },
+    {
+      "clave_app": "pic-ir",
+      "palabra": "ir",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/ir.png",
+      "alt_text": "Pictograma de ir",
+      "audio_path": "/audio/pictogramas/ir.mp3"
+    },
+    {
+      "clave_app": "pic-jugar",
+      "palabra": "jugar",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/jugar.png",
+      "alt_text": "Pictograma de jugar",
+      "audio_path": "/audio/pictogramas/jugar.mp3"
+    },
+    {
+      "clave_app": "pic-lapiz",
+      "palabra": "lápiz",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/lapiz.png",
+      "alt_text": "Pictograma de lápiz",
+      "audio_path": "/audio/pictogramas/lapiz.mp3"
+    },
+    {
+      "clave_app": "pic-libro",
+      "palabra": "libro",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/libro.png",
+      "alt_text": "Pictograma de libro",
+      "audio_path": "/audio/pictogramas/libro.mp3"
+    },
+    {
+      "clave_app": "pic-mama",
+      "palabra": "mamá",
+      "categoria_clave": "personas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/mama.png",
+      "alt_text": "Pictograma de mamá",
+      "audio_path": "/audio/pictogramas/mama.mp3"
+    },
+    {
+      "clave_app": "pic-mas",
+      "palabra": "más",
+      "categoria_clave": "basicas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/mas.png",
+      "alt_text": "Pictograma de más",
+      "audio_path": "/audio/pictogramas/mas.mp3"
+    },
+    {
+      "clave_app": "pic-mesa",
+      "palabra": "mesa",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/mesa.png",
+      "alt_text": "Pictograma de mesa",
+      "audio_path": "/audio/pictogramas/mesa.mp3"
+    },
+    {
+      "clave_app": "pic-mochila",
+      "palabra": "mochila",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/mochila.png",
+      "alt_text": "Pictograma de mochila",
+      "audio_path": "/audio/pictogramas/mochila.mp3"
+    },
+    {
+      "clave_app": "pic-nina",
+      "palabra": "niña",
+      "categoria_clave": "personas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/nina.png",
+      "alt_text": "Pictograma de niña",
+      "audio_path": "/audio/pictogramas/nina.mp3"
+    },
+    {
+      "clave_app": "pic-nino",
+      "palabra": "niño",
+      "categoria_clave": "personas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/nino.png",
+      "alt_text": "Pictograma de niño",
+      "audio_path": "/audio/pictogramas/nino.mp3"
+    },
+    {
+      "clave_app": "pic-no",
+      "palabra": "no",
+      "categoria_clave": "basicas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/no.png",
+      "alt_text": "Pictograma de no",
+      "audio_path": "/audio/pictogramas/no.mp3"
+    },
+    {
+      "clave_app": "pic-papa",
+      "palabra": "papá",
+      "categoria_clave": "personas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/papa.png",
+      "alt_text": "Pictograma de papá",
+      "audio_path": "/audio/pictogramas/papa.mp3"
+    },
+    {
+      "clave_app": "pic-parar",
+      "palabra": "parar",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/parar.png",
+      "alt_text": "Pictograma de parar",
+      "audio_path": "/audio/pictogramas/parar.mp3"
+    },
+    {
+      "clave_app": "pic-profesor",
+      "palabra": "profesor",
+      "categoria_clave": "personas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/profesor.png",
+      "alt_text": "Pictograma de profesor",
+      "audio_path": "/audio/pictogramas/profesor.mp3"
+    },
+    {
+      "clave_app": "pic-quiero",
+      "palabra": "quiero",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/quiero.png",
+      "alt_text": "Pictograma de quiero",
+      "audio_path": "/audio/pictogramas/quiero.mp3"
+    },
+    {
+      "clave_app": "pic-si",
+      "palabra": "sí",
+      "categoria_clave": "basicas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/si.png",
+      "alt_text": "Pictograma de sí",
+      "audio_path": "/audio/pictogramas/si.mp3"
+    },
+    {
+      "clave_app": "pic-silla",
+      "palabra": "silla",
+      "categoria_clave": "objetos",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/silla.png",
+      "alt_text": "Pictograma de silla",
+      "audio_path": "/audio/pictogramas/silla.mp3"
+    },
+    {
+      "clave_app": "pic-terminado",
+      "palabra": "terminado",
+      "categoria_clave": "basicas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/terminado.png",
+      "alt_text": "Pictograma de terminado",
+      "audio_path": "/audio/pictogramas/terminado.mp3"
+    },
+    {
+      "clave_app": "pic-triste",
+      "palabra": "triste",
+      "categoria_clave": "emociones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/triste.png",
+      "alt_text": "Pictograma de triste",
+      "audio_path": "/audio/pictogramas/triste.mp3"
+    },
+    {
+      "clave_app": "pic-ver",
+      "palabra": "ver",
+      "categoria_clave": "acciones",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/ver.png",
+      "alt_text": "Pictograma de ver",
+      "audio_path": "/audio/pictogramas/ver.mp3"
+    },
+    {
+      "clave_app": "pic-yo",
+      "palabra": "yo",
+      "categoria_clave": "personas",
+      "origen": "propio",
+      "arasaac_id": null,
+      "imagen_path": "/pictogramas/arasaac/yo.png",
+      "alt_text": "Pictograma de yo",
+      "audio_path": "/audio/pictogramas/yo.mp3"
+    }
+  ],
+  "plantilla": {
+    "nombre": "Plantilla general",
+    "volver_al_elegir": true,
+    "celdas": [
+      {
+        "orden": 1,
+        "tipo": "palabra",
+        "pictograma": "pic-yo",
+        "texto_mostrado": "yo",
+        "texto_hablado": null,
+        "categoria": "personas",
+        "es_nucleo": true
+      },
+      {
+        "orden": 2,
+        "tipo": "palabra",
+        "pictograma": "pic-quiero",
+        "texto_mostrado": "quiero",
+        "texto_hablado": null,
+        "categoria": "acciones",
+        "es_nucleo": true
+      },
+      {
+        "orden": 3,
+        "tipo": "palabra",
+        "pictograma": "pic-mas",
+        "texto_mostrado": "más",
+        "texto_hablado": null,
+        "categoria": "basicas",
+        "es_nucleo": true
+      },
+      {
+        "orden": 4,
+        "tipo": "palabra",
+        "pictograma": "pic-si",
+        "texto_mostrado": "sí",
+        "texto_hablado": null,
+        "categoria": "basicas",
+        "es_nucleo": true
+      },
+      {
+        "orden": 5,
+        "tipo": "palabra",
+        "pictograma": "pic-no",
+        "texto_mostrado": "no",
+        "texto_hablado": null,
+        "categoria": "basicas",
+        "es_nucleo": true
+      },
+      {
+        "orden": 6,
+        "tipo": "palabra",
+        "pictograma": "pic-terminado",
+        "texto_mostrado": "terminado",
+        "texto_hablado": null,
+        "categoria": "basicas",
+        "es_nucleo": true
+      },
+      {
+        "orden": 7,
+        "tipo": "palabra",
+        "pictograma": "pic-gracias",
+        "texto_mostrado": "gracias",
+        "texto_hablado": null,
+        "categoria": "basicas",
+        "es_nucleo": true
+      },
+      {
+        "orden": 8,
+        "tipo": "palabra",
+        "pictograma": "pic-ayuda",
+        "texto_mostrado": "ayuda",
+        "texto_hablado": null,
+        "categoria": "necesidades",
+        "es_nucleo": true
+      },
+      {
+        "orden": 9,
+        "tipo": "carpeta",
+        "pictograma": "pic-agua",
+        "texto_mostrado": "Necesidades",
+        "texto_hablado": null,
+        "categoria": "necesidades",
+        "es_nucleo": false,
+        "carpeta": {
+          "nombre": "Necesidades",
+          "volver_al_elegir": true,
+          "celdas": [
+            {
+              "orden": 1,
+              "tipo": "palabra",
+              "pictograma": "pic-agua",
+              "texto_mostrado": "agua",
+              "texto_hablado": null,
+              "categoria": "necesidades",
+              "es_nucleo": false
+            },
+            {
+              "orden": 2,
+              "tipo": "palabra",
+              "pictograma": "pic-bano",
+              "texto_mostrado": "baño",
+              "texto_hablado": null,
+              "categoria": "necesidades",
+              "es_nucleo": false
+            },
+            {
+              "orden": 3,
+              "tipo": "palabra",
+              "pictograma": "pic-calor",
+              "texto_mostrado": "calor",
+              "texto_hablado": null,
+              "categoria": "necesidades",
+              "es_nucleo": false
+            },
+            {
+              "orden": 4,
+              "tipo": "palabra",
+              "pictograma": "pic-comer",
+              "texto_mostrado": "comer",
+              "texto_hablado": null,
+              "categoria": "necesidades",
+              "es_nucleo": false
+            },
+            {
+              "orden": 5,
+              "tipo": "palabra",
+              "pictograma": "pic-dolor",
+              "texto_mostrado": "dolor",
+              "texto_hablado": null,
+              "categoria": "necesidades",
+              "es_nucleo": false
+            },
+            {
+              "orden": 6,
+              "tipo": "palabra",
+              "pictograma": "pic-dormir",
+              "texto_mostrado": "dormir",
+              "texto_hablado": null,
+              "categoria": "necesidades",
+              "es_nucleo": false
+            },
+            {
+              "orden": 7,
+              "tipo": "palabra",
+              "pictograma": "pic-frio",
+              "texto_mostrado": "frío",
+              "texto_hablado": null,
+              "categoria": "necesidades",
+              "es_nucleo": false
+            }
+          ]
+        }
+      },
+      {
+        "orden": 10,
+        "tipo": "carpeta",
+        "pictograma": "pic-feliz",
+        "texto_mostrado": "Emociones",
+        "texto_hablado": null,
+        "categoria": "emociones",
+        "es_nucleo": false,
+        "carpeta": {
+          "nombre": "Emociones",
+          "volver_al_elegir": true,
+          "celdas": [
+            {
+              "orden": 1,
+              "tipo": "palabra",
+              "pictograma": "pic-asustado",
+              "texto_mostrado": "asustado",
+              "texto_hablado": null,
+              "categoria": "emociones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 2,
+              "tipo": "palabra",
+              "pictograma": "pic-bien",
+              "texto_mostrado": "bien",
+              "texto_hablado": null,
+              "categoria": "emociones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 3,
+              "tipo": "palabra",
+              "pictograma": "pic-cansado",
+              "texto_mostrado": "cansado",
+              "texto_hablado": null,
+              "categoria": "emociones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 4,
+              "tipo": "palabra",
+              "pictograma": "pic-enojado",
+              "texto_mostrado": "enojado",
+              "texto_hablado": null,
+              "categoria": "emociones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 5,
+              "tipo": "palabra",
+              "pictograma": "pic-feliz",
+              "texto_mostrado": "feliz",
+              "texto_hablado": null,
+              "categoria": "emociones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 6,
+              "tipo": "palabra",
+              "pictograma": "pic-triste",
+              "texto_mostrado": "triste",
+              "texto_hablado": null,
+              "categoria": "emociones",
+              "es_nucleo": false
+            }
+          ]
+        }
+      },
+      {
+        "orden": 11,
+        "tipo": "carpeta",
+        "pictograma": "pic-mama",
+        "texto_mostrado": "Personas",
+        "texto_hablado": null,
+        "categoria": "personas",
+        "es_nucleo": false,
+        "carpeta": {
+          "nombre": "Personas",
+          "volver_al_elegir": true,
+          "celdas": [
+            {
+              "orden": 1,
+              "tipo": "palabra",
+              "pictograma": "pic-amigo",
+              "texto_mostrado": "amigo",
+              "texto_hablado": null,
+              "categoria": "personas",
+              "es_nucleo": false
+            },
+            {
+              "orden": 2,
+              "tipo": "palabra",
+              "pictograma": "pic-mama",
+              "texto_mostrado": "mamá",
+              "texto_hablado": null,
+              "categoria": "personas",
+              "es_nucleo": false
+            },
+            {
+              "orden": 3,
+              "tipo": "palabra",
+              "pictograma": "pic-nina",
+              "texto_mostrado": "niña",
+              "texto_hablado": null,
+              "categoria": "personas",
+              "es_nucleo": false
+            },
+            {
+              "orden": 4,
+              "tipo": "palabra",
+              "pictograma": "pic-nino",
+              "texto_mostrado": "niño",
+              "texto_hablado": null,
+              "categoria": "personas",
+              "es_nucleo": false
+            },
+            {
+              "orden": 5,
+              "tipo": "palabra",
+              "pictograma": "pic-papa",
+              "texto_mostrado": "papá",
+              "texto_hablado": null,
+              "categoria": "personas",
+              "es_nucleo": false
+            },
+            {
+              "orden": 6,
+              "tipo": "palabra",
+              "pictograma": "pic-profesor",
+              "texto_mostrado": "profesor",
+              "texto_hablado": null,
+              "categoria": "personas",
+              "es_nucleo": false
+            }
+          ]
+        }
+      },
+      {
+        "orden": 12,
+        "tipo": "carpeta",
+        "pictograma": "pic-jugar",
+        "texto_mostrado": "Acciones",
+        "texto_hablado": null,
+        "categoria": "acciones",
+        "es_nucleo": false,
+        "carpeta": {
+          "nombre": "Acciones",
+          "volver_al_elegir": true,
+          "celdas": [
+            {
+              "orden": 1,
+              "tipo": "palabra",
+              "pictograma": "pic-abrazar",
+              "texto_mostrado": "abrazo",
+              "texto_hablado": null,
+              "categoria": "acciones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 2,
+              "tipo": "palabra",
+              "pictograma": "pic-ama",
+              "texto_mostrado": "ama",
+              "texto_hablado": null,
+              "categoria": "acciones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 3,
+              "tipo": "palabra",
+              "pictograma": "pic-escuchar",
+              "texto_mostrado": "escuchar",
+              "texto_hablado": null,
+              "categoria": "acciones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 4,
+              "tipo": "palabra",
+              "pictograma": "pic-ir",
+              "texto_mostrado": "ir",
+              "texto_hablado": null,
+              "categoria": "acciones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 5,
+              "tipo": "palabra",
+              "pictograma": "pic-jugar",
+              "texto_mostrado": "jugar",
+              "texto_hablado": null,
+              "categoria": "acciones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 6,
+              "tipo": "palabra",
+              "pictograma": "pic-parar",
+              "texto_mostrado": "parar",
+              "texto_hablado": null,
+              "categoria": "acciones",
+              "es_nucleo": false
+            },
+            {
+              "orden": 7,
+              "tipo": "palabra",
+              "pictograma": "pic-ver",
+              "texto_mostrado": "ver",
+              "texto_hablado": null,
+              "categoria": "acciones",
+              "es_nucleo": false
+            }
+          ]
+        }
+      },
+      {
+        "orden": 13,
+        "tipo": "carpeta",
+        "pictograma": "pic-libro",
+        "texto_mostrado": "Objetos",
+        "texto_hablado": null,
+        "categoria": "objetos",
+        "es_nucleo": false,
+        "carpeta": {
+          "nombre": "Objetos",
+          "volver_al_elegir": true,
+          "celdas": [
+            {
+              "orden": 1,
+              "tipo": "palabra",
+              "pictograma": "pic-auto",
+              "texto_mostrado": "auto",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            },
+            {
+              "orden": 2,
+              "tipo": "palabra",
+              "pictograma": "pic-azul",
+              "texto_mostrado": "azul",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            },
+            {
+              "orden": 3,
+              "tipo": "palabra",
+              "pictograma": "pic-colegio",
+              "texto_mostrado": "colegio",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            },
+            {
+              "orden": 4,
+              "tipo": "palabra",
+              "pictograma": "pic-lapiz",
+              "texto_mostrado": "lápiz",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            },
+            {
+              "orden": 5,
+              "tipo": "palabra",
+              "pictograma": "pic-libro",
+              "texto_mostrado": "libro",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            },
+            {
+              "orden": 6,
+              "tipo": "palabra",
+              "pictograma": "pic-mesa",
+              "texto_mostrado": "mesa",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            },
+            {
+              "orden": 7,
+              "tipo": "palabra",
+              "pictograma": "pic-mochila",
+              "texto_mostrado": "mochila",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            },
+            {
+              "orden": 8,
+              "tipo": "palabra",
+              "pictograma": "pic-silla",
+              "texto_mostrado": "silla",
+              "texto_hablado": null,
+              "categoria": "objetos",
+              "es_nucleo": false
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

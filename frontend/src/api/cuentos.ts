@@ -19,6 +19,6 @@ export const eliminarCuento = (id: string) =>
 export const useCuentos = () => useLiveQuery(() => listarCuentos(), []);
 export const useCuentosDeNivel = (nivelId: string) =>
   useLiveQuery(async () => (await listarCuentosPorNivel(nivelId)).sort((a, b) => (a.orden ?? 100) - (b.orden ?? 100)), [nivelId]);
-/** Sin id devuelve el primer cuento (útil para vistas de demostración). */
+/** Sin id devuelve el primer cuento (útil para vistas de demostración). `undefined` = cargando; `null` = la consulta terminó y no existe. */
 export const useCuento = (id?: string | null) =>
-  useLiveQuery(async () => (id ? obtenerCuento(id) : obtenerPrimerCuento()), [id]);
+  useLiveQuery(async () => (id ? obtenerCuento(id) : obtenerPrimerCuento()).then((c) => c ?? null), [id]);

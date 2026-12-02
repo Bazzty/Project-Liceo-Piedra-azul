@@ -5,9 +5,9 @@ import { ROUTES } from '@/app/routes';
 import { ApoyosEnInforme } from '@/features/docente/components/ApoyosAlumno';
 import { GraficoEvolucion } from '@/features/docente/components/GraficoEvolucion';
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
+import { Cargando, ErrorDeCarga } from '@/features/docente/components/estadoDeCarga';
 import { useFichaAlumno } from '@/features/docente/components/useFichaAlumno';
 import { UMBRALES } from '@/features/docente/components/umbrales';
-import { DATOS_DEMO } from '@/shared/config/demo';
 import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import { Button } from '@/shared/ui';
 
@@ -29,10 +29,11 @@ const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode }> = ({ etiqueta
 export const InformeAlumno: React.FC<{ alumnoId: string }> = ({ alumnoId }) => {
   const nombreCurso = useEtiquetaCurso();
   const navigate = useNavigate();
-  const ficha = useFichaAlumno(alumnoId);
+  const { ficha, error, reintentar } = useFichaAlumno(alumnoId);
   const [conObservaciones, setConObservaciones] = useState(false);
 
-  if (!ficha) return <p className="text-secondary font-semibold">Cargando informe…</p>;
+  if (error) return <ErrorDeCarga mensaje={error} onReintentar={reintentar} />;
+  if (!ficha) return <Cargando>Cargando informe…</Cargando>;
   const { alumno } = ficha;
   const hoy = new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
   const diasActivos = ficha.actividadPorDia.filter((d) => d.valor > 0).length;
@@ -87,7 +88,6 @@ export const InformeAlumno: React.FC<{ alumnoId: string }> = ({ alumnoId }) => {
           <div className="text-right text-sm text-secondary">
             <p>{hoy}</p>
             <p>Leer para Todos</p>
-            {DATOS_DEMO && <p className="font-semibold">Datos de demostración</p>}
           </div>
         </header>
 

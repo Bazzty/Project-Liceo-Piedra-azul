@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderPlus, Play, Plus } from 'lucide-react';
-import { guardarCategorias, guardarTableros, useAlumnos, useCategorias, usePictogramas, useTodosLosTableros } from '@/api';
+import { guardarCategorias, useAlumnos, useCategorias } from '@/api';
+import { aPictograma, usePictogramasDelServidor } from '@/api/docenteServidor';
 import { generarAudio } from '@/api/servidor';
+import { Cargando, ErrorDeCarga } from '@/features/docente/components/estadoDeCarga';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { necesitaAudio, textoHablado } from '@/features/tablero/audioDeCeldas';
 import { franjaDeColor } from '@/features/tablero/coloresTablero';
@@ -15,28 +17,16 @@ import {
   nuevaCeldaPalabra,
   pasarCelda,
   quitarCelda,
-  renombrarTablero,
   tablerosDelConjunto,
   type Conjunto,
 } from '@/features/tablero/edicionTablero';
 import { BarraDeTableros } from '@/features/tablero/editor/BarraDeTableros';
 import { CeldaEditable } from '@/features/tablero/editor/CeldaEditable';
-import { DialogoAsignar } from '@/features/tablero/editor/DialogoAsignar';
 import { DialogoCategorias } from '@/features/tablero/editor/DialogoCategorias';
 import { DialogoCelda, type DatosDeCelda } from '@/features/tablero/editor/DialogoCelda';
-import { DialogoPlantilla } from '@/features/tablero/editor/DialogoPlantilla';
-import {
-  asignarPlantillaAVarios,
-  crearPlantilla,
-  eliminarPlantilla,
-  guardarCambio,
-  restablecerAlumno,
-  restablecerPlantillaGeneral,
-  type Destino,
-} from '@/features/tablero/gestionTableros';
-import { CATEGORIAS_INICIALES, construirPlantillaGeneral, esDelCatalogoBase, ID_PLANTILLA_GENERAL } from '@/features/tablero/plantillaGeneral';
-import { useConjuntoEditable } from '@/features/tablero/useConjuntoEditable';
+import { useTableroEditable, type Destino } from '@/features/tablero/editor/useTableroEditable';
 import { Creditos } from '@/shared/components/Creditos';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTableroStore } from '@/shared/store/useTableroStore';
 import { Button } from '@/shared/ui';
 import type { CategoriaTablero, CeldaTablero } from '@/types';
@@ -45,9 +35,6 @@ type Dialogo =
   | { tipo: 'palabra-nueva'; tableroId: string; nucleo: boolean }
   | { tipo: 'carpeta-nueva' }
   | { tipo: 'editar'; tableroId: string; celdaId: string }
-  | { tipo: 'plantilla-nueva'; origenFijo?: { id: string; nombre: string } }
-  | { tipo: 'plantilla-renombrar' }
-  | { tipo: 'asignar' }
   | { tipo: 'categorias' };
 
 interface Arrastre {
@@ -57,7 +44,7 @@ interface Arrastre {
 
 const desdeClave = (clave: string): Destino => {
   const [tipo, ...resto] = clave.split(':');
-  return tipo === 'alumno' ? { tipo: 'alumno', alumnoId: resto.join(':') } : { tipo: 'plantilla', id: resto.join(':') };
+  return tipo === 'alumno' ? { tipo: 'alumno', alumnoId: resto.join(':') } : { tipo: 'plantilla' };
 };
 
 const BOTON_AGREGAR =
@@ -65,21 +52,27 @@ const BOTON_AGREGAR =
 
 /**
  * Editor del tablero de comunicación. Se ve como lo ve el niño (palabras siempre a la vista, grilla y carpetas al
- * costado) y cada cambio se guarda al instante, con «Deshacer». Un niño sin tablero propio recibe su copia de la
- * plantilla general en su primer cambio.
+ * costado) y cada cambio se guarda al instante en el servidor, con «Deshacer». Un niño sin tablero propio recibe su
+ * copia de la plantilla en su primer cambio. La plantilla solo la edita administración.
  */
 export const EditorTablero: React.FC = () => {
   const alumnos = useAlumnos();
   const categorias = useCategorias();
-  const pictogramas = usePictogramas();
-  const todos = useTodosLosTableros();
+  const delServidor = usePictogramasDelServidor();
+  const pictogramas = useMemo(() => delServidor.data?.map(aPictograma), [delServidor.data]);
+  const esAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const abrirTablero = useTableroStore((s) => s.abrir);
 
-  const [destino, setDestino] = useState<Destino>({ tipo: 'plantilla', id: ID_PLANTILLA_GENERAL });
-  const editable = useConjuntoEditable(destino);
+  const [elegido, setElegido] = useState<Destino | null>(null);
+  // Administración parte por la plantilla; una docente, por el primer niño del curso.
+  const primero = alumnos?.find((a) => a.id)?.id;
+  const destino: Destino | null = elegido ?? (esAdmin ? { tipo: 'plantilla' } : primero ? { tipo: 'alumno', alumnoId: primero } : null);
+  const { editable, cargando, error: errorDeCarga, reintentar, fijar, guardar, restablecer: restablecerEnServidor } = useTableroEditable(destino);
   const [tableroId, setTableroId] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [aviso, setAviso] = useState('');
+  /** Cuando el servidor no pudo guardar: se dice en claro y el cambio se deshace en pantalla. */
+  const [errorAlGuardar, setErrorAlGuardar] = useState('');
   /** Aparte del aviso de lo que se guardó: el audio se genera en segundo plano y puede tardar o fallar. */
   const [avisoAudio, setAvisoAudio] = useState('');
   const [generando, setGenerando] = useState(false);
@@ -94,50 +87,85 @@ export const EditorTablero: React.FC = () => {
     copiaGuardada.current = editable?.copiaPropia ?? false;
   }, [editable]);
 
-  const alumno = destino.tipo === 'alumno' ? alumnos?.find((a) => a.id === destino.alumnoId) : undefined;
+  const alumno = destino?.tipo === 'alumno' ? alumnos?.find((a) => a.id === destino.alumnoId) : undefined;
   const nombreAlumno = alumno ? `${alumno.nombre} ${alumno.apellido}`.trim() : '';
+  const alumnoId = destino?.tipo === 'alumno' ? destino.alumnoId : undefined;
 
   const cambiarDestino = (clave: string) => {
-    setDestino(desdeClave(clave));
+    setElegido(desdeClave(clave));
     setTableroId(null);
     setDeshacer(null);
     setAviso('');
+    setErrorAlGuardar('');
   };
 
-  /** Aplica un cambio: lo guarda al instante y deja a mano «Deshacer». */
+  /** Guarda en el servidor lo que se dejó en pantalla; si no se puede, dice por qué. Devuelve si salió bien. */
+  const persistir = async (conjunto: Conjunto): Promise<boolean> => {
+    try {
+      await guardar(conjunto);
+      setErrorAlGuardar('');
+      if (alumnoId !== undefined) copiaGuardada.current = true;
+      return true;
+    } catch (error) {
+      setErrorAlGuardar(error instanceof Error ? error.message : 'No se pudo guardar el tablero.');
+      return false;
+    }
+  };
+
+  /** Aplica un cambio: lo muestra y lo guarda al instante, y deja a mano «Deshacer». */
   const aplicar = async (descripcion: string, cambiar: (c: Conjunto) => Conjunto) => {
     const antes = ultimo.current;
     if (!antes) return;
     const despues = cambiar(antes);
     if (despues === antes) return;
-    ultimo.current = despues;
-    // Un niño que todavía usaba la plantilla general (copia virtual) no tenía nada guardado: este cambio crea su copia
-    const alumnoId = destino.tipo === 'alumno' ? destino.alumnoId : undefined;
+    // Un niño que todavía usaba la plantilla (copia virtual) no tenía nada guardado: este cambio crea su tablero propio
     const eraVirtual = alumnoId !== undefined && !copiaGuardada.current;
-    await guardarCambio(antes, despues);
-    if (alumnoId !== undefined) copiaGuardada.current = true;
+    ultimo.current = despues;
+    fijar(despues, alumnoId !== undefined ? true : undefined);
+    if (!(await persistir(despues))) {
+      // El servidor no lo aceptó: la pantalla vuelve a lo que sí está guardado
+      ultimo.current = antes;
+      fijar(antes, alumnoId !== undefined ? !eraVirtual : undefined);
+      setAviso('');
+      return;
+    }
     setDeshacer(() => async () => {
-      // Deshacer ese primer cambio es volver a no tener copia, no guardar una copia idéntica a la general:
+      // Deshacer ese primer cambio es volver a no tener copia, no guardar una copia idéntica a la plantilla:
       // así el niño sigue recibiendo las mejoras de la plantilla.
       if (eraVirtual && alumnoId !== undefined) {
-        await restablecerAlumno(alumnoId);
+        try {
+          await restablecerEnServidor();
+        } catch (error) {
+          setErrorAlGuardar(error instanceof Error ? error.message : 'No se pudo deshacer el cambio.');
+          return;
+        }
         copiaGuardada.current = false;
-      } else {
-        await guardarCambio(despues, antes);
+      } else if (!(await persistir(antes))) {
+        return;
       }
       ultimo.current = antes;
+      fijar(antes, eraVirtual ? false : undefined);
       setAviso('Cambio deshecho.');
       setDeshacer(null);
     });
     setAviso(`${descripcion}. Guardado.`);
   };
 
+  /** El niño deja su tablero propio y vuelve a la plantilla. */
   const restablecer = async () => {
-    if (destino.tipo !== 'alumno' || !editable?.copiaPropia) return;
+    if (alumnoId === undefined || !editable?.copiaPropia) return;
     const antes = editable.conjunto;
-    await restablecerAlumno(destino.alumnoId);
+    try {
+      await restablecerEnServidor();
+    } catch (error) {
+      setErrorAlGuardar(error instanceof Error ? error.message : 'No se pudo volver a la plantilla.');
+      return;
+    }
+    setErrorAlGuardar('');
     setDeshacer(() => async () => {
-      await guardarTableros(tablerosDelConjunto(antes));
+      if (!(await persistir(antes))) return;
+      ultimo.current = antes;
+      fijar(antes, true);
       setAviso('Tablero propio recuperado.');
       setDeshacer(null);
     });
@@ -145,13 +173,7 @@ export const EditorTablero: React.FC = () => {
     setAviso(`El tablero de ${nombreAlumno} volvió a la plantilla general.`);
   };
 
-  /** Las plantillas: la general primero y luego las de la docente por nombre. */
-  const plantillas = useMemo(
-    () => (todos ?? []).filter((t) => t.esPlantilla && t.principal).sort((a, b) => Number(b.id === ID_PLANTILLA_GENERAL) - Number(a.id === ID_PLANTILLA_GENERAL) || a.nombre.localeCompare(b.nombre, 'es')),
-    [todos],
-  );
-  const conTablero = useMemo(() => new Set((todos ?? []).flatMap((t) => (t.alumnoId && t.principal ? [t.alumnoId] : []))), [todos]);
-  const uso = useMemo(() => usoDeCategorias(todos ?? []), [todos]);
+  const uso = useMemo(() => usoDeCategorias(editable ? tablerosDelConjunto(editable.conjunto) : []), [editable]);
 
   const colores = useMemo(() => new Map((categorias ?? []).map((c) => [c.id, c.color])), [categorias]);
   const franja = (celda: CeldaTablero) => franjaDeColor(colores.get(celda.categoriaId) ?? 'aprender');
@@ -164,7 +186,8 @@ export const EditorTablero: React.FC = () => {
     if (!antes || !celda || textoHablado(celda) !== texto) return;
     const despues = actualizarCelda(antes, tableroId, celdaId, { audioUrl: url, audioTexto: texto });
     ultimo.current = despues;
-    await guardarCambio(antes, despues);
+    fijar(despues, alumnoId !== undefined ? true : undefined);
+    await persistir(despues);
   };
 
   /**
@@ -200,74 +223,31 @@ export const EditorTablero: React.FC = () => {
     setGenerando(false);
   };
 
-  /** Crea una plantilla copiando otra y pasa a editarla. Se puede deshacer: la elimina y vuelve a donde estaba. */
-  const crearNueva = async ({ nombre, origenId }: { nombre: string; origenId: string }) => {
-    setDialogo(null);
-    const id = await crearPlantilla(nombre, origenId);
-    if (!id) return;
-    const anterior = destino;
-    setDestino({ tipo: 'plantilla', id });
-    setTableroId(null);
-    setDeshacer(() => async () => {
-      await eliminarPlantilla(id);
-      setDestino(anterior);
-      setAviso('Plantilla eliminada.');
-      setDeshacer(null);
-    });
-    setAviso(`Plantilla «${nombre}» creada.`);
-  };
-
-  const eliminarEsta = async () => {
-    if (destino.tipo !== 'plantilla' || destino.id === ID_PLANTILLA_GENERAL || !editable) return;
-    const antes = editable.conjunto;
-    const id = destino.id;
-    await eliminarPlantilla(id);
-    setDestino({ tipo: 'plantilla', id: ID_PLANTILLA_GENERAL });
-    setTableroId(null);
-    setDeshacer(() => async () => {
-      await guardarTableros(tablerosDelConjunto(antes));
-      setDestino({ tipo: 'plantilla', id });
-      setAviso(`Plantilla «${antes.principal.nombre}» recuperada.`);
-      setDeshacer(null);
-    });
-    setAviso(`Plantilla «${antes.principal.nombre}» eliminada. Los niños que la recibieron conservan su copia.`);
-  };
-
-  const asignar = async (plantillaId: string, alumnoIds: string[]) => {
-    setDialogo(null);
-    const deshacerAsignacion = await asignarPlantillaAVarios(alumnoIds, plantillaId);
-    const nombre = plantillas.find((p) => p.id === plantillaId)?.nombre ?? '';
-    setDeshacer(() => async () => {
-      await deshacerAsignacion();
-      setAviso('Asignación deshecha.');
-      setDeshacer(null);
-    });
-    setAviso(`Plantilla «${nombre}» asignada a ${alumnoIds.length} ${alumnoIds.length === 1 ? 'niño' : 'niños'}.`);
-  };
-
-  /** Deja la plantilla general como vino. Sus dibujos agregados por la docente quedan guardados pero fuera del tablero. */
-  const restablecerFabrica = async () => {
-    if (!editable || !pictogramas || !categorias) return;
-    const antes = editable.conjunto;
-    // Si borró alguna categoría de fábrica, vuelve: la plantilla la necesita
-    const faltan = CATEGORIAS_INICIALES.filter((c) => !categorias.some((x) => x.id === c.id));
-    if (faltan.length > 0) await guardarCategorias(faltan.map((c, i) => ({ ...c, orden: categorias.length + i + 1 })));
-    await restablecerPlantillaGeneral(construirPlantillaGeneral(pictogramas.filter(esDelCatalogoBase)));
-    setTableroId(null);
-    setDeshacer(() => async () => {
-      await restablecerPlantillaGeneral(tablerosDelConjunto(antes));
-      setAviso('Plantilla general recuperada.');
-      setDeshacer(null);
-    });
-    setAviso('La plantilla general volvió a como la trae la app.');
-  };
-
   const cambiarCategorias = (nuevas: CategoriaTablero[]) =>
     void guardarCategorias(nuevas, (categorias ?? []).filter((c) => !nuevas.some((n) => n.id === c.id)).map((c) => c.id));
 
-  if (!editable || !categorias || !pictogramas || !todos) {
-    return <p role="status" className="text-secondary">Cargando el tablero…</p>;
+  if (alumnos && !destino) {
+    return (
+      <p className="rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
+        Aún no hay estudiantes en el curso: agrégalos en Estudiantes para editar su tablero de comunicación.
+      </p>
+    );
   }
+  if (errorDeCarga) {
+    return (
+      <ErrorDeCarga
+        mensaje={errorDeCarga}
+        onReintentar={() => {
+          reintentar();
+          if (delServidor.error) void delServidor.refetch();
+        }}
+      />
+    );
+  }
+  if (delServidor.error) {
+    return <ErrorDeCarga mensaje={delServidor.error.message || 'No se pudieron cargar los pictogramas.'} onReintentar={() => void delServidor.refetch()} />;
+  }
+  if (!destino || cargando || !editable || !categorias || !pictogramas) return <Cargando>Cargando el tablero…</Cargando>;
 
   const { conjunto, copiaPropia } = editable;
   const actual = (tableroId ? conjunto.carpetas.find((t) => t.id === tableroId) : undefined) ?? conjunto.principal;
@@ -366,18 +346,12 @@ export const EditorTablero: React.FC = () => {
 
       <BarraDeTableros
         destino={destino}
-        plantillas={plantillas}
+        puedeEditarPlantilla={esAdmin}
         alumnos={alumnos ?? []}
         nombreAlumno={nombreAlumno}
         copiaPropia={copiaPropia}
         hayDeshacer={Boolean(deshacer)}
         alCambiarDestino={cambiarDestino}
-        alNuevaPlantilla={() => setDialogo({ tipo: 'plantilla-nueva' })}
-        alRenombrar={() => setDialogo({ tipo: 'plantilla-renombrar' })}
-        alAsignar={() => setDialogo({ tipo: 'asignar' })}
-        alEliminar={() => void eliminarEsta()}
-        alRestablecerFabrica={() => void restablecerFabrica()}
-        alGuardarComoPlantilla={() => setDialogo({ tipo: 'plantilla-nueva', origenFijo: { id: conjunto.principal.id, nombre: `el tablero de ${nombreAlumno}` } })}
         alRestablecerNino={() => void restablecer()}
         alCategorias={() => setDialogo({ tipo: 'categorias' })}
         alDeshacer={() => void deshacer?.()}
@@ -393,6 +367,8 @@ export const EditorTablero: React.FC = () => {
       <p role="status" aria-live="polite" className={`text-sm ${avisoAudio ? 'text-secondary' : 'sr-only'}`}>
         {avisoAudio}
       </p>
+
+      {errorAlGuardar && <ErrorDeCarga mensaje={errorAlGuardar} />}
 
       <Hoja aria-label="Vista del tablero" className="flex flex-col gap-4">
         <section aria-label="Palabras siempre a la vista">
@@ -442,39 +418,6 @@ export const EditorTablero: React.FC = () => {
 
       <Creditos className="text-xs text-secondary" />
 
-      {dialogo?.tipo === 'plantilla-nueva' && (
-        <DialogoPlantilla
-          modo="nueva"
-          plantillas={plantillas}
-          origenInicial={dialogo.origenFijo?.id ?? (destino.tipo === 'plantilla' ? destino.id : ID_PLANTILLA_GENERAL)}
-          origenFijo={dialogo.origenFijo?.nombre}
-          alGuardar={(datos) => void crearNueva(datos)}
-          alCerrar={() => setDialogo(null)}
-        />
-      )}
-      {dialogo?.tipo === 'plantilla-renombrar' && (
-        <DialogoPlantilla
-          modo="renombrar"
-          nombreInicial={conjunto.principal.nombre}
-          plantillas={plantillas}
-          alGuardar={({ nombre }) => {
-            setDialogo(null);
-            void aplicar(`Plantilla renombrada a «${nombre}»`, (c) => renombrarTablero(c, c.principal.id, nombre));
-          }}
-          alCerrar={() => setDialogo(null)}
-        />
-      )}
-      {dialogo?.tipo === 'asignar' && (
-        <DialogoAsignar
-          plantillas={plantillas}
-          alumnos={alumnos ?? []}
-          conTablero={conTablero}
-          plantillaInicial={destino.tipo === 'plantilla' ? destino.id : ID_PLANTILLA_GENERAL}
-          alumnosIniciales={destino.tipo === 'alumno' ? [destino.alumnoId] : []}
-          alAsignar={(plantillaId, ids) => void asignar(plantillaId, ids)}
-          alCerrar={() => setDialogo(null)}
-        />
-      )}
       {dialogo?.tipo === 'categorias' && <DialogoCategorias categorias={categorias} uso={uso} alCambiar={cambiarCategorias} alCerrar={() => setDialogo(null)} />}
 
       {dialogo && (dialogo.tipo === 'palabra-nueva' || dialogo.tipo === 'carpeta-nueva' || dialogo.tipo === 'editar') && (

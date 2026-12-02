@@ -1,5 +1,17 @@
 import type { Registro } from '@/types';
-import type { Asignacion } from '@/features/tareas/useAsignacionesStore';
+
+/** Tarea que la docente deja a un niño o al curso: un cuento. Las tareas viven en el servidor; esta es su forma en pantalla. */
+export interface Asignacion {
+  id: string;
+  cuentoId: string;
+  /** Ids de los niños, o 'todos' para todo el curso. */
+  alumnos: string[] | 'todos';
+  /** ISO de cuando se asignó: solo cuenta lo que el niño haga desde ese momento. */
+  creada: string;
+  /** Fecha límite (AAAA-MM-DD), opcional. */
+  limite?: string;
+  nota?: string;
+}
 
 export type EstadoTarea = 'hecha' | 'pendiente' | 'vencida';
 

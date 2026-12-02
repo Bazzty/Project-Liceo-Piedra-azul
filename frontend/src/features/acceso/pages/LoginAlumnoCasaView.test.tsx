@@ -1,20 +1,16 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginAlumnoCasaView } from '@/features/acceso/pages/LoginAlumnoCasaView';
-import { useTarjetasStore } from '@/features/acceso/useTarjetasStore';
 
-vi.mock('@/shared/hooks/useHablar', () => ({ useHablar: () => vi.fn() }));
-vi.mock('@/api', () => ({
-  obtenerAlumno: vi.fn(async (id: string) => ({
-    id,
-    nombre: 'Sofía',
-    apellido: '',
-    temaId: 'suave',
-    fechaCreacion: '',
-  })),
-}));
+const hablar = vi.fn();
+vi.mock('@/shared/hooks/useHablar', () => ({ useHablar: () => hablar }));
+vi.mock('@/features/acceso/sesionAlumno', () => ({ entrarComoAlumno: vi.fn(async () => {}) }));
+
+const fetchFalso = vi.fn();
+const json = (estado: number, cuerpo: unknown = {}) =>
+  Promise.resolve(new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } }));
 
 const renderVista = () =>
   render(
@@ -31,49 +27,78 @@ const tocar = async (codigo: string) => {
 describe('LoginAlumnoCasaView', () => {
   beforeEach(() => {
     localStorage.clear();
-    // Sin DATOS_DEMO el store parte vacío: el test crea su propia tarjeta
-    useTarjetasStore.setState({ tarjetas: [{ codigo: '13579', alumnoId: 'alumno-prueba' }] });
+    hablar.mockClear();
+    fetchFalso.mockReset();
+    vi.stubGlobal('fetch', fetchFalso);
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
-  it('un código correcto saluda al niño', async () => {
+  it('un código que acepta el servidor saluda al niño y manda el código', async () => {
+    fetchFalso.mockReturnValue(
+      json(200, { token: 't', ingreso_id: 'i', estudiante: { id: 'e1', nombre: 'Sofía', inicial_apellido: null, curso_id: null, tema_visual: 'suave', personaje: null } }),
+    );
     renderVista();
     await tocar('13579');
     expect(await screen.findByText('¡Hola, Sofía!')).toBeInTheDocument();
+    expect(JSON.parse(fetchFalso.mock.calls[0][1].body)).toEqual({ codigo: '13579' });
   });
 
-  it('sin modo demo no ofrece tarjetas de ejemplo ni el aviso de datos ficticios', () => {
+  it('no ofrece tarjetas de ejemplo ni aviso de datos ficticios', () => {
     renderVista();
     expect(screen.queryByText(/Probar con una tarjeta de ejemplo/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Datos ficticios/)).not.toBeInTheDocument();
   });
 
-  it('un código incorrecto muestra el mensaje para intentar otra vez', async () => {
+  it('422: dice con voz y dibujo que ese número no está, y borra lo escrito', async () => {
+    fetchFalso.mockReturnValue(json(422, { message: 'x' }));
     renderVista();
     await tocar('11111');
     expect(await screen.findByText('Ese número no está. Intentemos otra vez.')).toBeInTheDocument();
+    expect(screen.getByAltText('Una mano que dice no')).toBeInTheDocument();
+    expect(hablar).toHaveBeenCalledWith('Ese número no está. Intentemos otra vez.', 'intentemos');
   });
 
-  it('tras 5 errores hace una pausa y sigue en pausa al volver a montar la vista', async () => {
-    const { unmount } = renderVista();
-    for (let i = 0; i < 5; i++) await tocar('11111');
-    expect(await screen.findByText(/Podrás intentar de nuevo en/)).toBeInTheDocument();
-
-    unmount();
-    renderVista();
-    expect(screen.getByText(/Podrás intentar de nuevo en/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '1' })).toBeDisabled();
-  });
-
-  it('cuando termina la pausa se puede intentar de nuevo', async () => {
+  it('423: hace una pausa con cuenta regresiva de los segundos del servidor y vuelve a dejar escribir', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchFalso.mockReturnValue(json(423, { segundos: 30 }));
     renderVista();
-    for (let i = 0; i < 5; i++) await tocar('11111');
-    expect(await screen.findByText(/Podrás intentar de nuevo en/)).toBeInTheDocument();
+    await tocar('11111');
+    const aviso = await screen.findByRole('alert');
+    expect(within(aviso).getByText('Descansemos un momento.')).toBeInTheDocument();
+    expect(within(aviso).getByAltText('Un niño que descansa')).toBeInTheDocument();
+    expect(hablar).toHaveBeenCalledWith('Descansemos un momento.', 'descansemos');
+    expect(within(aviso).getByText(/^(29|30)$/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1' })).toBeDisabled();
 
     await act(async () => {
       vi.advanceTimersByTime(31_000);
     });
-    expect(screen.queryByText(/Podrás intentar de nuevo en/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('alert')).queryByText('Descansemos un momento.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1' })).toBeEnabled();
+  });
+
+  it('429: pide esperar un momento, con voz', async () => {
+    fetchFalso.mockReturnValue(json(429, {}));
+    renderVista();
+    await tocar('11111');
+    expect(await screen.findByText('Muchos intentos. Esperemos un momento.')).toBeInTheDocument();
+    expect(hablar).toHaveBeenCalledWith('Muchos intentos. Esperemos un momento.', undefined);
+  });
+
+  it.each([
+    ['503 (el servidor no tiene la clave)', () => json(503, { message: 'x' })],
+    ['500', () => json(500, {})],
+    ['la red caída', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('sin conexión con el servidor (%s): avisa con voz y deja volver a intentar con lo escrito', async (_n, respuesta) => {
+    fetchFalso.mockImplementation(respuesta);
+    renderVista();
+    await tocar('13579');
+    expect(await screen.findByText('No hay internet. Pide ayuda a tu profe.')).toBeInTheDocument();
+    expect(hablar).toHaveBeenCalledWith('No hay internet. Pide ayuda a tu profe.', undefined);
+    // El código sigue puesto: basta tocar la palomita otra vez
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
   });
 });

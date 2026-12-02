@@ -16,6 +16,12 @@ abstract class EsquemaTestCase extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        quitarContenidoDeLaApp();
+    }
+
     /** Comprueba que la base rechaza la operación y que lo hace por la regla esperada. */
     protected function assertRechaza(string $regla, callable $operacion): void
     {
