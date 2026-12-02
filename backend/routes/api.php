@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\CurriculoController;
 use App\Http\Controllers\Api\V1\CursoController;
 use App\Http\Controllers\Api\V1\EstudianteController;
 use App\Http\Controllers\Api\V1\SesionAulaController;
+use App\Http\Controllers\Api\V1\TemaController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -62,6 +63,7 @@ Route::prefix('v1')->group(function () {
                 Route::delete('/fechas/{fecha}', [CursoController::class, 'borrarFecha']);
             });
         });
+        Route::get('/temas', [TemaController::class, 'index'])->middleware(['personal', 'throttle:cuentos']);
         Route::middleware(['rol:admin,docente', 'throttle:cuentos'])->group(function () {
             Route::get('/cuentos', [CuentoGestionController::class, 'index']);
             Route::post('/cuentos', [CuentoGestionController::class, 'store']);

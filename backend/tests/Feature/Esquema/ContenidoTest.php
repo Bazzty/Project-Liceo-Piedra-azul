@@ -32,9 +32,9 @@ class ContenidoTest extends EsquemaTestCase
 
     public function test_temas_sin_duplicados_aunque_cambien_mayusculas(): void
     {
-        $this->fila('temas', ['nombre' => 'Animales']);
+        $this->fila('temas', ['nombre' => 'Tema repetido']);
 
-        $this->assertRechaza('temas_nombre_unique', fn () => $this->fila('temas', ['nombre' => 'animales']));
+        $this->assertRechaza('temas_nombre_unique', fn () => $this->fila('temas', ['nombre' => 'tema repetido']));
     }
 
     public function test_un_cuento_nace_en_borrador(): void

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -49,6 +50,12 @@ class Cuento extends Model
     public function validaciones(): HasMany
     {
         return $this->hasMany(Validacion::class);
+    }
+
+    /** @return BelongsToMany<Tema, $this> */
+    public function temas(): BelongsToMany
+    {
+        return $this->belongsToMany(Tema::class, 'cuento_tema')->orderBy('temas.nombre');
     }
 
     /** @return HasOne<Validacion, $this> */

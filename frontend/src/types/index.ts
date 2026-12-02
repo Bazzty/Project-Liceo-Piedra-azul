@@ -135,11 +135,21 @@ export interface Cuento {
 	fechaCambio?: string;
 	/**
 	 * De dónde viene (no se indexa). Sin valor: cuento incluido en la app (los sembrados). 'local': actividad de palabras
-	 * que la docente crea y que sigue solo en este navegador. 'servidor': copia de un cuento guardado en el servidor.
+	 * creada antes de que las actividades pasaran al servidor; sigue solo en este navegador hasta que se sube. 'servidor': copia de un cuento guardado en el servidor.
 	 */
 	origen?: 'app' | 'servidor' | 'local';
 	/** Docente que lo creó (solo en los cuentos del servidor). */
 	autor?: { id: string; nombre: string };
+	/** 'cuento' (por defecto) o 'actividad' de palabras sueltas con pictogramas. */
+	tipo?: 'cuento' | 'actividad';
+	/** Temas con que se agrupa (hasta 3). Solo los del servidor los traen; no se indexa. */
+	temas?: Tema[];
+}
+
+/** Tema con que se agrupan cuentos y actividades (Animales, Familia…). */
+export interface Tema {
+	id: string;
+	nombre: string;
 }
 
 // 5. Registro de Progreso Individual por Alumno

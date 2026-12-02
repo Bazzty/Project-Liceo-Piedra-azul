@@ -3,10 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { CloudUpload, Pencil, Plus, Trash2 } from 'lucide-react';
 import { actualizarCuento, aprobar, borrarCuento, devolver, eliminarCuento, reabrirEdicion, useCuentos, useNiveles } from '@/api';
 import { ErrorDeServidor } from '@/api/servidor';
-import { esCuentoLocal, esCuentoPorSubir, subirCuentoLocal } from '@/api/cuentosServidor';
+import { esCuentoLocal, esCuentoPorSubir, subirCuentoLocal, tipoDe } from '@/api/cuentosServidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { CuentoForm } from '@/features/docente/components/CuentoForm';
+import { BuscadorDeCuentos } from '@/features/docente/components/BuscadorDeCuentos';
 import { EstadoCuento } from '@/features/docente/components/EstadoCuento';
+import { filtrarCuentos, hayFiltro, SIN_FILTRO, temasDe, type FiltroDeCuentos } from '@/features/docente/components/filtrarCuentos';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { NivelesPanel } from '@/features/docente/components/NivelesPanel';
 import { PictoImg } from '@/features/docente/components/widgets';
@@ -192,6 +194,8 @@ export const GestionCuentos: React.FC = () => {
   const [errorDeAccion, setErrorDeAccion] = useState('');
   const [pestana, setPestana] = useState<'cuentos' | 'niveles'>('cuentos');
   const [filtro, setFiltro] = useState<Filtro>('todos');
+  // Búsqueda, tema y tipo: se combinan con el estado
+  const [busqueda, setBusqueda] = useState<FiltroDeCuentos>(SIN_FILTRO);
   // La ficha de un estudiante puede traer palabras para practicar: se abre el formulario con ellas cargadas
   const location = useLocation();
   const navigate = useNavigate();
@@ -213,8 +217,11 @@ export const GestionCuentos: React.FC = () => {
   if (!cuentos || !niveles) return <p className="text-secondary font-semibold">Cargando cuentos…</p>;
 
   const codigoNivel = (id: string) => niveles.find((n) => n.id === id)?.codigo ?? '–';
-  const cuenta = (f: Filtro) => (f === 'todos' ? cuentos.length : cuentos.filter((c) => c.estado === f).length);
-  const visibles = cuentos
+  // Lo que cumple la búsqueda, el tema y el tipo: de ahí salen las cuentas de cada estado y la bandeja
+  const coinciden = filtrarCuentos(cuentos, busqueda);
+  const temasConocidos = temasDe(cuentos);
+  const cuenta = (f: Filtro) => (f === 'todos' ? coinciden.length : coinciden.filter((c) => c.estado === f).length);
+  const visibles = coinciden
     .filter((c) => filtro === 'todos' || c.estado === filtro)
     // Primero lo que espera revisión, luego borradores y al final lo validado (lo más reciente arriba)
     .sort(
@@ -223,7 +230,8 @@ export const GestionCuentos: React.FC = () => {
         (b.fechaCambio ?? b.fechaCreacion).localeCompare(a.fechaCambio ?? a.fechaCreacion),
     );
   // Un cuento local en revisión no se puede revisar desde otro equipo: la bandeja muestra solo los del servidor.
-  const enRevision = cuentos.filter((c) => c.estado === 'en_revision' && c.origen === 'servidor');
+  const enRevisionTodos = cuentos.filter((c) => c.estado === 'en_revision' && c.origen === 'servidor');
+  const enRevision = filtrarCuentos(enRevisionTodos, busqueda);
   const abiertoId = abierto ?? enRevision[0]?.id ?? null;
 
   const esAutora = (c: Cuento) => !!user && c.autor?.id === user.id;
@@ -361,11 +369,21 @@ export const GestionCuentos: React.FC = () => {
               ))}
             </div>
 
+            <BuscadorDeCuentos
+              idBase="gestion"
+              etiquetaBusqueda="Buscar cuentos y actividades"
+              filtro={busqueda}
+              onChange={setBusqueda}
+              conocidos={temasConocidos}
+              conTipo
+              resultados={coinciden.length}
+            />
+
             {porSubir.length > 0 && (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-statusWarn bg-statusWarn-bg px-4 py-3">
                 <p className="text-sm leading-relaxed text-statusWarn">
-                  <strong>{porSubir.length === 1 ? 'Hay 1 cuento' : `Hay ${porSubir.length} cuentos`} solo en este navegador.</strong>{' '}
-                  Súbelos al servidor para no perderlos y para que otra docente pueda revisarlos. Quedarán a tu nombre.
+                  <strong>{porSubir.length === 1 ? `Hay 1 ${porSubir.some((c) => tipoDe(c) === 'actividad') ? 'actividad' : 'cuento'}` : `Hay ${porSubir.length} ${porSubir.some((c) => tipoDe(c) === 'actividad') ? 'cuentos o actividades' : 'cuentos'}`} solo en este navegador.</strong>{' '}
+                  Súbelos al servidor para no perderlos y para que otra docente pueda revisarlos. Quedarán a tu nombre, como borrador: tú los envías a revisión.
                 </p>
                 <Button size="sm" onClick={() => void subir(porSubir)} disabled={subiendo}>
                   <CloudUpload className="w-4 h-4" aria-hidden /> {subiendo ? 'Subiendo…' : porSubir.length === 1 ? 'Subir al servidor' : `Subir los ${porSubir.length}`}
@@ -401,6 +419,11 @@ export const GestionCuentos: React.FC = () => {
                         <div className="min-w-0">
                           <p className="font-display text-lg font-semibold text-primary leading-tight">{c.titulo}</p>
                           {c.origen === 'servidor' && c.autor && <p className="text-xs text-secondary">Por {c.autor.nombre}</p>}
+                          {(tipoDe(c) === 'actividad' || (c.temas ?? []).length > 0) && (
+                            <p className="text-xs text-secondary">
+                              {[tipoDe(c) === 'actividad' ? 'Actividad' : null, ...(c.temas ?? []).map((t) => t.nombre)].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
                           {esCuentoPorSubir(c) && <p className="text-xs text-statusWarn">Solo en este navegador</p>}
                           {c.comentarioRevision && (
                             <p className="text-xs text-statusWarn">Devuelto: {c.comentarioRevision}</p>
@@ -453,7 +476,11 @@ export const GestionCuentos: React.FC = () => {
                 ))}
               </tbody>
             </table>
-            {visibles.length === 0 && <p className="py-6 text-sm text-secondary">No hay cuentos en este estado.</p>}
+            {visibles.length === 0 && (
+              <p className="py-6 text-sm text-secondary">
+                {hayFiltro(busqueda) ? 'Ningún cuento ni actividad coincide con la búsqueda.' : 'No hay cuentos en este estado.'}
+              </p>
+            )}
             <p className="mt-3 text-xs leading-relaxed text-secondary">
               El audio no se crea al guardar: se genera con el botón «Generar audio» del formulario. Las páginas sin audio se leen con la voz del navegador.
             </p>
@@ -465,7 +492,9 @@ export const GestionCuentos: React.FC = () => {
               <span className="px-2.5 py-0.5 rounded-sm bg-statusWarn text-onStatus text-xs font-bold">{enRevision.length}</span>
             </div>
             {enRevision.length === 0 ? (
-              <p className="text-sm text-secondary">No hay cuentos esperando revisión.</p>
+              <p className="text-sm text-secondary">
+                {enRevisionTodos.length > 0 ? 'Ningún cuento en revisión coincide con la búsqueda.' : 'No hay cuentos esperando revisión.'}
+              </p>
             ) : (
               enRevision.map((c) => (
                 <TarjetaRevision key={c.id} cuento={c} puedeRevisar={puedeRevisar(c)} esAutora={esAutora(c)} abierta={c.id === abiertoId} onAbrir={() => setAbierto(c.id ?? null)} />

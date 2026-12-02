@@ -35,7 +35,7 @@ class CuentoGestionController extends Controller
         $cuentos = $this->visiblesPara($request->user())
             ->select('cuentos.*')
             ->join('niveles', 'niveles.id', '=', 'cuentos.nivel_id')
-            ->with(['autor:id,nombre', 'nivel:id,codigo', 'ultimaValidacion'])
+            ->with(['autor:id,nombre', 'nivel:id,codigo', 'temas:id,nombre', 'ultimaValidacion'])
             ->orderBy('niveles.orden')
             ->orderByRaw('cuentos.orden asc nulls last')
             ->orderBy('cuentos.created_at')
@@ -51,7 +51,7 @@ class CuentoGestionController extends Controller
             ->select('cuentos.*')
             ->join('niveles', 'niveles.id', '=', 'cuentos.nivel_id')
             ->where('cuentos.estado', 'publicado')
-            ->with('nivel:id,codigo')
+            ->with(['nivel:id,codigo', 'temas:id,nombre'])
             ->orderBy('niveles.orden')
             ->orderByRaw('cuentos.orden asc nulls last')
             ->orderBy('cuentos.created_at')
@@ -66,10 +66,11 @@ class CuentoGestionController extends Controller
         $nivel = Nivel::where('codigo', $datos['nivel_codigo'])->firstOrFail();
 
         $cuento = DB::transaction(function () use ($datos, $nivel, $request) {
-            $cuento = Cuento::create(Arr::except($datos, 'nivel_codigo') + [
+            $cuento = Cuento::create(Arr::except($datos, ['nivel_codigo', 'temas']) + [
                 'nivel_id' => $nivel->id,
                 'autor_id' => $request->user()->getKey(),
             ]);
+            $cuento->temas()->sync($datos['temas'] ?? []);
             $this->registrar($request, 'cuento.crear', $cuento);
 
             return $cuento;
@@ -91,7 +92,10 @@ class CuentoGestionController extends Controller
             if (isset($datos['nivel_codigo'])) {
                 $datos['nivel_id'] = Nivel::where('codigo', $datos['nivel_codigo'])->firstOrFail()->id;
             }
-            $modelo->update(Arr::except($datos, 'nivel_codigo'));
+            $modelo->update(Arr::except($datos, ['nivel_codigo', 'temas']));
+            if (array_key_exists('temas', $datos)) {
+                $modelo->temas()->sync($datos['temas']);
+            }
             $this->registrar($request, 'cuento.editar', $modelo);
         });
 
@@ -238,7 +242,7 @@ class CuentoGestionController extends Controller
 
     private function cargar(string $id): Cuento
     {
-        return Cuento::with(['autor:id,nombre', 'nivel:id,codigo', 'ultimaValidacion'])->findOrFail($id);
+        return Cuento::with(['autor:id,nombre', 'nivel:id,codigo', 'temas:id,nombre', 'ultimaValidacion'])->findOrFail($id);
     }
 
     /** @return array<string, mixed> */
@@ -252,6 +256,8 @@ class CuentoGestionController extends Controller
         $datos = $request->validate([
             'nivel_codigo' => [$obligatorio, 'string', Rule::exists('niveles', 'codigo')],
             'tipo' => ['sometimes', Rule::in(['cuento', 'actividad'])],
+            'temas' => ['sometimes', 'array', 'max:3'],
+            'temas.*' => ['string', 'distinct', Rule::exists('temas', 'id')],
             'titulo' => [$obligatorio, 'string', 'max:120'],
             'descripcion' => ['nullable', 'string'],
             'orden' => ['nullable', 'integer', 'min:1', 'max:32767'],
@@ -277,6 +283,11 @@ class CuentoGestionController extends Controller
             'nivel_codigo.required' => 'Elige el nivel.',
             'nivel_codigo.exists' => 'El nivel elegido no existe.',
             'tipo.in' => 'El tipo debe ser cuento o actividad.',
+            'temas.array' => 'Los temas no son válidos.',
+            'temas.max' => 'Elige hasta 3 temas.',
+            'temas.*.exists' => 'Uno de los temas elegidos no existe.',
+            'temas.*.distinct' => 'No repitas un tema.',
+            'temas.*.string' => 'Los temas no son válidos.',
             'titulo.required' => 'Escribe el título.',
             'titulo.max' => 'El título no puede pasar de 120 caracteres.',
             'orden.integer' => 'El orden debe ser un número.',
@@ -345,6 +356,7 @@ class CuentoGestionController extends Controller
             'descripcion' => $c->descripcion,
             'orden' => $c->orden,
             'estado' => $c->estado,
+            'temas' => $c->temas->map(fn ($t) => ['id' => $t->id, 'nombre' => $t->nombre])->all(),
             'contenido' => $c->contenido,
         ];
         if ($privado) {

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TareaDelServidor } from '@/api/docenteServidor';
 import { ActividadesPanel } from '@/features/docente/components/ActividadesPanel';
 import { useCursoStore } from '@/features/docente/useCursoStore';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 
 const servidor = vi.hoisted(() => ({
   tareas: { data: [] as unknown[], isPending: false, error: null as Error | null, refetch: vi.fn() },
@@ -73,18 +74,89 @@ describe('ActividadesPanel con las tareas del servidor', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
-  it('no ofrece para asignar las actividades propias, que solo existen en este equipo', () => {
+  it('no ofrece para asignar lo que no está publicado en el servidor, y las actividades locales explican cómo subirlas', () => {
     servidor.cuentos = [
-      { id: 'actividad-propia-1', origen: 'local', nivelId: 'nivel-a', titulo: 'Mi actividad', estado: 'publicado', paginas: [] },
+      { id: 'actividad-propia-1', origen: 'local', tipo: 'actividad', nivelId: 'nivel-a', titulo: 'Mi actividad', estado: 'publicado', paginas: [] },
+      { id: 'srv-b', origen: 'servidor', tipo: 'actividad', nivelId: 'nivel-a', titulo: 'Borrador mío', estado: 'borrador', autor: { id: 'u-1', nombre: 'Ana' }, paginas: [] },
       { id: 'sapo', nivelId: 'nivel-a', titulo: 'El sapo', estado: 'publicado', paginas: [] },
     ];
+    useAuthStore.setState({ user: { id: 'u-1', nombre: 'Ana', email: 'ana@piedraazul.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false } });
     abrir();
 
     const opciones = within(screen.getByLabelText('Cuento y juegos')).getAllByRole('option');
     expect(opciones).toHaveLength(1);
     expect(opciones[0]).toHaveTextContent('El sapo');
-    // Sí se ven (para editarlas), con la explicación de por qué no se asignan
-    expect(screen.getByRole('region', { name: 'Mis actividades propias' })).toHaveTextContent('no se pueden asignar como tarea');
+    const propias = screen.getByRole('region', { name: 'Mis actividades propias' });
+    expect(propias).toHaveTextContent('Solo en este equipo: súbela desde «Cuentos»');
+    expect(propias).toHaveTextContent('Borrador mío');
+    expect(within(propias).getByRole('button', { name: 'Editar Borrador mío' })).toBeInTheDocument();
+    expect(within(propias).queryByRole('button', { name: 'Editar Mi actividad' })).not.toBeInTheDocument();
+  });
+
+  describe('búsqueda y temas al elegir qué asignar', () => {
+    const animales = { id: 't-animales', nombre: 'Animales' };
+    const familia = { id: 't-familia', nombre: 'Familia' };
+
+    beforeEach(() => {
+      servidor.cuentos = [
+        { id: 'gato', nivelId: 'nivel-a', titulo: 'El gato Misi', estado: 'publicado', origen: 'servidor', temas: [animales], paginas: [{ numeroPagina: 1, textoCompleto: 'Misi come', palabras: [{ texto: 'Misi' }] }] },
+        { id: 'mama', nivelId: 'nivel-a', titulo: 'Mamá y yo', estado: 'publicado', origen: 'servidor', temas: [familia], paginas: [] },
+        { id: 'granja', nivelId: 'nivel-a', titulo: 'Granja', tipo: 'actividad', estado: 'publicado', origen: 'servidor', temas: [animales], paginas: [] },
+        { id: 'suelto', nivelId: 'nivel-a', titulo: 'Sin tema aún', estado: 'publicado', origen: 'servidor', paginas: [] },
+      ];
+    });
+
+    const opciones = () => within(screen.getByLabelText('Cuento y juegos')).getAllByRole('option').map((o) => o.textContent);
+
+    it('agrupa por tema y deja los que no tienen tema al final', () => {
+      abrir();
+
+      const grupos = within(screen.getByLabelText('Cuento y juegos')).getAllByRole('group').map((g) => g.getAttribute('label'));
+      expect(grupos).toEqual(['Animales', 'Familia', 'Sin tema']);
+    });
+
+    it('busca por título, sin tildes ni mayúsculas, y asigna lo que quedó', async () => {
+      abrir();
+
+      await userEvent.type(screen.getByLabelText('Buscar cuento o actividad'), 'MAMA');
+
+      expect(opciones()).toEqual(['Mamá y yo · Nivel A']);
+      await userEvent.click(screen.getByRole('button', { name: 'Asignar tarea' }));
+      expect(servidor.crear).toHaveBeenCalledWith(expect.objectContaining({ cuento: 'mama' }));
+    });
+
+    it('busca también en el texto de las páginas', async () => {
+      abrir();
+
+      await userEvent.type(screen.getByLabelText('Buscar cuento o actividad'), 'come');
+
+      expect(opciones()).toEqual(['El gato Misi · Nivel A']);
+    });
+
+    it('filtra por tema', async () => {
+      abrir();
+
+      await userEvent.selectOptions(screen.getByLabelText('Tema'), 'Animales');
+
+      expect(opciones()).toEqual(['El gato Misi · Nivel A', 'Actividad · Granja · Nivel A']);
+    });
+
+    it('si nada coincide lo dice y no deja asignar', async () => {
+      abrir();
+
+      await userEvent.type(screen.getByLabelText('Buscar cuento o actividad'), 'zzzz');
+
+      expect(screen.getByText('Ningún cuento ni actividad aprobado coincide con la búsqueda.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Asignar tarea' })).toBeDisabled();
+    });
+
+    it('Enter en el buscador no envía el formulario de la tarea', async () => {
+      abrir();
+
+      await userEvent.type(screen.getByLabelText('Buscar cuento o actividad'), 'gato{Enter}');
+
+      expect(servidor.crear).not.toHaveBeenCalled();
+    });
   });
 
   it('si no se pudo armar el plan sugerido, lo dice y deja reintentar', async () => {

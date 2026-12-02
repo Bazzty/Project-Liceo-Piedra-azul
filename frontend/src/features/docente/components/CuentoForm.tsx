@@ -5,9 +5,10 @@ import { getArasaacImageUrl, fetchArasaacPictogramId, searchArasaacPictograms, t
 import { normalizar } from '@/features/docente/components/format';
 import { apareceEnTexto, leerPalabras, MAX_PALABRAS } from '@/features/docente/components/palabrasParaPracticar';
 import { PictoImg } from '@/features/docente/components/widgets';
+import { SelectorDeTemas } from '@/features/docente/components/SelectorDeTemas';
 import { Button } from '@/shared/ui';
 import { conAudios, generarAudiosDeCuento } from '@/features/docente/audioCuento';
-import { actualizarCuento, enviarCuento, guardarCuento, listarPictogramas, useNiveles } from '@/api';
+import { descartarCopiaLocal, enviarCuento, esCuentoLocal, guardarCuento, listarPictogramas, tipoDe, useNiveles } from '@/api';
 import { calentarIaDeCuentos, ErrorDeServidor, fueCancelada, generarCuentoConIa, type PedidoDeCuento } from '@/api/servidor';
 
 // Niveles que ya leen oraciones (Cuentos e Historias). Los anteriores trabajan sílabas, vocales y palabras: frases mínimas.
@@ -97,8 +98,8 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
   // Guardado en curso: el ref bloquea el doble clic antes de que React alcance a deshabilitar los botones
   const [guardando, setGuardando] = useState(false);
   const guardandoRef = useRef(false);
-  // Los cuentos nuevos y los del servidor se guardan allá; los incluidos en la app o las actividades locales, en este navegador.
-  const guardaEnServidor = !cuento || cuento.origen === 'servidor';
+  // Temas elegidos (de 0 a 3). Todo se guarda en el servidor: un cuento que solo estaba en este navegador se sube con el primer guardado.
+  const [temaIds, setTemaIds] = useState<string[]>((cuento?.temas ?? []).map((t) => t.id));
   // Id del cuento en el servidor: tras el primer guardado, un reintento (p. ej. si falló el envío) edita el mismo cuento en vez de crear otro.
   const idEnServidor = useRef<string | null>(cuento?.origen === 'servidor' ? (cuento.id ?? null) : null);
   const [error, setError] = useState('');
@@ -308,25 +309,23 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
     guardandoRef.current = true;
     setGuardando(true);
     try {
-      if (guardaEnServidor) {
-        const guardado = await guardarCuento(
-          { nivelId: nivel, titulo: titulo.trim(), descripcion: descripcion.trim(), paginas, portadaUrl: cuento?.portadaUrl, orden: cuento?.orden },
-          idEnServidor.current ?? undefined,
-        );
-        idEnServidor.current = guardado.id ?? null;
-        if (estado === 'en_revision' && guardado.id) await enviarCuento(guardado.id);
-      } else if (cuento?.id) {
-        await actualizarCuento(cuento.id, {
+      const guardado = await guardarCuento(
+        {
           nivelId: nivel,
           titulo: titulo.trim(),
           descripcion: descripcion.trim(),
           paginas,
-          estado,
-          fechaCambio: new Date().toISOString(),
-          // Al volver a enviarlo, el comentario anterior de la revisora ya no aplica
-          ...(estado === 'en_revision' ? { comentarioRevision: undefined } : {}),
-        });
-      }
+          portadaUrl: cuento?.portadaUrl,
+          orden: cuento?.orden,
+          temaIds,
+          ...(cuento ? { tipo: tipoDe(cuento) } : {}),
+        },
+        idEnServidor.current ?? undefined,
+      );
+      idEnServidor.current = guardado.id ?? null;
+      // Ya está en el servidor: la copia de este navegador sobra (y si el envío falla, el reintento edita la del servidor).
+      if (cuento?.id && esCuentoLocal(cuento)) await descartarCopiaLocal(cuento.id);
+      if (estado === 'en_revision' && guardado.id) await enviarCuento(guardado.id);
     } catch (e) {
       setError(
         e instanceof ErrorDeServidor
@@ -370,6 +369,8 @@ export const CuentoForm: React.FC<CuentoFormProps> = ({ nivelId, cuento, palabra
           ))}
         </select>
       </label>
+
+      <SelectorDeTemas value={temaIds} onChange={setTemaIds} conocidos={cuento?.temas} idBase="cuento-tema" disabled={guardando} />
 
       <section aria-labelledby="crear-con-ia" className="bg-surface border border-borderCustom rounded-control p-4 flex flex-col gap-3">
         <h4 id="crear-con-ia" className="font-display text-lg font-semibold text-primary">
