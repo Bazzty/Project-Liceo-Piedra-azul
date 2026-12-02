@@ -1,4 +1,8 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { RopaCabeza } from '@/shared/components/RopaOsito';
+import { COLORES_OSITO, urlCabezaOsito } from '@/shared/config/osito';
+import { useLookOsito } from '@/shared/hooks/useLookOsito';
+import type { LookOsito } from '@/types';
 import '@/styles/guide.css';
 
 /* Cabeza del osito (cabeza_base.png de 2400 x 1792) con ojos que parpadean,
@@ -16,7 +20,6 @@ const SPRITE_OFFSETS_X: Record<string, number> = {
 const OJO_IZQ = 'M807 846 L777 862 L752 884 L737 904 L723 931 L712 966 L707 997 L707 1033 L715 1059 L726 1075 L757 1101 L784 1114 L821 1125 L859 1130 L895 1130 L927 1123 L956 1111 L973 1100 L992 1077 L1000 1054 L1005 1025 L1005 992 L1001 967 L992 936 L980 910 L963 885 L945 867 L909 845 L880 837 L848 836Z';
 const OJO_DER = 'M1567 838 L1515 838 L1492 845 L1469 857 L1440 882 L1423 906 L1410 933 L1396 991 L1396 1030 L1402 1060 L1409 1078 L1425 1098 L1463 1119 L1508 1130 L1553 1129 L1600 1120 L1622 1112 L1658 1091 L1674 1076 L1690 1049 L1693 1035 L1692 987 L1684 950 L1667 910 L1652 888 L1627 864 L1597 847Z';
 const COLOR_PUPILA = '#263962';
-const COLOR_PARPADO = '#6ad3d1';
 const PUPILA_MAX_X = 55;
 const PUPILA_MAX_Y = 45;
 
@@ -29,9 +32,14 @@ export interface OsoCabezaProps {
 	mirada?: { x: number; y: number } | null;
 	/** Úsalo cuando el osito está espejado (scaleX(-1)): invierte la dirección horizontal de la mirada. */
 	invertirX?: boolean;
+	/** Color y ropa a mostrar. Si no se pasa, el del niño que está jugando (o el osito de siempre). */
+	look?: LookOsito;
 }
 
-export const OsoCabeza: React.FC<OsoCabezaProps> = ({ boca = 'NEUTRAL', ojosFelices = false, mirada = null, invertirX = false }) => {
+export const OsoCabeza: React.FC<OsoCabezaProps> = ({ boca = 'NEUTRAL', ojosFelices = false, mirada = null, invertirX = false, look: lookProp }) => {
+	const lookDelNino = useLookOsito();
+	const look = lookProp ?? lookDelNino;
+	const colorParpado = (COLORES_OSITO[look.color] ?? COLORES_OSITO.celeste).brillo;
 	const idUnico = useId().replace(/:/g, '');
 	const stageRef = useRef<HTMLDivElement | null>(null);
 	const ojosRef = useRef<SVGGElement | null>(null);
@@ -44,7 +52,7 @@ export const OsoCabeza: React.FC<OsoCabezaProps> = ({ boca = 'NEUTRAL', ojosFeli
 	}, [invertirX]);
 
 	const baseUrl = import.meta.env.BASE_URL || '/';
-	const cabezaUrl = `${baseUrl}assets/personajes/oso/cabeza_base.png`.replace(/\/\//g, '/');
+	const cabezaUrl = urlCabezaOsito(COLORES_OSITO[look.color] ? look.color : 'celeste');
 	const spriteUrl = `${baseUrl}assets/personajes/oso/bocas_sprite.png`.replace(/\/\//g, '/');
 
 	const mirarA = (x: number, y: number) => {
@@ -143,10 +151,10 @@ export const OsoCabeza: React.FC<OsoCabezaProps> = ({ boca = 'NEUTRAL', ojosFeli
 					</g>
 				</g>
 				<g clipPath={`url(#${clipId}-lid)`}>
-					<rect className="oso-lid oso-lid-top" x={x0} y={800} width={330} height={195} fill={COLOR_PARPADO} />
+					<rect className="oso-lid oso-lid-top" x={x0} y={800} width={330} height={195} fill={colorParpado} />
 					<rect className="oso-lid oso-lid-top" x={x0} y={975} width={330} height={20} fill={COLOR_PUPILA} />
-					<rect className="oso-lid oso-lid-bottom" x={x0} y={985} width={330} height={195} fill={COLOR_PARPADO} />
-					<rect className="oso-happy" x={x0} y={800} width={330} height={380} fill={COLOR_PARPADO} />
+					<rect className="oso-lid oso-lid-bottom" x={x0} y={985} width={330} height={195} fill={colorParpado} />
+					<rect className="oso-happy" x={x0} y={800} width={330} height={380} fill={colorParpado} />
 				</g>
 				<path
 					className="oso-happy"
@@ -193,6 +201,7 @@ export const OsoCabeza: React.FC<OsoCabezaProps> = ({ boca = 'NEUTRAL', ojosFeli
 					}}
 				/>
 			</div>
+			<RopaCabeza look={look} />
 		</div>
 	);
 };

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { OsoCabeza } from './OsoCabeza';
+import { OsitoCuerpo } from './OsitoCuerpo';
+import { useLookOsito } from '@/shared/hooks/useLookOsito';
 import { useHablar } from '@/shared/hooks/useHablar';
 import type { ClaveAudio } from '@/shared/config/audiosInterfaz';
 import { useGuideStore } from '@/shared/store/useGuideStore';
@@ -86,6 +88,7 @@ export const OsitoActor: React.FC<OsitoActorProps> = ({
 	retraso = 300,
 }) => {
 	const izq = lado === 'izquierda';
+	const look = useLookOsito();
 	const posicionFinal = posicion ?? (izq ? 'bottom-24 left-2 sm:left-6' : 'bottom-24 right-2 sm:right-6');
 	const [fase, setFase] = useState<Fase>('oculto');
 	const [accion, setAccion] = useState<Accion | null>(null);
@@ -316,43 +319,8 @@ export const OsitoActor: React.FC<OsitoActorProps> = ({
 				>
 					<div className="osito-sombra" />
 
-					{/* ---------- cuerpo ---------- */}
-					<svg className="osito-cuerpo" viewBox="0 0 300 280" aria-hidden="true">
-						<defs>
-							<clipPath id="osito-clip-torso"><ellipse cx="150" cy="125" rx="82" ry="90" /></clipPath>
-						</defs>
-
-						{/* piernas */}
-						<g className="osito-pierna osito-pierna-izq">
-							<rect x="94" y="184" width="36" height="62" rx="17" fill="#52aeba" stroke="#3d5088" strokeWidth="4" />
-							<ellipse cx="110" cy="256" rx="29" ry="14" fill="#7d77b8" stroke="#3d5088" strokeWidth="4" />
-							<ellipse cx="110" cy="259" rx="12" ry="6" fill="#f2879b" />
-						</g>
-						<g className="osito-pierna osito-pierna-der">
-							<rect x="170" y="184" width="36" height="62" rx="17" fill="#52aeba" stroke="#3d5088" strokeWidth="4" />
-							<ellipse cx="190" cy="256" rx="29" ry="14" fill="#7d77b8" stroke="#3d5088" strokeWidth="4" />
-							<ellipse cx="190" cy="259" rx="12" ry="6" fill="#f2879b" />
-						</g>
-
-						{/* torso */}
-						<g clipPath="url(#osito-clip-torso)">
-							<rect x="60" y="30" width="180" height="200" fill="#7d77b8" />
-							<ellipse cx="150" cy="105" rx="96" ry="96" fill="#52aeba" />
-							<ellipse cx="108" cy="70" rx="30" ry="16" fill="#6ad3d1" opacity="0.7" transform="rotate(-25 108 70)" />
-						</g>
-						<ellipse cx="150" cy="125" rx="82" ry="90" fill="none" stroke="#3d5088" strokeWidth="4" />
-						<ellipse cx="150" cy="140" rx="46" ry="54" fill="#fbe4bd" stroke="#8e4b6a" strokeWidth="3" />
-
-						{/* brazos */}
-						<g className="osito-brazo osito-brazo-izq">
-							<rect x="54" y="92" width="32" height="78" rx="16" fill="#52aeba" stroke="#3d5088" strokeWidth="4" />
-							<circle cx="70" cy="166" r="16" fill="#7d77b8" stroke="#3d5088" strokeWidth="4" />
-						</g>
-						<g className="osito-brazo osito-brazo-der">
-							<rect x="214" y="92" width="32" height="78" rx="16" fill="#52aeba" stroke="#3d5088" strokeWidth="4" />
-							<circle cx="230" cy="166" r="16" fill="#7d77b8" stroke="#3d5088" strokeWidth="4" />
-						</g>
-					</svg>
+					{/* ---------- cuerpo (con su color y su ropa) ---------- */}
+					<OsitoCuerpo look={look} />
 
 					{/* ---------- cabeza ---------- */}
 					<div className="osito-cabeza">
