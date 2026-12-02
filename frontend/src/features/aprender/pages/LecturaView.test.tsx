@@ -61,7 +61,14 @@ describe('LecturaView', () => {
     expect(crearRegistro).not.toHaveBeenCalled();
   });
 
+  /** Simula que el niño se queda mirando cada página: el reloj avanza 5 s cada vez que se consulta. */
+  const conCalma = () => {
+    let ahora = 1_000_000;
+    return vi.spyOn(Date, 'now').mockImplementation(() => (ahora += 5000));
+  };
+
   it('en la última página la flecha termina el cuento y guarda el avance', async () => {
+    const reloj = conCalma();
     renderLectura();
 
     await userEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
@@ -69,9 +76,28 @@ describe('LecturaView', () => {
 
     expect(await screen.findByText('¡Muy bien!')).toBeInTheDocument();
     expect(registrarProgreso).toHaveBeenCalledWith(expect.objectContaining({ alumnoId: 'ana', cuentoId: 'cuento-1', completado: true }));
+    reloj.mockRestore();
+  });
+
+  it('si pasa las páginas de corrido no hay elogio, no se completa y puede leerlo otra vez', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    renderLectura();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar' }));
+
+    expect((await screen.findAllByText(/Llegaste al final/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('¡Muy bien!')).not.toBeInTheDocument();
+    expect(registrarProgreso).not.toHaveBeenCalled();
+    expect(crearRegistro).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'lectura', detalle: expect.stringContaining('sin detenerse') }));
+
+    await userEvent.click(screen.getByRole('button', { name: /Leer otra vez/ }));
+    expect(screen.getByText('sol')).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it('el registro de lectura guarda el lugar real de la sesión', async () => {
+    const reloj = conCalma();
     useAuthStore.setState({ sessionType: 'aula' });
     renderLectura();
 
@@ -80,6 +106,7 @@ describe('LecturaView', () => {
 
     await screen.findByText('¡Muy bien!');
     expect(crearRegistro).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'lectura', lugar: 'liceo' }));
+    reloj.mockRestore();
   });
 
   it('si el MP3 de la página falla, lee la página con la voz de respaldo en vez de quedar en silencio', async () => {

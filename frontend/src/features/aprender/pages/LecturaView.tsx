@@ -23,6 +23,12 @@ const pausa = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** Duración estimada de leer una palabra cuando el MP3 no informa su duración. */
 const MS_POR_PALABRA = 700;
 
+/** Una página cuenta como leída si escuchó su narración completa o se quedó mirándola al menos este tiempo. */
+export const MS_MIRANDO_PAGINA = 4000;
+
+/** Se celebra el cuento si atendió al menos esta fracción de sus páginas (pasarlas todas de corrido no basta). */
+const FRACCION_PARA_CELEBRAR = 0.5;
+
 /** Lector dual: pictograma grande + palabra escrita; al escuchar, se resalta la palabra que suena. */
 export const LecturaView: React.FC = () => {
   const { nivelId = '', cuentoId } = useParams();
@@ -35,19 +41,35 @@ export const LecturaView: React.FC = () => {
 
   const [paginaActual, setPaginaActual] = useState(0);
   const [completada, setCompletada] = useState(false);
+  /** Al final: `true` si atendió el cuento (se celebra); `false` si pasó las páginas de corrido (cierre tranquilo). */
+  const [celebrar, setCelebrar] = useState(true);
   const [stickerNuevo, setStickerNuevo] = useState<number | null>(null);
   const [palabraActiva, setPalabraActiva] = useState<number | null>(null);
   const [reproduciendo, setReproduciendo] = useState(false);
   const ejecucion = useRef(0);
   const audioActual = useRef<HTMLAudioElement | null>(null);
+  // Páginas que escuchó o miró con calma, y desde cuándo está en la página actual
+  const paginasAtendidas = useRef(new Set<number>());
+  // Se fija al montar (efecto de abajo): leer el reloj durante el render no es puro
+  const entradaPagina = useRef(0);
 
   const [cuentoAnterior, setCuentoAnterior] = useState(cuentoId);
   if (cuentoAnterior !== cuentoId) {
     setCuentoAnterior(cuentoId);
     setPaginaActual(0);
     setCompletada(false);
+    setCelebrar(true);
     setStickerNuevo(null);
   }
+  useEffect(() => {
+    paginasAtendidas.current = new Set();
+    entradaPagina.current = Date.now();
+  }, [cuentoId]);
+
+  /** Anota la página actual como atendida si el niño se quedó en ella el tiempo suficiente. */
+  const anotarTiempoEnPagina = () => {
+    if (Date.now() - entradaPagina.current >= MS_MIRANDO_PAGINA) paginasAtendidas.current.add(paginaActual);
+  };
 
   const paginas = useMemo(() => cuento?.paginas ?? [], [cuento]);
   const paginaData = paginas[paginaActual];
@@ -133,32 +155,63 @@ export const LecturaView: React.FC = () => {
     }
 
     if (ejecucion.current === miId) {
+      // Escuchó la página completa: cuenta como leída
+      paginasAtendidas.current.add(paginaActual);
       setPalabraActiva(null);
       setReproduciendo(false);
     }
-  }, [detener, hablar, palabras, paginaData]);
+  }, [detener, hablar, palabras, paginaData, paginaActual]);
 
   const cambiarPagina = (nueva: number) => {
     detener();
     sonarToque();
+    anotarTiempoEnPagina();
     if (nueva > paginaActual) useGuideStore.getState().reaccionar('animo');
+    entradaPagina.current = Date.now();
     setPaginaActual(nueva);
+  };
+
+  const leerOtraVez = () => {
+    paginasAtendidas.current = new Set();
+    entradaPagina.current = Date.now();
+    setPaginaActual(0);
+    setCompletada(false);
+    setCelebrar(true);
+    setStickerNuevo(null);
   };
 
   const finalizar = async () => {
     detener();
-    useGuideStore.getState().reaccionar('feliz');
-    sonarAcierto();
+    anotarTiempoEnPagina();
+    const atendidas = paginasAtendidas.current.size;
+    const loAtendio = atendidas >= Math.ceil(paginas.length * FRACCION_PARA_CELEBRAR);
+    setCelebrar(loAtendio);
+    if (loAtendio) {
+      useGuideStore.getState().reaccionar('feliz');
+      sonarAcierto();
+    }
     const yaLeido = !!coleccion.progresos?.some((p) => p.cuentoId === cuento?.id && p.completado);
-    // El sticker nuevo es el que le toca a este niño, solo si es un cuento que no había completado
-    const indiceSticker = yaLeido || supervision ? null : coleccion.siguiente;
+    // El sticker nuevo es el que le toca a este niño, solo si atendió un cuento que no había completado
+    const indiceSticker = !loAtendio || yaLeido || supervision ? null : coleccion.siguiente;
     setStickerNuevo(indiceSticker);
     setCompletada(true);
     if (activeStudentId && cuento?.id && !supervision) {
       try {
         const ahora = new Date().toISOString();
-        await registrarProgreso({ alumnoId: activeStudentId, cuentoId: cuento.id, completado: true, fechaUltimoAcceso: ahora });
-        await crearRegistro({ alumnoId: activeStudentId, tipo: 'lectura', cuentoId: cuento.id, paginaHasta: paginaActual + 1, palabrasEscuchadas: 0, detalle: `Terminó «${cuento.titulo}»`, lugar: lugarDeLaSesion(useAuthStore.getState().sessionType), fecha: ahora });
+        // Pasar las páginas de corrido no completa el cuento (ni da monedas); la docente igual ve el intento
+        if (loAtendio) await registrarProgreso({ alumnoId: activeStudentId, cuentoId: cuento.id, completado: true, fechaUltimoAcceso: ahora });
+        await crearRegistro({
+          alumnoId: activeStudentId,
+          tipo: 'lectura',
+          cuentoId: cuento.id,
+          paginaHasta: paginaActual + 1,
+          palabrasEscuchadas: 0,
+          detalle: loAtendio
+            ? `Terminó «${cuento.titulo}»`
+            : `Pasó las páginas de «${cuento.titulo}» sin detenerse (${atendidas} de ${paginas.length} páginas)`,
+          lugar: lugarDeLaSesion(useAuthStore.getState().sessionType),
+          fecha: ahora,
+        });
       } catch (error) {
         console.warn('No se pudo guardar el avance de lectura', error);
       }
@@ -191,6 +244,34 @@ export const LecturaView: React.FC = () => {
         <main className="flex-1 flex flex-col items-center justify-center gap-6 p-6">
           <BookOpen className="w-20 h-20 text-brand animate-respirar" aria-hidden />
           <p className="text-3xl font-black text-primary">Un momento…</p>
+        </main>
+      </LayoutEstudiante>
+    );
+  }
+
+  if (completada && !celebrar) {
+    // Pasó las páginas sin escucharlas ni mirarlas: cierre tranquilo, sin premio, invitando a leerlo juntos
+    return (
+      <LayoutEstudiante
+        osito={{ tipo: 'actor', mensaje: '¡Llegaste al final! ¿Lo escuchamos juntos?', reaccionInicial: 'saludo', tiempoVisible: 9000, posicion: 'max-lg:hidden bottom-8 right-8' }}
+      >
+        <main className="relative flex-1 w-full max-w-3xl mx-auto px-4 py-6 flex flex-col items-center justify-center gap-6 text-center">
+          <h1 className="text-4xl sm:text-5xl font-black text-primary bg-surface/90 rounded-full px-8 py-2">¡Llegaste al final!</h1>
+          <OsoBurbuja mensaje="¡Llegaste al final! ¿Lo escuchamos juntos?" size="md" hablarAlAparecer className="lg:hidden" />
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Button variant="accent" size="xl" onClick={leerOtraVez}>
+              <Volume2 className="w-8 h-8" aria-hidden />
+              Leer otra vez
+            </Button>
+            <Button variant="secondary" size="xl" onClick={volverAlCatalogo}>
+              <BookOpen className="w-8 h-8" aria-hidden />
+              Otro cuento
+            </Button>
+            <Button variant="secondary" size="xl" onClick={() => navigate(ROUTES.menu)}>
+              <Home className="w-8 h-8" aria-hidden />
+              Inicio
+            </Button>
+          </div>
         </main>
       </LayoutEstudiante>
     );
