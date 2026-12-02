@@ -222,7 +222,7 @@ class ActividadController extends Controller
      * Valores de una tabla hija agrupados por el id del padre.
      *
      * @param  Collection<int, string>  $padres
-     * @return Collection<string, list<string>>
+     * @return Collection<string, non-empty-list<string>>
      */
     private function agrupar(string $tabla, string $clave, string $valor, Collection $padres): Collection
     {
@@ -230,8 +230,12 @@ class ActividadController extends Controller
             return collect();
         }
 
-        return DB::table($tabla)->whereIn($clave, $padres)->orderBy($valor)->get([$clave, $valor])
-            ->groupBy($clave)->map(fn ($f) => $f->pluck($valor)->all());
+        $mapa = [];
+        foreach (DB::table($tabla)->whereIn($clave, $padres)->orderBy($valor)->get([$clave, $valor]) as $fila) {
+            $mapa[(string) $fila->{$clave}][] = (string) $fila->{$valor};
+        }
+
+        return collect($mapa);
     }
 
     /** @param  list<string>  $ids */

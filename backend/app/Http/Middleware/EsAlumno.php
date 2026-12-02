@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Estudiante;
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -12,6 +13,7 @@ class EsAlumno
 {
     public function handle(Request $request, Closure $next): Response
     {
+        /** @var User|Estudiante|null $alumno */
         $alumno = $request->user();
 
         if (! $alumno instanceof Estudiante || ! $alumno->activo || ! $alumno->tokenCan('alumno')) {

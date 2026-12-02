@@ -5,10 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
-/** Datos mínimos de un menor: nombre e inicial del apellido. El código de acceso solo se guarda como HMAC. */
+/**
+ * Datos mínimos de un menor: nombre e inicial del apellido. El código de acceso solo se guarda como HMAC.
+ *
+ * @property Carbon|null $bloqueado_hasta
+ */
 class Estudiante extends Model
 {
     use HasApiTokens, HasUlids;

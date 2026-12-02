@@ -115,17 +115,20 @@ class TareaController extends Controller
         $hoy = now(self::ZONA)->toDateString();
         $cuentos = DB::table('cuentos')->whereIn('id', $tareas->pluck('cuento_id'))->get(['id', 'clave_app', 'titulo'])->keyBy('id');
 
-        $activos = Estudiante::where('curso_id', $curso->id)->where('activo', true)->pluck('id')->all();
-        $destinatarios = DB::table('tarea_estudiante')->whereIn('tarea_id', $tareas->pluck('id'))->get(['tarea_id', 'estudiante_id'])
-            ->groupBy('tarea_id')->map(fn ($f) => $f->pluck('estudiante_id')->all());
+        $activos = Estudiante::where('curso_id', $curso->id)->where('activo', true)->pluck('id')->map(fn ($id) => (string) $id)->all();
 
-        $hechas = DB::table('progresos')->where('completado', true)
-            ->whereIn('cuento_id', $tareas->pluck('cuento_id')->unique())
-            ->get(['estudiante_id', 'cuento_id'])
-            ->groupBy('cuento_id')->map(fn ($f) => array_flip($f->pluck('estudiante_id')->all()));
+        $destinatarios = [];
+        foreach (DB::table('tarea_estudiante')->whereIn('tarea_id', $tareas->pluck('id'))->get(['tarea_id', 'estudiante_id']) as $fila) {
+            $destinatarios[(string) $fila->tarea_id][] = (string) $fila->estudiante_id;
+        }
+
+        $hechas = [];
+        foreach (DB::table('progresos')->where('completado', true)->whereIn('cuento_id', $tareas->pluck('cuento_id')->unique())->get(['estudiante_id', 'cuento_id']) as $fila) {
+            $hechas[(string) $fila->cuento_id][(string) $fila->estudiante_id] = true;
+        }
 
         return $tareas->map(function (Tarea $t) use ($cuentos, $activos, $destinatarios, $hechas, $hoy) {
-            $cuento = $cuentos[$t->cuento_id] ?? null;
+            $cuento = $cuentos->get($t->cuento_id);
             $ids = $t->para_todo_el_curso ? $activos : ($destinatarios[$t->id] ?? []);
             $limite = $t->limite?->toDateString();
             $estudiantes = array_map(function ($id) use ($t, $hechas, $limite, $hoy) {
@@ -137,7 +140,7 @@ class TareaController extends Controller
             return [
                 'id' => $t->id,
                 'curso_id' => $t->curso_id,
-                'cuento' => $cuento?->clave_app ?? $t->cuento_id,
+                'cuento' => $cuento->clave_app ?? $t->cuento_id,
                 'titulo' => $cuento?->titulo,
                 'para_todo_el_curso' => (bool) $t->para_todo_el_curso,
                 'limite' => $limite,

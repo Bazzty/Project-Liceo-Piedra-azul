@@ -9,7 +9,6 @@ use App\Models\Ingreso;
 use App\Models\Pictograma;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -346,8 +345,12 @@ class AlumnoActividadController extends Controller
             return [];
         }
 
-        return Ingreso::where('estudiante_id', $alumno->id)->whereIn('id', array_unique($ids))->pluck('id')
-            ->mapWithKeys(fn ($id) => [$id => true])->all();
+        $validos = [];
+        foreach (Ingreso::where('estudiante_id', $alumno->id)->whereIn('id', array_unique($ids))->pluck('id') as $id) {
+            $validos[(string) $id] = true;
+        }
+
+        return $validos;
     }
 
     /**
@@ -402,7 +405,7 @@ class AlumnoActividadController extends Controller
             }
         }
 
-        return $this->mapaDeRefs(Cuento::query(), array_unique($refs));
+        return $this->mapaDeRefs(Cuento::query(), array_values(array_unique($refs)));
     }
 
     /**
@@ -416,15 +419,17 @@ class AlumnoActividadController extends Controller
             array_push($refs, ...$item['pictogramas']);
         }
 
-        return $this->mapaDeRefs(Pictograma::query(), array_unique($refs));
+        return $this->mapaDeRefs(Pictograma::query(), array_values(array_unique($refs)));
     }
 
     /**
-     * @param  Builder<Model>  $consulta
+     * @template TModel of Cuento|Pictograma
+     *
+     * @param  Builder<TModel>  $consulta
      * @param  list<string>  $refs
      * @return array<string, string>
      */
-    private function mapaDeRefs($consulta, array $refs): array
+    private function mapaDeRefs(Builder $consulta, array $refs): array
     {
         if (! $refs) {
             return [];

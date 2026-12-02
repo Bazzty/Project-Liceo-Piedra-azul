@@ -6,8 +6,13 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Carbon;
 
-/** Tarea de la docente: un cuento para todo el curso o para algunos niños. */
+/**
+ * Tarea de la docente: un cuento para todo el curso o para algunos niños.
+ *
+ * @property Carbon|null $limite
+ */
 class Tarea extends Model
 {
     use HasUlids;

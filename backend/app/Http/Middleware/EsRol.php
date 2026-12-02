@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Estudiante;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -12,6 +13,7 @@ class EsRol
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
+        /** @var User|Estudiante|null $usuario */
         $usuario = $request->user();
 
         if (! $usuario) {

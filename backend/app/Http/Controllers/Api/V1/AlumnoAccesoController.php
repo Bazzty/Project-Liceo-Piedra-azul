@@ -9,6 +9,8 @@ use App\Models\SesionAula;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\TransientToken;
 
 /**
  * Entrada del niño con el código de su tarjeta (5 dígitos), sin cuenta ni contraseña.
@@ -118,7 +120,9 @@ class AlumnoAccesoController extends Controller
     /** El id del ingreso va en el nombre del token («ingreso:{id}»). */
     public static function ingresoDelToken(Request $request): ?string
     {
-        $nombre = (string) $request->user()->currentAccessToken()?->name;
+        /** @var PersonalAccessToken|TransientToken|null $token */
+        $token = $request->user()?->currentAccessToken();
+        $nombre = $token instanceof PersonalAccessToken ? (string) $token->name : '';
 
         return str_starts_with($nombre, 'ingreso:') ? substr($nombre, 8) : null;
     }
