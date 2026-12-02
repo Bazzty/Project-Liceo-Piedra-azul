@@ -41,9 +41,9 @@ describe('LoginAlumnoCasaView', () => {
       json(200, { token: 't', ingreso_id: 'i', estudiante: { id: 'e1', nombre: 'Sofía', inicial_apellido: null, curso_id: null, tema_visual: 'suave', personaje: null } }),
     );
     renderVista();
-    await tocar('13579');
+    await tocar('135790');
     expect(await screen.findByText('¡Hola, Sofía!')).toBeInTheDocument();
-    expect(JSON.parse(fetchFalso.mock.calls[0][1].body)).toEqual({ codigo: '13579' });
+    expect(JSON.parse(fetchFalso.mock.calls[0][1].body)).toEqual({ codigo: '135790' });
   });
 
   it('no ofrece tarjetas de ejemplo ni aviso de datos ficticios', () => {
@@ -55,7 +55,7 @@ describe('LoginAlumnoCasaView', () => {
   it('422: dice con voz y dibujo que ese número no está, y borra lo escrito', async () => {
     fetchFalso.mockReturnValue(json(422, { message: 'x' }));
     renderVista();
-    await tocar('11111');
+    await tocar('111111');
     expect(await screen.findByText('Ese número no está. Intentemos otra vez.')).toBeInTheDocument();
     expect(screen.getByAltText('Una mano que dice no')).toBeInTheDocument();
     expect(hablar).toHaveBeenCalledWith('Ese número no está. Intentemos otra vez.', 'intentemos');
@@ -65,7 +65,7 @@ describe('LoginAlumnoCasaView', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fetchFalso.mockReturnValue(json(423, { segundos: 30 }));
     renderVista();
-    await tocar('11111');
+    await tocar('111111');
     const aviso = await screen.findByRole('alert');
     expect(within(aviso).getByText('Descansemos un momento.')).toBeInTheDocument();
     expect(within(aviso).getByAltText('Un niño que descansa')).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe('LoginAlumnoCasaView', () => {
   it('429: pide esperar un momento, con voz', async () => {
     fetchFalso.mockReturnValue(json(429, {}));
     renderVista();
-    await tocar('11111');
+    await tocar('111111');
     expect(await screen.findByText('Muchos intentos. Esperemos un momento.')).toBeInTheDocument();
     expect(hablar).toHaveBeenCalledWith('Muchos intentos. Esperemos un momento.', undefined);
   });
@@ -95,7 +95,7 @@ describe('LoginAlumnoCasaView', () => {
   ])('sin conexión con el servidor (%s): avisa con voz y deja volver a intentar con lo escrito', async (_n, respuesta) => {
     fetchFalso.mockImplementation(respuesta);
     renderVista();
-    await tocar('13579');
+    await tocar('135790');
     expect(await screen.findByText('No hay internet. Pide ayuda a tu profe.')).toBeInTheDocument();
     expect(hablar).toHaveBeenCalledWith('No hay internet. Pide ayuda a tu profe.', undefined);
     // El código sigue puesto: basta tocar la palomita otra vez

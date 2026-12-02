@@ -142,19 +142,23 @@ it('más de 200 ítems en el lote es 422 y no guarda nada', function () {
     actComoAlumno($this, $token)->postJson('/api/v1/alumno/registros', ['lecturas' => array_slice($lecturas, 0, 200)])->assertOk()->assertJsonPath('aceptados', 200);
 });
 
-it('un error de forma es 422 del lote completo', function () {
+it('un error de forma rechaza solo ese ítem (200 con su id en rechazados) y acepta el resto', function () {
     [, , , $token] = actEscenario();
     $lote = actLote();
     $lote['juegos'][0]['aciertos'] = 9; // más que el total (4)
-
-    actComoAlumno($this, $token)->postJson('/api/v1/alumno/registros', $lote)->assertStatus(422)->assertJsonValidationErrors('juegos.0.aciertos');
-    expect(DB::table('lecturas')->count())->toBe(0);
-
-    $lote = actLote();
     $lote['calma'][0]['animo'] = 'feliz';
-    actComoAlumno($this, $token)->postJson('/api/v1/alumno/registros', $lote)->assertStatus(422)->assertJsonValidationErrors('calma.0.animo');
-    actComoAlumno($this, $token)->postJson('/api/v1/alumno/registros', ['lecturas' => [['id' => 'no-es-ulid']]])->assertStatus(422);
-    expect(DB::table('progresos')->count())->toBe(0);
+
+    $r = actComoAlumno($this, $token)->postJson('/api/v1/alumno/registros', $lote)->assertOk()->assertJsonPath('aceptados', 3);
+    expect(collect($r->json('rechazados'))->map(fn ($x) => [$x['tipo'], $x['id'], $x['motivo']])->all())->toEqualCanonicalizing([
+        ['juego', '01J00000000000000000000002', 'datos no válidos'],
+        ['calma', '01J00000000000000000000003', 'datos no válidos'],
+    ]);
+    expect(DB::table('sesiones_juego')->count())->toBe(0)->and(DB::table('lecturas')->count())->toBe(1);
+
+    // Un ítem sin forma de ítem se rechaza sin referencia; un cuerpo que no es una lista sigue siendo 422.
+    actComoAlumno($this, $token)->postJson('/api/v1/alumno/registros', ['lecturas' => [['id' => 'no-es-ulid']]])
+        ->assertOk()->assertJsonPath('aceptados', 0)->assertJsonPath('rechazados.0.id', 'no-es-ulid');
+    actComoAlumno($this, $token)->postJson('/api/v1/alumno/registros', ['lecturas' => 'x'])->assertStatus(422);
 });
 
 it('el progreso nunca vuelve a no completado y gana la página más reciente', function () {

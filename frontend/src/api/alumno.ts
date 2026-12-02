@@ -166,7 +166,8 @@ export interface RechazoDeRegistro {
 
 export interface RespuestaDeRegistros {
   aceptados: number;
-  rechazados: RechazoDeRegistro[];
+  /** Objetos con motivo, o solo los ids rechazados (según la versión del servidor). */
+  rechazados: (RechazoDeRegistro | string)[];
 }
 
 // --- Petición base ---
@@ -184,9 +185,32 @@ interface Opciones {
   token?: string | null;
   /** Si es el token del niño y el servidor lo rechaza (401), se limpia su sesión. */
   esDelAlumno?: boolean;
+  /** Para cancelar desde fuera; se combina con el tiempo máximo. */
+  signal?: AbortSignal;
 }
 
-async function pedir<T>(ruta: string, { metodo = 'GET', cuerpo, token, esDelAlumno = true }: Opciones = {}): Promise<Respuesta<T>> {
+/** Sin respuesta en este tiempo, la petición se cancela y cuenta como «sin conexión» (así no se cuelga la cola ni el login). */
+export const TIEMPO_MAXIMO_MS = 10_000;
+
+async function pedir<T>(ruta: string, { metodo = 'GET', cuerpo, token, esDelAlumno = true, signal }: Opciones = {}): Promise<Respuesta<T>> {
+  const control = new AbortController();
+  const temporizador = setTimeout(() => control.abort(), TIEMPO_MAXIMO_MS);
+  const cancelar = () => control.abort();
+  if (signal?.aborted) control.abort();
+  else signal?.addEventListener('abort', cancelar, { once: true });
+  try {
+    return await pedirConSenal<T>(ruta, { metodo, cuerpo, token, esDelAlumno }, control.signal);
+  } finally {
+    clearTimeout(temporizador);
+    signal?.removeEventListener('abort', cancelar);
+  }
+}
+
+async function pedirConSenal<T>(
+  ruta: string,
+  { metodo = 'GET', cuerpo, token, esDelAlumno = true }: Opciones,
+  senal: AbortSignal,
+): Promise<Respuesta<T>> {
   let respuesta: Response;
   try {
     respuesta = await fetch(`${BASE}${ruta}`, {
@@ -197,6 +221,7 @@ async function pedir<T>(ruta: string, { metodo = 'GET', cuerpo, token, esDelAlum
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+      signal: senal,
     });
   } catch {
     return { estado: 0, datos: null };
@@ -227,7 +252,7 @@ const aIngreso = (d: { token: string; ingreso_id: string; estudiante: Estudiante
 
 // --- Entrar ---
 
-/** El niño entra con el código de 5 dígitos de su tarjeta. */
+/** El niño entra con el código de 6 dígitos de su tarjeta. */
 export async function loginConCodigo(codigo: string): Promise<ResultadoDeLogin> {
   const r = await pedir<unknown>('/alumno/login', { metodo: 'POST', cuerpo: { codigo }, esDelAlumno: false });
   if (r.estado === 200 || r.estado === 201) {
@@ -327,7 +352,7 @@ export async function salir(token: string | null = tokenDelAlumno()): Promise<vo
 
 export type ResultadoDeEnvio =
   | { ok: true; respuesta: RespuestaDeRegistros }
-  /** `sinSesion`: 401, el token ya no vale. `definitivo`: otro 4xx, reintentar no ayuda. */
+  /** `sinSesion`: 401, el token ya no vale. `definitivo`: 400/422, reintentar no ayuda. */
   | { ok: false; estado: number; sinSesion: boolean; definitivo: boolean };
 
 /** Manda un lote de registros con el token indicado (cada pendiente guarda el suyo). */
@@ -337,6 +362,7 @@ export async function enviarRegistros(token: string, cuerpo: CuerpoDeRegistros):
     const d = r.datos;
     return { ok: true, respuesta: { aceptados: Number(d?.aceptados ?? 0), rechazados: Array.isArray(d?.rechazados) ? d.rechazados : [] } };
   }
-  const definitivo = r.estado >= 400 && r.estado < 500 && ![401, 408, 429].includes(r.estado);
+  // Solo un 400/422 dice que el contenido está mal y reintentar no ayuda; 403/404/405 pueden ser del servidor o de despliegue.
+  const definitivo = r.estado === 400 || r.estado === 422;
   return { ok: false, estado: r.estado, sinSesion: r.estado === 401, definitivo };
 }

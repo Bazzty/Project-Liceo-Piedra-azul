@@ -41,6 +41,7 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
   /** Dibujo de cada palabra ya buscada; se conserva al cambiar el texto para no volver a buscar todo. */
   const [dibujos, setDibujos] = useState<Dibujos | null>(cuento ? dibujosDe(cuento) : null);
   const [buscando, setBuscando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
 
@@ -79,37 +80,46 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
   };
 
   const guardar = async () => {
+    if (guardando) return;
     setError('');
     if (!titulo.trim()) return setError('Ponle un nombre a la actividad.');
     if (motivoSinGuardar) return setError(motivoSinGuardar);
-    const paginas = conImagen.map((p, i) => ({
-      numeroPagina: i + 1,
-      textoCompleto: p,
-      palabras: [{ texto: p, pictogramaUrl: dibujos?.[p] }],
-    }));
-    const portadaUrl = dibujos?.[conImagen[0]];
     let id: string;
-    if (cuento?.id) {
-      // Mismo id, origen, estado y fecha de creación: solo cambia lo que la docente editó
-      id = cuento.id;
-      await actualizarCuento(id, { nivelId: nivel, titulo: titulo.trim(), portadaUrl, paginas, fechaCambio: new Date().toISOString() });
-      setAviso(`«${titulo.trim()}» se actualizó.`);
-    } else {
-      id = `actividad-propia-${idUnico().slice(0, 8)}`;
-      await crearCuento({
-        id,
-        nivelId: nivel,
-        titulo: titulo.trim(),
-        descripcion: 'Actividad creada por la docente',
-        portadaUrl,
-        // Material de su propio curso: no pasa por revisión porque no se comparte con otros cursos
-        estado: 'publicado',
-        // Sigue solo en este navegador: la sincronización con el servidor nunca la toca
-        origen: 'local',
-        fechaCreacion: new Date().toISOString(),
-        paginas,
-      });
-      setAviso(`«${titulo.trim()}» está lista. Ya puedes asignarla.`);
+    setGuardando(true);
+    try {
+      const paginas = conImagen.map((p, i) => ({
+        numeroPagina: i + 1,
+        textoCompleto: p,
+        palabras: [{ texto: p, pictogramaUrl: dibujos?.[p] }],
+      }));
+      const portadaUrl = dibujos?.[conImagen[0]];
+      if (cuento?.id) {
+        // Mismo id, origen, estado y fecha de creación: solo cambia lo que la docente editó
+        id = cuento.id;
+        await actualizarCuento(id, { nivelId: nivel, titulo: titulo.trim(), portadaUrl, paginas, fechaCambio: new Date().toISOString() });
+        setAviso(`«${titulo.trim()}» se actualizó.`);
+      } else {
+        id = `actividad-propia-${idUnico().slice(0, 8)}`;
+        await crearCuento({
+          id,
+          nivelId: nivel,
+          titulo: titulo.trim(),
+          descripcion: 'Actividad creada por la docente',
+          portadaUrl,
+          // Material de su propio curso: no pasa por revisión porque no se comparte con otros cursos
+          estado: 'publicado',
+          // Sigue solo en este navegador: la sincronización con el servidor nunca la toca
+          origen: 'local',
+          fechaCreacion: new Date().toISOString(),
+          paginas,
+        });
+        setAviso(`«${titulo.trim()}» está lista. Queda solo en este equipo: no se puede asignar como tarea.`);
+      }
+    } catch {
+      setError('No se pudo guardar la actividad. Intenta de nuevo.');
+      return;
+    } finally {
+      setGuardando(false);
     }
     setTimeout(() => setAviso(''), 5000);
     limpiar();
@@ -199,7 +209,7 @@ export const CrearActividad: React.FC<Props> = ({ alCrear, cuento, alCerrar }) =
           )}
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="ghost" size="md" onClick={limpiar}>Cancelar</Button>
-            <Button size="md" onClick={guardar} disabled={!!motivoSinGuardar} aria-describedby={motivoSinGuardar ? 'act-motivo' : undefined}>
+            <Button size="md" onClick={guardar} disabled={!!motivoSinGuardar || guardando} aria-describedby={motivoSinGuardar ? 'act-motivo' : undefined}>
               {edita ? 'Guardar cambios' : 'Guardar actividad'}
             </Button>
           </div>

@@ -3,6 +3,7 @@ import { Leaf } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/app/routes';
 import { OsoBurbuja } from '@/shared/components/OsoBurbuja';
+import { terminarSesionDelAlumno } from '@/sync/terminarSesionDelAlumno';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { Modal } from '@/shared/ui';
 
@@ -27,9 +28,9 @@ export const AvisoSesionVencida: React.FC = () => {
   if (!vencida || supervision) return null;
 
   const terminar = () => {
-    const { closeSessionExpiredModal, setActiveStudentId } = useAuthStore.getState();
-    closeSessionExpiredModal();
-    setActiveStudentId(null);
+    useAuthStore.getState().closeSessionExpiredModal();
+    // Cierra de verdad al niño (token, ingreso y servidor): si no, una recarga lo devolvería al menú.
+    terminarSesionDelAlumno();
     navigate(ROUTES.aulaAlumnos);
   };
 

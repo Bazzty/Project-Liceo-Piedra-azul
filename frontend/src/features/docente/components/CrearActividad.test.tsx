@@ -52,6 +52,28 @@ describe('CrearActividad', () => {
     expect(guardado.origen).toBe('local');
   });
 
+  it('un doble clic en guardar no duplica la actividad, y si falla lo dice', async () => {
+    let terminar: () => void = () => undefined;
+    api.crearCuento.mockImplementationOnce(() => new Promise<void>((r) => (terminar = r)));
+    const u = await abrirYBuscar('vaca,gallina,caballo,oveja');
+    await screen.findByRole('img', { name: 'oveja' });
+    const guardar = screen.getByRole('button', { name: 'Guardar actividad' });
+    await u.dblClick(guardar);
+    expect(api.crearCuento).toHaveBeenCalledTimes(1);
+    expect(guardar).toBeDisabled();
+    terminar();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('no se puede asignar'));
+  });
+
+  it('si no se puede guardar la actividad, muestra el error y deja volver a intentarlo', async () => {
+    api.crearCuento.mockRejectedValueOnce(new Error('disco lleno'));
+    const u = await abrirYBuscar('vaca,gallina,caballo,oveja');
+    await screen.findByRole('img', { name: 'oveja' });
+    await u.click(screen.getByRole('button', { name: 'Guardar actividad' }));
+    expect(await screen.findByText('No se pudo guardar la actividad. Intenta de nuevo.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar actividad' })).toBeEnabled();
+  });
+
   it('quitar un dibujo deja la palabra fuera con aviso', async () => {
     const u = await abrirYBuscar('vaca,gallina,caballo,oveja');
     await screen.findByRole('img', { name: 'oveja' });

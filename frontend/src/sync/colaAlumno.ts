@@ -1,5 +1,6 @@
 import { enviarRegistros, leerSesionAlumno, type CuerpoDeRegistros } from '@/api/alumno';
 import { db, type Pendiente } from '@/db/db';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 
 /**
  * Cola de lo que el niño hace (progreso, lecturas, juegos, calma, tablero). Primero se guarda en IndexedDB, así no se
@@ -9,6 +10,10 @@ import { db, type Pendiente } from '@/db/db';
 
 export const LOTE_MAXIMO = 200;
 const CADA_MS = 60_000;
+/** Un ítem que el servidor no recibe (403, 404, 5xx...) se conserva este tiempo y luego se descarta. */
+export const EDAD_MAXIMA_MS = 7 * 24 * 60 * 60 * 1000;
+/** Un ítem cuyo token el servidor ya no reconoce (401) se conserva este tiempo por si fue un fallo pasajero. */
+export const GRACIA_SIN_SESION_MS = 24 * 60 * 60 * 1000;
 
 /** Cómo se llama cada tipo en el cuerpo de `POST /alumno/registros`. */
 const CLAVE_DE_TIPO = {
@@ -32,7 +37,13 @@ export interface ItemParaEncolar {
  * no hace nada. Devuelve si quedó en la cola.
  */
 export async function encolar(item: ItemParaEncolar): Promise<boolean> {
-  const sesion = leerSesionAlumno();
+  // localStorage puede no estar disponible (modo privado): entonces vale la sesión que tiene el store en memoria.
+  const delStore = useAuthStore.getState();
+  const sesion =
+    leerSesionAlumno() ??
+    (delStore.alumnoToken && delStore.activeStudentId && !delStore.supervision
+      ? { token: delStore.alumnoToken, ingresoId: delStore.ingresoId ?? '', estudianteId: delStore.activeStudentId }
+      : null);
   if (!sesion || sesion.estudianteId !== item.estudianteId) return false;
   const payload = { ...item.payload };
   // El progreso no lleva ingreso (el servidor lo guarda por niño y cuento); lo demás sí.
@@ -59,8 +70,8 @@ let enCurso: Promise<number> | null = null;
 
 /**
  * Manda lo pendiente en lotes de hasta 200, de a un token por vez y del más antiguo al más nuevo.
- * Aceptados y rechazados se borran (los rechazados se avisan por consola y no se reintentan). Con error de red o 5xx
- * se conserva todo y se corta; con 401 se conserva lo de ese token y se sigue con los demás. Nunca hay dos envíos a la vez:
+ * Aceptados y rechazados se borran (los rechazados se avisan por consola y no se reintentan). Con error de red, 5xx, 403 o 404
+ * se conserva todo (hasta 7 días) y se corta; con 401 se conserva un día lo de ese token y se sigue con los demás; solo un 400/422 descarta. Nunca hay dos envíos a la vez:
  * si ya hay uno en curso se devuelve ese. Resuelve con cuántos ítems salieron de la cola.
  */
 export function enviarPendientes(): Promise<number> {
@@ -71,10 +82,25 @@ export function enviarPendientes(): Promise<number> {
   return enCurso;
 }
 
+/** Descarta lo que ya no vale la pena reintentar: muy viejo, o de un token que el servidor rechaza hace más de un día. */
+async function descartarCaducados(ahora = Date.now()): Promise<void> {
+  const todos = await db.pendientes.toArray();
+  const caducados = todos.filter((p) => {
+    const creado = Date.parse(p.creado);
+    const sinSesion = p.sinSesionDesde ? Date.parse(p.sinSesionDesde) : NaN;
+    return (!Number.isNaN(creado) && ahora - creado > EDAD_MAXIMA_MS) || (!Number.isNaN(sinSesion) && ahora - sinSesion > GRACIA_SIN_SESION_MS);
+  });
+  if (caducados.length > 0) {
+    console.warn(`Se descartan ${caducados.length} registros del niño que no se pudieron enviar a tiempo.`);
+    await db.pendientes.bulkDelete(caducados.map((p) => p.id as number));
+  }
+}
+
 async function vaciar(): Promise<number> {
   let salieron = 0;
   const sinSesion = new Set<string>();
   try {
+    await descartarCaducados();
     for (;;) {
       const todos = await db.pendientes.orderBy('id').toArray();
       const siguiente = todos.find((p) => !sinSesion.has(p.token));
@@ -86,6 +112,9 @@ async function vaciar(): Promise<number> {
         for (const r of resultado.respuesta.rechazados) console.warn('El servidor rechazó un registro del niño; no se reintenta:', r);
       } else if (resultado.sinSesion) {
         sinSesion.add(siguiente.token);
+        // Se anota desde cuándo: pasada la gracia se descartan. Los de otros niños siguen su curso.
+        const ahora = new Date().toISOString();
+        await db.pendientes.bulkPut(todos.filter((p) => p.token === siguiente.token && !p.sinSesionDesde).map((p) => ({ ...p, sinSesionDesde: ahora })));
         continue;
       } else if (resultado.definitivo) {
         // Un solo ítem mal formado no debe llevarse al resto del lote: se prueban de a uno y solo cae el malo.
@@ -97,6 +126,9 @@ async function vaciar(): Promise<number> {
           await db.pendientes.delete(item.id as number);
           salieron += 1;
         }
+        continue;
+      } else if ([403, 404, 405].includes(resultado.estado)) {
+        sinSesion.add(siguiente.token); // Ese niño no se puede enviar ahora (se conserva hasta 7 días); los demás sí.
         continue;
       } else {
         return salieron; // Sin conexión, 5xx o demasiadas peticiones: se reintenta después.

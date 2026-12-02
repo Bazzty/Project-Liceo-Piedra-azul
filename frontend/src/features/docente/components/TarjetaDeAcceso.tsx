@@ -14,7 +14,8 @@ export const TarjetaDeAcceso: React.FC<{ nombre: string; codigo: string }> = ({ 
         </span>
         <div className="min-w-0">
           <p className="font-display text-xl font-semibold text-primary truncate">{nombre}</p>
-          <div className="mt-1.5 flex gap-1" aria-label={`Código: ${codigo.split('').join(' ')}`}>
+          <div className="mt-1.5 flex gap-1">
+            <span className="sr-only">{`Código: ${codigo.split('').join(' ')}`}</span>
             {codigo.split('').map((d, i) => (
               <span
                 key={i}
@@ -37,8 +38,9 @@ export const AVISO_DE_CODIGO = 'Este código se muestra solo ahora. Si se pierde
 export const CodigoGrande: React.FC<{ nombre: string; codigo: string }> = ({ nombre, codigo }) => (
   <div role="status" className="rounded-card border-2 border-brand bg-surface px-5 py-4 flex flex-col gap-2">
     <p className="text-sm font-semibold text-primary">Código de {nombre}</p>
-    <p className="font-display text-6xl font-semibold tracking-[0.3em] text-primary" aria-label={`Código de ${nombre}: ${codigo.split('').join(' ')}`}>
-      {codigo}
+    <p className="font-display text-6xl font-semibold tracking-[0.3em] text-primary">
+      <span className="sr-only">{codigo.split('').join(' ')}</span>
+      <span aria-hidden>{codigo}</span>
     </p>
     <p className="text-sm font-semibold text-statusWarn">{AVISO_DE_CODIGO}</p>
   </div>

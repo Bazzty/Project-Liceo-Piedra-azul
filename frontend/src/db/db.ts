@@ -21,6 +21,8 @@ export interface Pendiente {
   token: string;
   ingresoId?: string;
   creado: string;
+  /** Desde cuándo el servidor dice (401) que el token ya no vale; pasado un tiempo el ítem se descarta. */
+  sinSesionDesde?: string;
 }
 
 // Clases e Inicialización de Dexie.js

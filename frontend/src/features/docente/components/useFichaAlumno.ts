@@ -175,7 +175,15 @@ export function useFichaAlumno(alumnoId: string) {
 
   return {
     ficha,
-    error: consulta.error ? mensajeDeError(consulta.error, 'No se pudo cargar la actividad del estudiante.') : null,
-    reintentar: () => void consulta.refetch(),
+    // Si fallan las tareas no se dan por «sin tareas»: se dice, para que la ficha no mienta
+    error: consulta.error
+      ? mensajeDeError(consulta.error, 'No se pudo cargar la actividad del estudiante.')
+      : tareas.error
+        ? mensajeDeError(tareas.error, 'No se pudieron cargar las tareas del estudiante.')
+        : null,
+    reintentar: () => {
+      if (consulta.error) void consulta.refetch();
+      if (tareas.error) void tareas.refetch();
+    },
   };
 }

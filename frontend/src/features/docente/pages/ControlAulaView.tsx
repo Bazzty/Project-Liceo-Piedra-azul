@@ -63,8 +63,15 @@ export const ControlAulaView: React.FC = () => {
     let id = sesionAula?.id;
     if (!id && cursoId) {
       const r = await sesionAulaVigente(cursoId);
-      id = r.ok ? r.sesion?.id : undefined;
+      if (!r.ok) {
+        // Sin saber qué clase hay abierta en el servidor no se puede darla por terminada
+        setError('No se pudo terminar la clase: revisa la conexión e intenta de nuevo.');
+        setTrabajando(false);
+        return;
+      }
+      id = r.sesion?.id;
     }
+    // Solo se cierra aquí si el servidor la cerró (o si ya no había ninguna abierta)
     if (!id || (await cerrarSesionAula(id))) desactivarSesionAula();
     else setError('No se pudo terminar la clase: revisa la conexión e intenta de nuevo.');
     setTrabajando(false);

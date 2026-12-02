@@ -40,10 +40,12 @@ vi.mock('@/api', () => ({
     { id: 'borrador', nivelId: 'nivel-a', titulo: 'Borrador', estado: 'borrador', paginas: [] },
   ],
 }));
+const tareasServidor = vi.hoisted(() => ({ error: null as Error | null, refetch: vi.fn() }));
+
 vi.mock('@/api/docenteServidor', async (original) => ({
   ...(await original<typeof import('@/api/docenteServidor')>()),
   useActividadDeEstudiante: () => ({ data: actividad, error: null, refetch: vi.fn() }),
-  useTareasDelCurso: () => ({ data: [tarea] }),
+  useTareasDelCurso: () => ({ data: tareasServidor.error ? undefined : [tarea], error: tareasServidor.error, refetch: tareasServidor.refetch }),
 }));
 
 describe('useFichaAlumno con la actividad del servidor', () => {
@@ -75,5 +77,17 @@ describe('useFichaAlumno con la actividad del servidor', () => {
     const { result } = renderHook(() => useFichaAlumno('a3'));
 
     expect(result.current.ficha!.tareas).toEqual([]);
+  });
+
+  it('si fallan las tareas lo dice en vez de mostrarlas como «sin tareas», y reintenta', () => {
+    tareasServidor.error = new Error('No hay conexión con el servidor.');
+    try {
+      const { result } = renderHook(() => useFichaAlumno('a1'));
+      expect(result.current.error).toBe('No hay conexión con el servidor.');
+      result.current.reintentar();
+      expect(tareasServidor.refetch).toHaveBeenCalled();
+    } finally {
+      tareasServidor.error = null;
+    }
   });
 });

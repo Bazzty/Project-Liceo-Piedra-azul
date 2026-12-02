@@ -1,6 +1,5 @@
 import {
   leerSesionAlumno,
-  salir,
   yo,
   type EstudianteAlumno,
   type IngresoDelAlumno,
@@ -14,8 +13,10 @@ import { VOZ_POR_DEFECTO } from '@/shared/config/voces';
 import { useAuthStore, type SesionAulaLocal } from '@/shared/store/useAuthStore';
 import { usePlayerStore } from '@/shared/store/usePlayerStore';
 import { useThemeStore, type ThemeId } from '@/shared/store/useThemeStore';
-import { enviarPendientes } from '@/sync/colaAlumno';
+import { terminarSesionDelAlumno } from '@/sync/terminarSesionDelAlumno';
 import { refrescarDatosDelAlumno } from '@/sync/datosAlumno';
+
+export { terminarSesionDelAlumno };
 
 /** La sesión de aula del servidor, en la forma que guarda el store de este computador. */
 export const aSesionAulaLocal = (s: SesionAulaServidor): SesionAulaLocal => ({
@@ -64,16 +65,6 @@ export async function entrarComoAlumno(ingreso: IngresoDelAlumno, lugar: LugarDe
     sesionAula ? aSesionAulaLocal(sesionAula) : null,
   );
   void refrescarDatosDelAlumno(true);
-}
-
-/**
- * El niño sale: la pantalla vuelve de inmediato, sin esperar al servidor. En segundo plano se manda lo que quedaba
- * pendiente y luego se cierra su ingreso (sin conexión no se insiste: su token vence solo).
- */
-export function terminarSesionDelAlumno(): void {
-  const token = useAuthStore.getState().alumnoToken ?? leerSesionAlumno()?.token ?? null;
-  useAuthStore.getState().cerrarSesionAlumno();
-  if (token) void enviarPendientes().finally(() => void salir(token));
 }
 
 /**

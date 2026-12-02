@@ -74,6 +74,10 @@ class EstudianteController extends Controller
 
         DB::transaction(function () use ($modelo, $datos, $apoyos, $camposAjustes, $request) {
             $modelo->update($datos);
+            // Un niño dado de baja pierde sus sesiones abiertas al instante.
+            if (array_key_exists('activo', $datos) && ! $datos['activo']) {
+                $modelo->tokens()->delete();
+            }
             if ($apoyos !== null) {
                 $this->guardarApoyos($modelo, $apoyos);
             }
@@ -93,7 +97,7 @@ class EstudianteController extends Controller
     }
 
     /**
-     * Genera el código de tarjeta (5 dígitos). Se ve en claro solo en esta respuesta: en la base queda el HMAC.
+     * Genera el código de tarjeta (6 dígitos). Se ve en claro solo en esta respuesta: en la base queda el HMAC.
      * Un código nuevo anula el anterior y cierra las sesiones abiertas del niño.
      */
     public function codigo(Request $request, string $estudiante): JsonResponse
@@ -106,7 +110,7 @@ class EstudianteController extends Controller
 
         $codigo = DB::transaction(function () use ($modelo, $request) {
             do {
-                $codigo = str_pad((string) random_int(0, 99999), 5, '0', STR_PAD_LEFT);
+                $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
                 $hash = Estudiante::hashDeCodigo($codigo);
             } while (Estudiante::where('codigo_acceso_hash', $hash)->exists());
 

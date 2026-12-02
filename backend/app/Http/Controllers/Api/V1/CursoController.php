@@ -122,6 +122,7 @@ class CursoController extends Controller
                 ->whereIn('id', $datos['salen'])
                 ->pluck('id');
             Estudiante::whereIn('id', $bajas)->update(['activo' => false, 'updated_at' => now()]);
+            DB::table('personal_access_tokens')->where('tokenable_type', (new Estudiante)->getMorphClass())->whereIn('tokenable_id', $bajas)->delete();
             DB::table('periodo_bajas')->insert($bajas->map(fn ($id) => ['periodo_id' => $modelo->id, 'estudiante_id' => $id])->all());
             $modelo->update(['cerrado_en' => now()]);
             $this->registrar($request, 'periodo.cerrar', [

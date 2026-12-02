@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useAlumnos, useCuentos } from '@/api';
-import { useTareasDelCurso } from '@/api/docenteServidor';
+import { mensajeDeError, useTareasDelCurso } from '@/api/docenteServidor';
 import { palabrasDificiles, resultadosDeJuegos } from '@/features/docente/components/resultados';
 import { yaHayTareaPendiente } from '@/features/docente/components/tareas';
 import { useActividadesDelCurso } from '@/features/docente/components/useActividadesDelCurso';
@@ -30,20 +30,22 @@ const palabrasDe = (c: Cuento) => new Set(c.paginas.flatMap((p) => p.palabras.ma
 /**
  * Plan sugerido para la semana, a partir de cómo va el curso: avanzar en el nivel donde está, reforzar las
  * palabras que más cuestan y apoyar a quienes más lo necesitan. Son sugerencias: la docente acepta o ajusta.
+ * `propuestas` es null mientras carga o si falló algo del servidor: en ese caso `error` dice qué, para no hacerlo pasar por «sin plan».
  */
-export function usePlanSemanal(): PropuestaPlan[] | null {
+export function usePlanSemanal(): { propuestas: PropuestaPlan[] | null; error: string | null; reintentar: () => void } {
   const alumnos = useAlumnos();
   const cuentos = useCuentos();
   const cursoId = useCursoStore((s) => s.cursoId);
-  const { libro } = useLibroCurso();
-  const tareas = useTareasDelCurso(cursoId).data;
+  const { libro, error: errorLibro, reintentar: reintentarLibro } = useLibroCurso();
+  const consultaDeTareas = useTareasDelCurso(cursoId);
+  const tareas = consultaDeTareas.data;
   const idsDelCurso = useMemo(() => (alumnos ?? []).map((a) => a.id ?? '').filter(Boolean), [alumnos]);
-  const { porEstudiante, cargando } = useActividadesDelCurso(idsDelCurso);
+  const { porEstudiante, cargando, error: errorActividad } = useActividadesDelCurso(idsDelCurso);
 
-  return useMemo(() => {
+  const propuestas = useMemo(() => {
     if (!alumnos || !cuentos || !libro || !tareas || cargando) return null;
     const ids = idsDelCurso;
-    const publicados = cuentos.filter((c) => c.estado === 'publicado' && c.id);
+    const publicados = cuentos.filter((c) => c.estado === 'publicado' && c.id && c.origen !== 'local');
     const leidoPor = (cuentoId: string) =>
       [...porEstudiante.values()].filter((a) => a.progresos.some((p) => p.completado && p.cuento === cuentoId)).length;
     const propuestas: PropuestaPlan[] = [];
@@ -115,4 +117,14 @@ export function usePlanSemanal(): PropuestaPlan[] | null {
 
     return propuestas;
   }, [alumnos, cuentos, libro, tareas, cargando, idsDelCurso, porEstudiante]);
+
+  const error =
+    errorLibro ??
+    (consultaDeTareas.error ? mensajeDeError(consultaDeTareas.error, 'No se pudieron cargar las tareas del curso.') : null) ??
+    (errorActividad ? mensajeDeError(errorActividad, 'No se pudo cargar la actividad del curso.') : null);
+  const reintentar = () => {
+    reintentarLibro();
+    if (consultaDeTareas.error) void consultaDeTareas.refetch();
+  };
+  return { propuestas, error, reintentar };
 }

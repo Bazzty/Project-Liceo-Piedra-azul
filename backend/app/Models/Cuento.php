@@ -24,11 +24,12 @@ class Cuento extends Model
         return ['contenido' => 'array'];
     }
 
-    /** Busca por id (ULID) o por la clave que tenía el cuento en la app. */
-    public static function resolver(string $ref): ?self
+    /** Busca por id (ULID) o por la clave que tenía el cuento en la app. Con `$soloPublicados`, ignora borradores y cuentos en revisión. */
+    public static function resolver(string $ref, bool $soloPublicados = false): ?self
     {
         return static::query()
-            ->when(Str::isUlid($ref), fn ($q) => $q->where('id', $ref)->orWhere('clave_app', $ref), fn ($q) => $q->where('clave_app', $ref))
+            ->when($soloPublicados, fn ($q) => $q->where('estado', 'publicado'))
+            ->where(fn ($q) => $q->when(Str::isUlid($ref), fn ($q) => $q->where('id', $ref)->orWhere('clave_app', $ref), fn ($q) => $q->where('clave_app', $ref)))
             ->first();
     }
 

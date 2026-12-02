@@ -41,7 +41,7 @@ it('la docente genera el código y el niño entra con él: token y lugar casa', 
     [$docente, , $alumno] = aulaConDocente();
     $codigo = emitirCodigo($this, $docente, $alumno);
 
-    expect($codigo)->toMatch('/^\d{5}$/');
+    expect($codigo)->toMatch('/^\d{6}$/');
     app('auth')->forgetGuards();
 
     $login = $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk()
@@ -60,7 +60,7 @@ it('rechaza código inexistente, bloqueado e inactivo', function () {
     [$docente, , $alumno] = aulaConDocente();
     $codigo = emitirCodigo($this, $docente, $alumno);
     app('auth')->forgetGuards();
-    $otro = $codigo === '00000' ? '00001' : '00000';
+    $otro = $codigo === '000000' ? '000001' : '000000';
 
     $this->postJson('/api/v1/alumno/login', ['codigo' => $otro])->assertStatus(422)->assertJsonStructure(['message']);
 
@@ -117,7 +117,7 @@ it('sin la clave del servidor, los endpoints de código responden 503', function
     Sanctum::actingAs($docente);
 
     $this->postJson("/api/v1/estudiantes/{$alumno->id}/codigo")->assertStatus(503)->assertJsonStructure(['message']);
-    $this->postJson('/api/v1/alumno/login', ['codigo' => '12345'])->assertStatus(503);
+    $this->postJson('/api/v1/alumno/login', ['codigo' => '123456'])->assertStatus(503);
 });
 
 it('sesión de aula: abre, ingresa, reabre la misma y al cerrar el token deja de servir', function () {
@@ -194,9 +194,9 @@ it('regenerar el código revoca los tokens previos y el código viejo ya no entr
 
 it('limita el login a 10 por minuto por IP', function () {
     foreach (range(1, 10) as $i) {
-        $this->postJson('/api/v1/alumno/login', ['codigo' => '00000'])->assertStatus(422);
+        $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(422);
     }
-    $this->postJson('/api/v1/alumno/login', ['codigo' => '00000'])->assertStatus(429);
+    $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(429);
 });
 
 it('salir deja fin_at y el token deja de servir', function () {

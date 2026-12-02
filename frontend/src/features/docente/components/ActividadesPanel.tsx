@@ -42,8 +42,9 @@ export const ActividadesPanel: React.FC = () => {
   const [params] = useSearchParams();
   const refuerzoDe = params.get('alumno');
 
-  const plan = usePlanSemanal();
-  const publicados = useMemo(() => (cuentos ?? []).filter((c) => c.estado === 'publicado'), [cuentos]);
+  const { propuestas: plan, error: errorDelPlan, reintentar: reintentarPlan } = usePlanSemanal();
+  // Las actividades propias (origen 'local') viven solo en este navegador: el servidor no las conoce y rechazaría la tarea.
+  const publicados = useMemo(() => (cuentos ?? []).filter((c) => c.estado === 'publicado' && c.origen !== 'local'), [cuentos]);
   const idsDelCurso = useMemo(() => (alumnos ?? []).map((a) => a.id ?? '').filter(Boolean), [alumnos]);
   const actividadesDelCurso = useActividadesDelCurso(idsDelCurso);
   const desde = useDesdeDeActividad();
@@ -76,7 +77,7 @@ export const ActividadesPanel: React.FC = () => {
 
   // Por defecto, el cuento que más palabras difíciles incluye
   const masAdecuado = [...sugeridos.cuentos.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[0];
-  const cuentoId = cuentoElegido ?? masAdecuado ?? publicados[0]?.id ?? '';
+  const cuentoId = (cuentoElegido && publicados.some((c) => c.id === cuentoElegido) ? cuentoElegido : null) ?? masAdecuado ?? publicados[0]?.id ?? '';
   const nombreDe = (id: string) => alumnos?.find((a) => a.id === id)?.nombre ?? 'Estudiante';
 
   const dificultadCurso = useMemo(
@@ -140,6 +141,8 @@ export const ActividadesPanel: React.FC = () => {
         descripcion="Deja un cuento con sus juegos como tarea para todo el curso o para algunos niños, y mira quién la hizo y cómo le fue."
       />
 
+      {errorDelPlan && <ErrorDeCarga mensaje={`No se pudo armar el plan sugerido: ${errorDelPlan}`} onReintentar={reintentarPlan} />}
+
       {plan && plan.length > 0 && (
         <Hoja aria-label="Plan sugerido para la semana">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -189,6 +192,7 @@ export const ActividadesPanel: React.FC = () => {
       {propias.length > 0 && !cuentoEnEdicion && (
         <Hoja aria-label="Mis actividades propias">
           <h2 className="font-display text-2xl font-semibold text-primary">Mis actividades propias</h2>
+          <p className="mt-1 text-sm text-secondary">Solo están en este equipo: no se pueden asignar como tarea.</p>
           <ul className="mt-2 flex flex-col">
             {propias.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-borderCustom py-3">

@@ -30,6 +30,12 @@ interface AdminLayoutProps {
   activeSection: AdminSection;
 }
 
+/** Vacía los cursos y las consultas al servidor que guardó el panel de la cuenta que se va. */
+const olvidarDatosDelPanel = () => {
+  useCursoStore.setState({ cursos: [], cargado: false, cargadoPara: null, cargadoEn: 0, error: null });
+  clienteDeConsultas.clear();
+};
+
 /** Marco del panel docente: barra lateral de papel con íconos de colores y contenido en tarjetas. */
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSection }) => {
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -79,10 +85,18 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
     if (user) void sincronizarCuentosSiHaceFalta();
   }, [user]);
 
+  // Cualquier cierre de sesión (el botón, la inactividad, el vencimiento del token) deja limpio lo que se trajo del
+  // servidor: la siguiente cuenta de este equipo no debe ver los datos de la anterior.
+  useEffect(
+    () =>
+      useAuthStore.subscribe((estado, anterior) => {
+        if (anterior.user && !estado.user) olvidarDatosDelPanel();
+      }),
+    [],
+  );
+
   const cerrarSesion = () => {
-    // Otra cuenta en este equipo debe ver sus propios cursos.
-    useCursoStore.setState({ cursos: [], cargado: false, cargadoPara: null, cargadoEn: 0, error: null });
-    clienteDeConsultas.clear();
+    olvidarDatosDelPanel();
     logout();
     navigate(ROUTES.inicio);
   };

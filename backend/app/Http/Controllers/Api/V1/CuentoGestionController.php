@@ -267,10 +267,10 @@ class CuentoGestionController extends Controller
             'contenido.paginas.*.palabras.*.silabas.*' => ['array'],
             'contenido.paginas.*.palabras.*.silabas.*.texto' => ['sometimes', 'nullable', 'string', 'max:20'],
             // Solo archivos de la app, de ARASAAC o dibujos guardados (data:image): las tablets no deben pedir nada a terceros.
-            'contenido.portadaUrl' => ['nullable', 'string', 'max:300000', 'regex:'.self::URL_IMAGEN],
-            'contenido.paginas.*.imagenPaginaUrl' => ['nullable', 'string', 'max:300000', 'regex:'.self::URL_IMAGEN],
+            'contenido.portadaUrl' => ['nullable', 'string', 'max:150000', 'regex:'.self::URL_IMAGEN],
+            'contenido.paginas.*.imagenPaginaUrl' => ['nullable', 'string', 'max:150000', 'regex:'.self::URL_IMAGEN],
             'contenido.paginas.*.audioPaginaUrl' => ['nullable', 'string', 'max:2048', 'regex:'.self::URL_AUDIO],
-            'contenido.paginas.*.palabras.*.pictogramaUrl' => ['nullable', 'string', 'max:300000', 'regex:'.self::URL_IMAGEN],
+            'contenido.paginas.*.palabras.*.pictogramaUrl' => ['nullable', 'string', 'max:150000', 'regex:'.self::URL_IMAGEN],
             'contenido.paginas.*.palabras.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:'.self::URL_AUDIO],
             'contenido.paginas.*.palabras.*.silabas.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:'.self::URL_AUDIO],
         ], [

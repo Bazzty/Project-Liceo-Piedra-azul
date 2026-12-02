@@ -5,11 +5,10 @@ export type VelocidadBarrido = 'lento' | 'normal' | 'rapido';
 
 export type PasoAgenda = 'leer' | 'hablar' | 'estrellas';
 
-/** Lo que se guarda para cada niño: no se arrastra de un niño al siguiente en el mismo equipo. */
+/** Lo que se guarda para cada niño: no se arrastra de un niño al siguiente en el mismo equipo. La agenda NO va aquí: es de la clase. */
 export interface AjustesPorAlumno {
   sonido: boolean;
   barridoVelocidad: VelocidadBarrido;
-  agenda: [PasoAgenda, PasoAgenda];
 }
 
 const AGENDA_INICIAL: [PasoAgenda, PasoAgenda] = ['leer', 'hablar'];
@@ -49,16 +48,13 @@ export const useAjustesStore = create<AjustesState>()(
     (set, get) => {
       /** Cambia un ajuste de los que van por niño: se aplica ahora y se guarda a nombre del niño activo. */
       const cambiar = (cambios: Partial<AjustesPorAlumno>) => {
-        const { alumnoId, porAlumno, sonido, barridoVelocidad, agenda } = get();
+        const { alumnoId, porAlumno, sonido, barridoVelocidad } = get();
         if (!alumnoId) {
-          set({
-            ...cambios,
-            ...(cambios.agenda ? { agendaClase: cambios.agenda } : {}),
-          });
+          set(cambios);
           return;
         }
         const propios: AjustesPorAlumno = {
-          ...{ sonido, barridoVelocidad, agenda },
+          ...{ sonido, barridoVelocidad },
           ...porAlumno[alumnoId],
           ...cambios,
         };
@@ -75,7 +71,7 @@ export const useAjustesStore = create<AjustesState>()(
             alumnoId,
             sonido: propios?.sonido ?? true,
             barridoVelocidad: propios?.barridoVelocidad ?? 'normal',
-            agenda: propios?.agenda ?? agendaClase,
+            agenda: agendaClase,
           });
         },
         sonido: true,
@@ -91,7 +87,8 @@ export const useAjustesStore = create<AjustesState>()(
         setBarrido: (barrido) => set({ barrido }),
         setBarridoVelocidad: (barridoVelocidad) => cambiar({ barridoVelocidad }),
         setPocasOpciones: (pocasOpciones) => set({ pocasOpciones }),
-        setAgenda: (agenda) => cambiar({ agenda }),
+        // La agenda es de la clase (la deja la docente): nunca se guarda a nombre del último niño que usó el equipo.
+        setAgenda: (agenda) => set({ agenda, agendaClase: agenda }),
       };
     },
     {
