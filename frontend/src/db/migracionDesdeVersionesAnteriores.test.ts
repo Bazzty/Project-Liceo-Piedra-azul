@@ -42,7 +42,7 @@ describe('abrir con el código actual una base que ya existía', () => {
     const nueva = new LeerParaTodosDB();
     await nueva.open();
     try {
-      expect(nueva.verno).toBe(7);
+      expect(nueva.verno).toBe(8);
       const tablas = nueva.tables.map((t) => t.name);
       expect(tablas).toEqual(expect.arrayContaining(['categorias', 'tableros', 'misCuentos', 'registros']));
       expect(await nueva.misCuentos.count()).toBe(1);
@@ -108,7 +108,7 @@ describe('abrir con el código actual una base que ya existía', () => {
     const nueva = new LeerParaTodosDB();
     await nueva.open();
     try {
-      expect(nueva.verno).toBe(7);
+      expect(nueva.verno).toBe(8);
       expect(await nueva.progresos.count()).toBe(1);
       expect(await nueva.registros.count()).toBe(1);
       expect(await nueva.pendientes.count()).toBe(0);

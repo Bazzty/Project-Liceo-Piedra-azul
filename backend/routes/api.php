@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\CuentoController;
 use App\Http\Controllers\Api\V1\CuentoGestionController;
 use App\Http\Controllers\Api\V1\CurriculoController;
 use App\Http\Controllers\Api\V1\CursoController;
+use App\Http\Controllers\Api\V1\DibujoController;
 use App\Http\Controllers\Api\V1\EstudianteController;
 use App\Http\Controllers\Api\V1\SesionAulaController;
 use App\Http\Controllers\Api\V1\TemaController;
@@ -27,6 +28,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'alumno', 'throttle:alumno'])->group(function () {
         Route::get('/alumno/yo', [AlumnoAccesoController::class, 'yo']);
         Route::put('/alumno/osito', [AlumnoOsitoController::class, 'guardar']);
+        Route::get('/alumno/dibujos', [DibujoController::class, 'index']);
+        Route::post('/alumno/dibujos', [DibujoController::class, 'store']);
+        Route::delete('/alumno/dibujos/{dibujo}', [DibujoController::class, 'destroy'])->whereUlid('dibujo');
         Route::post('/alumno/salir', [AlumnoAccesoController::class, 'salir']);
     });
 
@@ -46,6 +50,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/estudiantes', [EstudianteController::class, 'index'])->middleware('rol:admin,docente');
             Route::post('/estudiantes', [EstudianteController::class, 'store'])->middleware('rol:admin,docente');
             Route::patch('/estudiantes/{estudiante}', [EstudianteController::class, 'update'])->middleware('rol:admin,docente');
+            Route::get('/estudiantes/{estudiante}/dibujos', [DibujoController::class, 'delEstudiante'])->middleware('rol:admin,docente')->whereUlid('estudiante');
             Route::post('/estudiantes/{estudiante}/codigo', [EstudianteController::class, 'codigo'])->middleware('rol:admin,docente');
 
             Route::get('/cursos', [CursoController::class, 'index'])->middleware('rol:admin,docente');

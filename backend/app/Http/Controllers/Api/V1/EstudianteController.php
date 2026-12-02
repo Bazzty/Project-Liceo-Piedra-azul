@@ -23,6 +23,9 @@ class EstudianteController extends Controller
 
     private const APOYOS = ['vozLenta', 'sinMovimiento', 'barrido', 'pocasOpciones', 'sinTienda'];
 
+    /** Actividades de la zona de calma que la docente puede dejar disponibles para un niño. */
+    public const ACTIVIDADES_CALMA = ['respirar', 'burbujas', 'luciernagas', 'dibujar', 'sonidos'];
+
     /** Voces que la app sabe usar (VozId del frontend). */
     private const VOCES = ['catalina-cl'];
 
@@ -70,7 +73,7 @@ class EstudianteController extends Controller
         $apoyos = $datos['apoyos'] ?? null;
         unset($datos['apoyos']);
         // Solo los nombres de lo que cambió; el texto de la nota y los motivos no van al registro.
-        $camposAjustes = array_values(array_intersect(['tema_visual', 'personaje', 'voz', 'nota_docente', 'apoyos'], [...array_keys($datos), ...($apoyos !== null ? ['apoyos'] : [])]));
+        $camposAjustes = array_values(array_intersect(['tema_visual', 'personaje', 'voz', 'calma', 'nota_docente', 'apoyos'], [...array_keys($datos), ...($apoyos !== null ? ['apoyos'] : [])]));
 
         DB::transaction(function () use ($modelo, $datos, $apoyos, $camposAjustes, $request) {
             $modelo->update($datos);
@@ -193,12 +196,16 @@ class EstudianteController extends Controller
 
         $requerido = $creando ? 'required' : 'sometimes';
 
-        return $request->validate([
+        $datos = $request->validate([
             'nombre' => [$requerido, 'string', 'max:60'],
             'inicial_apellido' => ['sometimes', 'nullable', 'string', 'size:1', 'regex:/^\p{Lu}$/u'],
             'tema_visual' => ['sometimes', 'in:'.implode(',', self::TEMAS)],
             'personaje' => ['sometimes', 'nullable', 'string', 'max:40'],
             'voz' => ['sometimes', 'nullable', 'in:'.implode(',', self::VOCES)],
+            'calma' => ['sometimes', 'nullable', 'array'],
+            'calma.actividades' => ['required_with:calma', 'array', 'min:1', 'max:5'],
+            'calma.actividades.*' => ['string', 'distinct', 'in:'.implode(',', self::ACTIVIDADES_CALMA)],
+            'calma.sugerida' => ['nullable', 'string', 'in_array:calma.actividades.*'],
             'nota_docente' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'apoyos' => ['sometimes', 'array', 'max:5'],
             'apoyos.*.apoyo' => ['required', 'in:'.implode(',', self::APOYOS)],
@@ -214,10 +221,23 @@ class EstudianteController extends Controller
             'inicial_apellido.regex' => 'La inicial del apellido debe ser una letra.',
             'tema_visual.in' => 'El color elegido no es válido.',
             'voz.in' => 'La voz elegida no es válida.',
+            'calma.actividades.min' => 'Deja al menos una actividad de calma.',
+            'calma.actividades.*.in' => 'La actividad de calma elegida no es válida.',
+            'calma.sugerida.in_array' => 'La actividad sugerida debe estar entre las elegidas.',
             'nota_docente.max' => 'La nota no puede pasar de 2000 caracteres.',
             'apoyos.*.apoyo.in' => 'El apoyo elegido no es válido.',
             'activo.boolean' => 'El valor de activo no es válido.',
         ]);
+
+        // La configuración de calma se guarda solo con sus dos claves; null la restablece (todas, sin sugerencia).
+        if (isset($datos['calma'])) {
+            $datos['calma'] = [
+                'actividades' => array_values($datos['calma']['actividades']),
+                'sugerida' => $datos['calma']['sugerida'] ?? null,
+            ];
+        }
+
+        return $datos;
     }
 
     /** @return array<string, mixed> */
@@ -235,6 +255,7 @@ class EstudianteController extends Controller
             'personaje' => $e->personaje,
             'voz' => $e->voz,
             'osito' => $e->osito,
+            'calma' => $e->calma,
             'nota_docente' => $e->nota_docente,
             'apoyos' => (object) $apoyos,
             'activo' => $e->activo,

@@ -98,7 +98,7 @@ export const LayoutEstudiante: React.FC<LayoutEstudianteProps> = ({ children, on
 
         <div className="flex items-center justify-end gap-2">
           <BotonHablar />
-          <button type="button" className={BOTON_ICONO} onClick={abrirCalma}>
+          <button type="button" className={BOTON_ICONO} onClick={() => abrirCalma('boton')}>
             <Leaf className="w-5 h-5" aria-hidden />
             <span className="hidden md:inline">Calma</span>
             <span className="sr-only md:hidden">Calma</span>

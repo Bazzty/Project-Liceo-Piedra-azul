@@ -36,6 +36,26 @@ describe('registroParaServidor', () => {
     });
   });
 
+  it('calma → también emoción, origen y las variantes de respiración', async () => {
+    const r: Registro = {
+      ...base,
+      tipo: 'calma',
+      calma: { actividades: ['respirar-flor', 'sonidos', 'respirar-cuadrada', 'dibujar'], animo: 'igual', emocion: 'asustado', origen: 'descanso', segundos: 30 },
+    };
+    expect(await registroParaServidor(r, ID)).toEqual({
+      tipo: 'calma',
+      payload: { id: ID, animo: 'igual', emocion: 'asustado', origen: 'descanso', segundos: 30, actividades: ['respirar-flor', 'sonidos', 'respirar-cuadrada', 'dibujar'], ocurrido_at: base.fecha },
+    });
+  });
+
+  it('calma → el origen se recorta a 40 caracteres y sin emoción ni origen no viajan', async () => {
+    const largo = await registroParaServidor({ ...base, tipo: 'calma', calma: { actividades: [], segundos: 1, origen: 'o'.repeat(50) } }, ID);
+    expect((largo?.payload as { origen: string }).origen).toHaveLength(40);
+    const sin = await registroParaServidor({ ...base, tipo: 'calma', calma: { actividades: [], segundos: 1 } }, ID);
+    expect(sin?.payload).not.toHaveProperty('emocion');
+    expect(sin?.payload).not.toHaveProperty('origen');
+  });
+
   it('tablero → pictogramas (la frase escrita con teclado no viaja)', async () => {
     const r: Registro = { ...base, tipo: 'tablero', pictogramaIds: ['pic-agua', 'pic-mas'] };
     expect(await registroParaServidor(r, ID)).toEqual({ tipo: 'tablero', payload: { id: ID, pictogramas: ['pic-agua', 'pic-mas'], ocurrido_at: base.fecha } });

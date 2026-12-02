@@ -32,7 +32,8 @@ const ajustesLocales = (e: EstudianteDelServidor): Partial<Alumno> => ({
   vozId: (e.voz ?? undefined) as VozId | undefined,
   notaDocente: e.nota_docente ?? '',
   apoyos: apoyosLocales(e),
-});
+  calma: e.calma ?? null,
+} as Partial<Alumno>);
 
 const nuevoAlumnoLocal = (e: EstudianteDelServidor): Alumno => ({
   id: e.id,
@@ -96,6 +97,8 @@ const aServidor = (cambios: Partial<Alumno>): AjustesParaServidor => {
       a ? [{ apoyo, activo: !!a.activo, ...(a.motivo ? { motivo: a.motivo } : {}), ...(a.desde ? { desde: a.desde } : {}) }] : [],
     );
   }
+  const calma = (cambios as { calma?: AjustesParaServidor['calma'] }).calma;
+  if (calma !== undefined) c.calma = calma;
   return c;
 };
 

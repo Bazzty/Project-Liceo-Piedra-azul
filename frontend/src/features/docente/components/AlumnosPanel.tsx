@@ -10,6 +10,9 @@ import { EstudiantesDeBaja } from '@/features/docente/components/EstudiantesDeBa
 import { NuevoCurso } from '@/features/docente/components/NuevoCurso';
 import { useCursoStore } from '@/features/docente/useCursoStore';
 import { ApoyosAlumno } from '@/features/docente/components/ApoyosAlumno';
+import { CalmaAlumno } from '@/features/docente/components/CalmaAlumno';
+import { DibujosAlumno } from '@/features/docente/components/DibujosAlumno';
+import { HistorialCalma } from '@/features/docente/components/HistorialCalma';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
 import { GraficoEvolucion } from '@/features/docente/components/GraficoEvolucion';
@@ -298,6 +301,12 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
       </div>
 
       <ApoyosAlumno alumno={alumno} />
+
+      <CalmaAlumno alumno={alumno} />
+
+      <HistorialCalma calma={ficha.calma} nombre={alumno.nombre} />
+
+      <DibujosAlumno alumnoId={alumnoId} nombre={alumno.nombre} />
 
       {errorAjustes && <p role="alert" className="text-sm font-semibold text-statusDanger">{errorAjustes}</p>}
 

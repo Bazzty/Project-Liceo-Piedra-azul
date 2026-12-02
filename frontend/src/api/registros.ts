@@ -42,14 +42,16 @@ export async function registroParaServidor(registro: Registro, id: string): Prom
     }
     case 'calma': {
       if (!registro.calma) return null;
-      const { animo, actividades, segundos } = registro.calma;
+      const { animo, actividades, segundos, emocion, origen } = registro.calma;
       return {
         tipo: 'calma',
         payload: {
           id,
           ...(animo ? { animo } : {}),
+          ...(emocion ? { emocion } : {}),
+          ...(origen ? { origen: origen.slice(0, 40) } : {}),
           segundos: Math.min(3600, Math.max(0, Math.round(segundos))),
-          ...(actividades?.length ? { actividades: [...new Set(actividades)].slice(0, 4) } : {}),
+          ...(actividades?.length ? { actividades: [...new Set(actividades)].slice(0, 8) } : {}),
           ocurrido_at,
         },
       };

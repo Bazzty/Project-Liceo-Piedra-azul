@@ -52,7 +52,7 @@ class ActividadController extends Controller
         $dificiles = $this->agrupar('juego_palabras_dificiles', 'sesion_juego_id', 'palabra', $juegos->pluck('id'));
 
         $calma = $this->delAlumno('momentos_calma', $alumno, $desde)
-            ->get(['x.id', 'x.ingreso_id', 'i.lugar', 'x.animo', 'x.segundos', 'x.ocurrido_at']);
+            ->get(['x.id', 'x.ingreso_id', 'i.lugar', 'x.animo', 'x.emocion', 'x.origen', 'x.segundos', 'x.ocurrido_at']);
         $actividades = $this->agrupar('calma_actividades', 'momento_calma_id', 'actividad', $calma->pluck('id'));
 
         $tablero = $this->delAlumno('usos_tablero', $alumno, $desde)->get(['x.id', 'x.ingreso_id', 'i.lugar', 'x.ocurrido_at']);
@@ -79,8 +79,8 @@ class ActividadController extends Controller
                 'dificiles' => $dificiles[$f->id] ?? [], 'ocurrido_at' => $iso($f->ocurrido_at),
             ])->all(),
             'calma' => $calma->map(fn ($f) => [
-                'id' => $f->id, 'ingreso_id' => $f->ingreso_id, 'lugar' => $f->lugar, 'animo' => $f->animo, 'segundos' => $f->segundos,
-                'actividades' => $actividades[$f->id] ?? [], 'ocurrido_at' => $iso($f->ocurrido_at),
+                'id' => $f->id, 'ingreso_id' => $f->ingreso_id, 'lugar' => $f->lugar, 'animo' => $f->animo, 'emocion' => $f->emocion, 'origen' => $f->origen, 'segundos' => $f->segundos,
+                'actividades' => $actividades[$f->id] ?? [], 'ocurrido_at' => $iso($f->ocurrido_at), 'fecha' => $iso($f->ocurrido_at),
             ])->all(),
             'tablero' => $tablero->map(fn ($f) => [
                 'id' => $f->id, 'ingreso_id' => $f->ingreso_id, 'lugar' => $f->lugar, 'ocurrido_at' => $iso($f->ocurrido_at),

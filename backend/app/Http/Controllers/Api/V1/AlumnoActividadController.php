@@ -186,7 +186,7 @@ class AlumnoActividadController extends Controller
                     continue;
                 }
                 $nuevo = DB::table('momentos_calma')->insertOrIgnore([
-                    'id' => $c['id'], 'ingreso_id' => $ingreso, 'animo' => $c['animo'] ?? null, 'segundos' => $c['segundos'],
+                    'id' => $c['id'], 'ingreso_id' => $ingreso, 'animo' => $c['animo'] ?? null, 'emocion' => $c['emocion'] ?? null, 'origen' => $c['origen'] ?? null, 'segundos' => $c['segundos'],
                     'ocurrido_at' => Carbon::parse($c['ocurrido_at'])->toIso8601String(),
                 ]);
                 if ($nuevo) {
@@ -318,8 +318,10 @@ class AlumnoActividadController extends Controller
                 'ingreso_id' => ['nullable', 'ulid'],
                 'animo' => ['nullable', 'in:peor,igual,mejor'],
                 'segundos' => ['required', 'integer', 'min:0', 'max:3600'],
-                'actividades' => ['nullable', 'array', 'max:4'],
-                'actividades.*' => ['in:respirar,burbujas,luciernagas,dibujar'],
+                'emocion' => ['nullable', 'in:enojado,triste,asustado,cansado,nervioso,bien'],
+                'origen' => ['nullable', 'string', 'max:40'],
+                'actividades' => ['nullable', 'array', 'max:8'],
+                'actividades.*' => ['in:respirar,burbujas,luciernagas,dibujar,sonidos,respirar-flor,respirar-globo,respirar-cuadrada'],
                 'ocurrido_at' => ['required', 'date'],
             ],
             default => [

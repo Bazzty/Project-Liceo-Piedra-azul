@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { entrarDesdeAula, enviarRegistros, leerSesionAlumno, guardarSesionAlumno, loginConCodigo, tareas, alVencerLaSesionDelAlumno } from '@/api/alumno';
+import { borrarDibujo, dibujos, guardarDibujo, entrarDesdeAula, enviarRegistros, leerSesionAlumno, guardarSesionAlumno, loginConCodigo, tareas, alVencerLaSesionDelAlumno } from '@/api/alumno';
 
 const respuesta = (estado: number, cuerpo?: unknown) =>
   Promise.resolve(new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } }));
@@ -152,5 +152,62 @@ describe('tiempo máximo de las peticiones', () => {
       vi.stubGlobal('fetch', vi.fn(() => respuesta(estado, {})));
       expect(await enviarRegistros('tok', {})).toMatchObject({ ok: false, estado, definitivo });
     }
+  });
+});
+
+describe('dibujos del niño', () => {
+  const fetchFalso = vi.fn();
+  beforeEach(() => {
+    localStorage.clear();
+    guardarSesionAlumno({ token: 'tok-1', ingresoId: 'i', estudianteId: 'est-1', lugar: 'casa' });
+    vi.stubGlobal('fetch', fetchFalso);
+  });
+  afterEach(() => {
+    fetchFalso.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it('guardarDibujo: POST con id e imagen y el token del niño; 201 → ok', async () => {
+    fetchFalso.mockReturnValue(respuesta(201, { id: 'ID1', creado: '2026-12-02T10:00:00Z', imagen: 'data:image/webp;base64,QQ==' }));
+    const r = await guardarDibujo('ID1', 'data:image/webp;base64,QQ==');
+    expect(r).toMatchObject({ ok: true, dibujo: { id: 'ID1' } });
+    const [url, init] = fetchFalso.mock.calls[0];
+    expect(url).toBe('/api/v1/alumno/dibujos');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer tok-1');
+    expect(JSON.parse(init.body)).toEqual({ id: 'ID1', imagen: 'data:image/webp;base64,QQ==' });
+  });
+
+  it.each([
+    [422, true],
+    [413, true],
+    [503, false],
+    [401, false],
+    [0, false],
+  ])('guardarDibujo: %i → definitivo=%s', async (estado, definitivo) => {
+    if (estado === 0) fetchFalso.mockRejectedValue(new TypeError('red'));
+    else fetchFalso.mockReturnValue(respuesta(estado, { message: 'x' }));
+    expect(await guardarDibujo('ID1', 'x')).toEqual({ ok: false, definitivo });
+  });
+
+  it('guardarDibujo: sin sesión del niño ni token no hace ninguna petición', async () => {
+    localStorage.clear();
+    expect(await guardarDibujo('ID1', 'x')).toEqual({ ok: false, definitivo: false });
+    expect(fetchFalso).not.toHaveBeenCalled();
+  });
+
+  it('dibujos: GET con la lista; borrarDibujo: DELETE 204 → true, 404 → true, 500 → false', async () => {
+    fetchFalso.mockReturnValue(respuesta(200, [{ id: 'a', creado: 'x', imagen: 'y' }]));
+    expect(await dibujos()).toEqual({ ok: true, datos: [{ id: 'a', creado: 'x', imagen: 'y' }] });
+    expect(fetchFalso.mock.calls[0][0]).toBe('/api/v1/alumno/dibujos');
+
+    fetchFalso.mockReturnValueOnce(respuesta(204));
+    expect(await borrarDibujo('a')).toBe(true);
+    expect(fetchFalso.mock.calls[1][0]).toBe('/api/v1/alumno/dibujos/a');
+    expect(fetchFalso.mock.calls[1][1].method).toBe('DELETE');
+    fetchFalso.mockReturnValueOnce(respuesta(404, {}));
+    expect(await borrarDibujo('a')).toBe(true);
+    fetchFalso.mockReturnValueOnce(respuesta(500, {}));
+    expect(await borrarDibujo('a')).toBe(false);
   });
 });
