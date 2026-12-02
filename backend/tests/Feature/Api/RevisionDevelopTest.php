@@ -44,6 +44,10 @@ it('un cuento no acepta imágenes de otros sitios, pero sí las de la app, ARASA
     expect($creado->json('contenido.paginas.0.textoCompleto'))->toBe('Misi.')
         ->and($creado->json('contenido.paginas.0.palabras.0.texto'))->toBe('Misi');
 
+    // El navegador lee «\» como «/»: «/\tracker.example» saldría a un tercero.
+    $this->postJson('/api/v1/cuentos', $cuento('/\\tracker.example/p.png'))->assertUnprocessable();
+    $this->postJson('/api/v1/cuentos', $cuento('/pictogramas/\\tracker.example/p.png'))->assertUnprocessable();
+
     $muchas = array_fill(0, 61, $pagina('/pictogramas/arasaac/gato.png'));
     $this->postJson('/api/v1/cuentos', ['nivel_codigo' => 'A', 'titulo' => 'Largo', 'contenido' => ['paginas' => $muchas]])->assertUnprocessable();
 });
@@ -81,4 +85,27 @@ it('al desactivar a la única docente de un curso se avisa que quedó sin docent
 
     $this->patchJson("/api/v1/usuarios/{$sola->id}", ['activo' => false])->assertOk()->assertJsonPath('cursos_sin_docente', ['Kínder A']);
     $this->patchJson("/api/v1/usuarios/{$acompanada->id}", ['activo' => false])->assertOk()->assertJsonPath('cursos_sin_docente', []);
+});
+
+it('el contenido del cuento solo guarda claves conocidas y valida la imagen de cada página', function () {
+    Sanctum::actingAs(User::factory()->create(['rol' => 'docente']));
+    $cuento = fn (array $pagina) => ['nivel_codigo' => 'A', 'titulo' => 'Misi', 'contenido' => ['paginas' => [$pagina]]];
+
+    $this->postJson('/api/v1/cuentos', $cuento(['numeroPagina' => 1, 'textoCompleto' => 'Misi.', 'palabras' => [], 'imagenPaginaUrl' => 'https://tracker.example/x.png']))
+        ->assertUnprocessable();
+    $this->postJson('/api/v1/cuentos', ['nivel_codigo' => 'A', 'titulo' => 'Misi', 'contenido' => ['paginas' => ['hola']]])->assertUnprocessable();
+    $this->postJson('/api/v1/cuentos', $cuento(['numeroPagina' => 1, 'textoCompleto' => 'Misi.', 'palabras' => ['hola']]))->assertUnprocessable();
+
+    $creado = $this->postJson('/api/v1/cuentos', $cuento([
+        'numeroPagina' => 1,
+        'textoCompleto' => 'Misi.',
+        'rastreo' => 'https://tracker.example/x.png',
+        'palabras' => [['texto' => 'Misi', 'otra' => 'x', 'silabas' => [['texto' => 'Mi', 'audioUrl' => '/audio/mi.mp3', 'extra' => 1]]]],
+    ]))->assertCreated();
+
+    expect($creado->json('contenido.paginas.0'))->toEqual([
+        'numeroPagina' => 1,
+        'textoCompleto' => 'Misi.',
+        'palabras' => [['texto' => 'Misi', 'silabas' => [['texto' => 'Mi', 'audioUrl' => '/audio/mi.mp3']]]],
+    ]);
 });

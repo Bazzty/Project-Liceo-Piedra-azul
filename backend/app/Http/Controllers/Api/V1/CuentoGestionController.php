@@ -24,6 +24,12 @@ use Illuminate\Validation\ValidationException;
  */
 class CuentoGestionController extends Controller
 {
+    // Rutas de la app (/...) o de ARASAAC. Sin «\»: el navegador lo lee como «/» y «/\otro.sitio» saldría a un tercero.
+    private const URL_AUDIO = '#^(/[^/\s\\\\][^\s\\\\]*|https://(api|static)\.arasaac\.org/[^\s\\\\]*)$#';
+
+    // Lo mismo, más los dibujos guardados como data:image.
+    private const URL_IMAGEN = '#^(/[^/\s\\\\][^\s\\\\]*|https://(api|static)\.arasaac\.org/[^\s\\\\]*|data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$#';
+
     public function index(Request $request): JsonResponse
     {
         $cuentos = $this->visiblesPara($request->user())
@@ -251,14 +257,22 @@ class CuentoGestionController extends Controller
             'orden' => ['nullable', 'integer', 'min:1', 'max:32767'],
             'contenido' => [$obligatorio, 'array'],
             'contenido.paginas' => ['required_with:contenido', 'array', 'max:60'],
+            'contenido.paginas.*' => ['array'],
+            'contenido.paginas.*.textoCompleto' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'contenido.paginas.*.palabras' => ['sometimes', 'array', 'max:40'],
+            'contenido.paginas.*.palabras.*' => ['array'],
+            'contenido.paginas.*.palabras.*.texto' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'contenido.paginas.*.palabras.*.clave' => ['sometimes', 'nullable', 'string', 'max:100'],
             'contenido.paginas.*.palabras.*.silabas' => ['sometimes', 'array', 'max:10'],
+            'contenido.paginas.*.palabras.*.silabas.*' => ['array'],
+            'contenido.paginas.*.palabras.*.silabas.*.texto' => ['sometimes', 'nullable', 'string', 'max:20'],
             // Solo archivos de la app, de ARASAAC o dibujos guardados (data:image): las tablets no deben pedir nada a terceros.
-            'contenido.portadaUrl' => ['nullable', 'string', 'max:300000', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*|data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$#'],
-            'contenido.paginas.*.audioPaginaUrl' => ['nullable', 'string', 'max:2048', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*)$#'],
-            'contenido.paginas.*.palabras.*.pictogramaUrl' => ['nullable', 'string', 'max:300000', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*|data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$#'],
-            'contenido.paginas.*.palabras.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*)$#'],
-            'contenido.paginas.*.palabras.*.silabas.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:#^(/[^/\\s][^\\s]*|https://(api|static)\\.arasaac\\.org/[^\\s]*)$#'],
+            'contenido.portadaUrl' => ['nullable', 'string', 'max:300000', 'regex:'.self::URL_IMAGEN],
+            'contenido.paginas.*.imagenPaginaUrl' => ['nullable', 'string', 'max:300000', 'regex:'.self::URL_IMAGEN],
+            'contenido.paginas.*.audioPaginaUrl' => ['nullable', 'string', 'max:2048', 'regex:'.self::URL_AUDIO],
+            'contenido.paginas.*.palabras.*.pictogramaUrl' => ['nullable', 'string', 'max:300000', 'regex:'.self::URL_IMAGEN],
+            'contenido.paginas.*.palabras.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:'.self::URL_AUDIO],
+            'contenido.paginas.*.palabras.*.silabas.*.audioUrl' => ['nullable', 'string', 'max:2048', 'regex:'.self::URL_AUDIO],
         ], [
             'nivel_codigo.required' => 'Elige el nivel.',
             'nivel_codigo.exists' => 'El nivel elegido no existe.',
@@ -271,6 +285,8 @@ class CuentoGestionController extends Controller
             'contenido.array' => 'El contenido del cuento no es válido.',
             'contenido.paginas.required_with' => 'El cuento necesita sus páginas.',
             'contenido.paginas.array' => 'Las páginas del cuento no son válidas.',
+            'contenido.paginas.*.array' => 'Las páginas del cuento no son válidas.',
+            'contenido.paginas.*.palabras.*.array' => 'Las palabras del cuento no son válidas.',
             'contenido.portadaUrl.max' => 'La dirección de la portada es demasiado larga.',
             'contenido.paginas.max' => 'El cuento no puede tener más de 60 páginas.',
             'contenido.paginas.*.palabras.max' => 'Una página no puede tener más de 40 palabras.',
@@ -281,11 +297,40 @@ class CuentoGestionController extends Controller
             throw ValidationException::withMessages(['titulo' => 'Escribe el título.']);
         }
         if (isset($datos['contenido'])) {
-            // validated() recorta lo que no tiene regla propia (texto de las páginas): se guarda la entrada ya validada.
-            $datos['contenido'] = Arr::only((array) $request->input('contenido'), ['paginas', 'portadaUrl']);
+            // Se guarda la entrada ya validada, solo con las claves conocidas de cada página, palabra y sílaba.
+            $datos['contenido'] = $this->limpiarContenido((array) $request->input('contenido'));
         }
 
         return $datos;
+    }
+
+    /**
+     * @param  array<string, mixed>  $contenido
+     * @return array<string, mixed>
+     */
+    private function limpiarContenido(array $contenido): array
+    {
+        $solo = fn (array $a, array $claves) => array_filter(Arr::only($a, $claves), fn ($v) => $v !== null);
+        $silaba = fn (array $s) => $solo($s, ['texto', 'audioUrl']);
+        $palabra = function (array $p) use ($solo, $silaba) {
+            $limpia = $solo($p, ['texto', 'clave', 'pictogramaUrl', 'audioUrl']);
+            if (isset($p['silabas'])) {
+                $limpia['silabas'] = array_map($silaba, array_values($p['silabas']));
+            }
+
+            return $limpia;
+        };
+        $pagina = function (array $p) use ($solo, $palabra) {
+            $limpia = $solo($p, ['numeroPagina', 'textoCompleto', 'audioPaginaUrl', 'imagenPaginaUrl']);
+            $limpia['palabras'] = array_map($palabra, array_values($p['palabras'] ?? []));
+
+            return $limpia;
+        };
+
+        return [
+            'paginas' => array_map($pagina, array_values($contenido['paginas'] ?? [])),
+            ...(isset($contenido['portadaUrl']) ? ['portadaUrl' => $contenido['portadaUrl']] : []),
+        ];
     }
 
     /** @return array<string, mixed> */
