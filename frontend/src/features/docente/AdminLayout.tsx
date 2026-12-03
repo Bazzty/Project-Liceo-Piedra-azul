@@ -39,6 +39,15 @@ const olvidarDatosDelPanel = () => {
 /** Marco del panel docente: barra lateral de papel con íconos de colores y contenido en tarjetas. */
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSection }) => {
   const [menuAbierto, setMenuAbierto] = useState(false);
+  // El cajón del menú (tablet vertical y móvil) se cierra con Escape
+  useEffect(() => {
+    if (!menuAbierto) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuAbierto(false);
+    };
+    document.addEventListener('keydown', alTeclear);
+    return () => document.removeEventListener('keydown', alTeclear);
+  }, [menuAbierto]);
   const { user, logout, terminarSupervision } = useAuthStore();
   const navigate = useNavigate();
 
@@ -107,9 +116,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
 
   return (
     <QueryClientProvider client={clienteDeConsultas}>
-    <div className="min-h-screen bg-app text-primary flex flex-col md:flex-row">
+    <div className="min-h-dvh bg-app text-primary flex flex-col lg:flex-row">
       {/* Barra superior en móvil */}
-      <div className="md:hidden print:hidden bg-rail text-rail-text border-b border-rail-line px-4 py-3 flex items-center justify-between sticky top-0 z-40">
+      <div className="lg:hidden print:hidden bg-rail text-rail-text border-b border-rail-line px-4 py-3 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-3">
           <MarcaPiedra className="w-8 h-8" />
           <span className="text-base font-medium text-primary">Leer para Todos</span>
@@ -127,8 +136,18 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
         </div>
       </div>
 
+      {menuAbierto && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Cerrar menú"
+          onClick={() => setMenuAbierto(false)}
+          className="lg:hidden print:hidden fixed inset-0 z-40 bg-black/40 cursor-default"
+        />
+      )}
+
       <aside
-        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line overflow-y-auto overscroll-contain transition-transform duration-300 md:sticky md:top-0 md:h-screen md:translate-x-0 md:shrink-0 ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line overflow-y-auto overscroll-contain transition-transform duration-300 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:shrink-0 ${
           menuAbierto ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

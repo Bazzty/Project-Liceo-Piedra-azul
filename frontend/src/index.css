@@ -15,6 +15,7 @@
     padding: 0;
     width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
   }
 
   /* La interfaz crece con la pantalla (todo está en rem): se ve llena en el computador de la sala */
@@ -104,4 +105,13 @@
   0% { opacity: 0; }
   20% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+/* Safari en iPad y iPhone hace zoom al enfocar un campo con letra menor a 16 px: en pantallas táctiles se evita. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
 }
