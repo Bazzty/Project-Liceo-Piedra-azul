@@ -1,12 +1,14 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db/db';
-import { agregarEstudiante, guardarAjustesEstudiante, sincronizarEstudiantes } from './estudiantes';
+import { agregarEstudiante, darDeBajaEstudiante, guardarAjustesEstudiante, reactivarEstudiante, sincronizarEstudiantes } from './estudiantes';
+import { clienteDeConsultas } from './docenteServidor';
 import { guardarAjustesEnServidor, type EstudianteDelServidor } from './servidor';
 
 const servidor = vi.hoisted(() => ({ lista: [] as EstudianteDelServidor[] }));
 vi.mock('./servidor', () => ({
   guardarAjustesEnServidor: vi.fn(),
+  cambiarEstadoEstudiante: vi.fn(async (id: string, activo: boolean) => ({ id, curso_id: 'c1', nombre: 'Luz', inicial_apellido: null, tema_visual: 'suave', personaje: null, voz: null, nota_docente: null, apoyos: {}, activo, creado: null })),
   listarEstudiantes: vi.fn(async () => servidor.lista),
   crearEstudiante: vi.fn(async (d: { nombre: string; inicial_apellido?: string }) => ({
     id: 'nuevo',
@@ -103,6 +105,19 @@ describe('estudiantes del servidor en el navegador', () => {
 
     expect(alumno).toMatchObject({ id: 'nuevo', nombre: 'Ema', apellido: 'P' });
     expect(await db.alumnos.get('nuevo')).toMatchObject({ nombre: 'Ema', apellido: 'P' });
+  });
+
+  it('al agregar, dar de baja o reactivar, vuelve a pedir el resumen del curso (el libro se actualiza sin recargar)', async () => {
+    const invalidar = vi.spyOn(clienteDeConsultas, 'invalidateQueries');
+    const deResumen = () => invalidar.mock.calls.filter(([f]) => JSON.stringify(f?.queryKey) === JSON.stringify(['docente', 'resumen'])).length;
+
+    await agregarEstudiante({ nombre: 'Ema' });
+    expect(deResumen()).toBe(1);
+    await darDeBajaEstudiante('nuevo');
+    expect(deResumen()).toBe(2);
+    await reactivarEstudiante('nuevo', 'c1');
+    expect(deResumen()).toBe(3);
+    invalidar.mockRestore();
   });
 
   describe('guardarAjustesEstudiante', () => {
