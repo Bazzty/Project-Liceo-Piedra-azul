@@ -252,6 +252,9 @@ html[data-theme="admin"] {
 }
 
 /* Panel docente: títulos compactos y bordes finos en lugar de sombras */
+/* Panel docente: el espacio de la barra de scroll queda siempre reservado, así el contenido no salta de lado
+   al pasar de una página corta (sin scroll) a una larga (con scroll). */
+html[data-theme="admin"] { scrollbar-gutter: stable; }
 html[data-theme="admin"] .font-display { font-weight: 700; letter-spacing: -0.02em; }
 html[data-theme="admin"] .font-black { font-weight: 700; }
 html[data-theme="admin"] .font-editorial { font-family: var(--font-editorial); font-weight: 400; }

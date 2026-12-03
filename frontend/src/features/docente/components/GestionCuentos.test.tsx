@@ -6,6 +6,10 @@ import { GestionCuentos, TarjetaRevision } from '@/features/docente/components/G
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import type { Cuento } from '@/types';
 
+// El panel pregunta con su propio diálogo (confirmar), no con window.confirm: aquí se decide la respuesta.
+const confirmar = vi.hoisted(() => vi.fn<(mensaje: string, opciones?: object) => Promise<boolean>>(async () => true));
+vi.mock('@/shared/ui/confirmar', () => ({ confirmar }));
+
 const { subirCuentoLocal } = vi.hoisted(() => ({ subirCuentoLocal: vi.fn() }));
 vi.mock('@/api/cuentosServidor', async (original) => ({
   ...(await original<typeof import('@/api/cuentosServidor')>()),
@@ -216,7 +220,7 @@ describe('GestionCuentos: cuentos del servidor y revisión', () => {
 
   it('la autora ve «Por Ana», puede eliminar su borrador y volver a editar su cuento publicado', async () => {
     sesion('ana', false);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmar.mockReset().mockResolvedValue(true);
     borrarCuento.mockResolvedValue(undefined);
     reabrirEdicion.mockResolvedValue(undefined);
     lista.cuentos = [
@@ -230,7 +234,7 @@ describe('GestionCuentos: cuentos del servidor y revisión', () => {
     await waitFor(() => expect(borrarCuento).toHaveBeenCalledWith('srv-b'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Volver a editar Publicado mío' }));
-    expect(window.confirm).toHaveBeenLastCalledWith('Dejará de verse para los niños hasta que se apruebe de nuevo. ¿Continuar?');
+    expect(confirmar).toHaveBeenLastCalledWith('Dejará de verse para los niños hasta que se apruebe de nuevo. ¿Continuar?');
     await waitFor(() => expect(reabrirEdicion).toHaveBeenCalledWith('srv-p'));
   });
 

@@ -124,7 +124,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
       </div>
 
       <aside
-        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line transition-transform duration-300 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line overflow-y-auto overscroll-contain transition-transform duration-300 md:sticky md:top-0 md:h-screen md:translate-x-0 md:shrink-0 ${
           menuAbierto ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -192,7 +192,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
           </nav>
         </div>
 
-        <div className="px-4 flex flex-col gap-3">
+        <div className="px-4 pt-4 flex flex-col gap-3">
           <div className="pt-4 border-t border-rail-line">
             <p className="text-xs text-rail-muted">Sesión</p>
             <p className="mt-1 text-base font-medium text-primary truncate">{user?.nombre}</p>

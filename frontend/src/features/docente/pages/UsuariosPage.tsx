@@ -16,7 +16,7 @@ import { AdminLayout } from '@/features/docente/AdminLayout';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { InformeDeClaves, type ClaveGenerada } from '@/features/docente/components/InformeDeClaves';
 import { useAuthStore } from '@/shared/store/useAuthStore';
-import { Button } from '@/shared/ui';
+import { Button, confirmar } from '@/shared/ui';
 
 const ETIQUETA_ROL = { admin: 'Administración', docente: 'Docente' } as const;
 const etiquetaDeCuenta = (u: Pick<UsuarioAdministrado, 'rol' | 'revisaCuentos'>) =>
@@ -151,7 +151,7 @@ export const UsuariosPage: React.FC = () => {
   };
 
   const restablecer = async (u: UsuarioAdministrado) => {
-    if (!window.confirm(`Se creará una clave temporal nueva para ${u.nombre}. La anterior dejará de funcionar. ¿Continuar?`)) return;
+    if (!(await confirmar(`Se creará una clave temporal nueva para ${u.nombre}. La anterior dejará de funcionar. ¿Continuar?`))) return;
     setError('');
     try {
       const r = await restablecerClave(u.id);
@@ -166,7 +166,7 @@ export const UsuariosPage: React.FC = () => {
     const pregunta = u.activo
       ? `${u.nombre} no podrá ingresar mientras la cuenta esté desactivada. ¿Desactivar?`
       : `${u.nombre} podrá volver a ingresar. ¿Activar la cuenta?`;
-    if (!window.confirm(pregunta)) return;
+    if (!(await confirmar(pregunta))) return;
     setError('');
     setAvisoCursos('');
     try {
@@ -182,7 +182,7 @@ export const UsuariosPage: React.FC = () => {
     const pregunta = u.revisaCuentos
       ? `¿Quitar a ${u.nombre} el permiso de revisar cuentos?`
       : `¿Dar a ${u.nombre} el permiso de revisar cuentos?`;
-    if (!window.confirm(pregunta)) return;
+    if (!(await confirmar(pregunta))) return;
     setError('');
     try {
       reemplazar(await cambiarPermisoRevision(u.id, !u.revisaCuentos));

@@ -4,7 +4,7 @@ import type { Cuento, Nivel } from '@/types';
 import { CuentoForm } from '@/features/docente/components/CuentoForm';
 import { EstadoCuento } from '@/features/docente/components/EstadoCuento';
 import { PictoImg } from '@/features/docente/components/widgets';
-import { Button } from '@/shared/ui';
+import { Button, confirmar } from '@/shared/ui';
 import { actualizarNivel, borrarCuento, eliminarCuento, useCuentos, useCuentosDeNivel, useNiveles } from '@/api';
 import { esCuentoLocal } from '@/api/cuentosServidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
@@ -81,7 +81,7 @@ const CuentosDeNivel: React.FC<{ nivel: Nivel; onVolver: () => void }> = ({ nive
     if (!c.id) return;
     setErrorDeAccion('');
     if (c.origen === 'servidor') {
-      if (!window.confirm(`¿Eliminar «${c.titulo}»? No se puede deshacer.`)) return;
+      if (!(await confirmar(`¿Eliminar «${c.titulo}»? No se puede deshacer.`, { aceptar: 'Eliminar', peligro: true }))) return;
       try {
         await borrarCuento(c.id);
       } catch (e) {
@@ -89,7 +89,7 @@ const CuentosDeNivel: React.FC<{ nivel: Nivel; onVolver: () => void }> = ({ nive
       }
       return;
     }
-    if (!window.confirm(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`)) return;
+    if (!(await confirmar(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`, { aceptar: 'Eliminar', peligro: true }))) return;
     await eliminarCuento(c.id);
   };
 
