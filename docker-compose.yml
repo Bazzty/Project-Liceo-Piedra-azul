@@ -64,6 +64,8 @@ services:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
 
   # Cola de trabajos (audio de los cuentos). Espera a que make setup instale las dependencias.
+  # Al arrancar aplica las migraciones pendientes: si no, al traer una rama con tablas o columnas nuevas
+  # la API responde 500 hasta correr `php artisan migrate` a mano. Solo hacia adelante: nunca borra datos.
   worker:
     container_name: liceo-worker
     <<: *php
@@ -74,6 +76,7 @@ services:
       - -c
       - |
         until [ -f vendor/autoload.php ] && grep -q '^APP_KEY=base64' .env; do sleep 3; done
+        php artisan migrate --force --no-interaction || echo "Las migraciones fallaron: revisa con make logs s=worker"
         exec php artisan queue:listen --tries=3 --timeout=300
 
   vite:
