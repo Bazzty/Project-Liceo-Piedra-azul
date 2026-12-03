@@ -16,6 +16,7 @@ import { palabrasDificiles, resultadosDeJuegos } from '@/features/docente/compon
 import { estadoParaPantalla } from '@/features/docente/components/tareas';
 import { useActividadesDelCurso, useDesdeDeActividad } from '@/features/docente/components/useActividadesDelCurso';
 import { formatearLimite } from '@/features/tareas/estadoTarea';
+import { UnidadesDeLeer } from '@/features/docente/components/UnidadesDeLeer';
 import { Button, confirmar } from '@/shared/ui';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useCursoStore, useEtiquetaCurso } from '@/features/docente/useCursoStore';
@@ -161,6 +162,7 @@ export const ActividadesPanel: React.FC = () => {
       />
 
       {errorDelPlan && <ErrorDeCarga mensaje={`No se pudo armar el plan sugerido: ${errorDelPlan}`} onReintentar={reintentarPlan} />}
+      <UnidadesDeLeer />
 
       {plan && plan.length > 0 && (
         <Hoja aria-label="Plan sugerido para la semana">

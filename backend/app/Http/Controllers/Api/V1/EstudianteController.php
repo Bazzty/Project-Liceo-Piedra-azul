@@ -41,6 +41,7 @@ class EstudianteController extends Controller
             'estado' => ['sometimes', 'in:activos,bajas'],
         ]);
         $estudiantes = $this->visibles($request->user())
+            ->with('curso:id,unidades_abiertas')
             ->where('activo', ($filtros['estado'] ?? 'activos') === 'activos')
             ->when(isset($filtros['curso_id']), fn (Builder $q) => $q->where('curso_id', $filtros['curso_id']))
             ->orderBy('nombre')
@@ -64,7 +65,7 @@ class EstudianteController extends Controller
             return $estudiante;
         });
 
-        return response()->json($this->presentar($estudiante->refresh()), 201);
+        return response()->json($this->presentar($estudiante->refresh()->load('curso:id,unidades_abiertas')), 201);
     }
 
     public function update(Request $request, string $estudiante): JsonResponse
@@ -101,7 +102,7 @@ class EstudianteController extends Controller
             $this->registrar($request, $accion, $modelo, $camposAjustes);
         });
 
-        return response()->json($this->presentar($modelo->refresh()));
+        return response()->json($this->presentar($modelo->refresh()->load('curso:id,unidades_abiertas')));
     }
 
     /**
@@ -328,6 +329,7 @@ class EstudianteController extends Controller
             'apoyos' => (object) $apoyos,
             'pausas' => $e->pausas(),
             'activo' => $e->activo,
+            'unidades_abiertas' => $e->curso?->unidades_abiertas ?? ['u1'],
             'creado' => $e->created_at?->toIso8601String(),
         ];
     }

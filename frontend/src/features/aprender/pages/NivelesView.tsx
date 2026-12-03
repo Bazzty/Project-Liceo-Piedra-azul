@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Lock, Star, Volume2 } from 'lucide-react';
-import { useCuentosDeNivel, useProgresosDeAlumno } from '@/api';
+import { useCuentosDeNivel, useRegistrosDeAlumno } from '@/api';
 import { ROUTES } from '@/app/routes';
+import { estrellasDeNivel, ESTRELLAS_MAX } from '@/features/aprender/dominio';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { sonarToque } from '@/shared/audio/sonidos';
 import { LayoutEstudiante } from '@/shared/components/LayoutEstudiante';
@@ -17,23 +18,20 @@ const BASE = import.meta.env.BASE_URL || '/';
 const PARADAS = NIVELES_CAMINO;
 type Parada = NivelCamino;
 
-const ESTRELLAS_POR_NIVEL = 3;
-
 interface ParadaNivelProps {
   parada: Parada;
   orden: number;
-  completados: number;
+  ganadas: number;
   /** `undefined` mientras se cargan los cuentos del nivel: ni candado ni «Pronto» hasta saberlo. */
   total: number | undefined;
   onElegir: () => void;
 }
 
 /** Una parada del camino: letra grande, pictograma, estrellas ganadas y candado suave si aún no hay contenido. */
-const ParadaNivel: React.FC<ParadaNivelProps> = ({ parada, orden, completados, total, onElegir }) => {
+const ParadaNivel: React.FC<ParadaNivelProps> = ({ parada, orden, ganadas, total, onElegir }) => {
   const hablar = useHablar();
   const cargando = total === undefined;
   const bloqueada = total === 0;
-  const ganadas = !total ? 0 : Math.ceil((ESTRELLAS_POR_NIVEL * completados) / total);
 
   const alTocar = () => {
     sonarToque();
@@ -80,8 +78,8 @@ const ParadaNivel: React.FC<ParadaNivelProps> = ({ parada, orden, completados, t
       </div>
 
       <p className="text-2xl font-black text-primary bg-surface/90 rounded-full px-4 py-0.5">{cargando ? '\u00a0' : bloqueada ? 'Pronto' : parada.nombre}</p>
-      <div className="flex gap-1" role="img" aria-label={`${ganadas} de ${ESTRELLAS_POR_NIVEL} estrellas`}>
-        {Array.from({ length: ESTRELLAS_POR_NIVEL }, (_, i) => (
+      <div className="flex gap-1" role="img" aria-label={`${ganadas} de ${ESTRELLAS_MAX} estrellas`}>
+        {Array.from({ length: ESTRELLAS_MAX }, (_, i) => (
           <Star
             key={i}
             aria-hidden
@@ -121,7 +119,7 @@ export const NivelesView: React.FC = () => {
   const activeStudentId = useAuthStore((s) => s.activeStudentId);
   const [elegida, setElegida] = useState<Parada | null>(null);
   const sonido = useAjustesStore((s) => s.sonido);
-  const progresos = useProgresosDeAlumno(activeStudentId);
+  const registros = useRegistrosDeAlumno(activeStudentId);
   const cuentosPorNivel = [
     useCuentosDeNivel(PARADAS[0].id),
     useCuentosDeNivel(PARADAS[1].id),
@@ -134,10 +132,11 @@ export const NivelesView: React.FC = () => {
   // `undefined` = aún cargando (distinto de «sin cuentos», que es 0)
   const totalDe = (nivelIndex: number) => (cuentosPorNivel[nivelIndex] === undefined ? undefined : publicados(nivelIndex).length);
 
-  const completadosDe = (nivelIndex: number) => {
-    const ids = new Set(publicados(nivelIndex).map((c) => c.id));
-    return new Set((progresos ?? []).filter((p) => p.completado && ids.has(p.cuentoId)).map((p) => p.cuentoId)).size;
-  };
+  const estrellasDe = (nivelIndex: number) =>
+    estrellasDeNivel(
+      registros ?? [],
+      publicados(nivelIndex).flatMap((c) => (c.id ? [c.id] : [])),
+    );
 
   return (
     <LayoutEstudiante onVolver={() => navigate(ROUTES.menu)}>
@@ -166,7 +165,7 @@ export const NivelesView: React.FC = () => {
                 parada={p}
                 orden={i}
                 total={totalDe(i)}
-                completados={completadosDe(i)}
+                ganadas={estrellasDe(i)}
                 // Sin voz, las instrucciones serían solo texto para quien aún no lee: se entra directo
                 onElegir={() => (sonido ? setElegida(p) : navigate(ROUTES.catalogo(p.id)))}
               />

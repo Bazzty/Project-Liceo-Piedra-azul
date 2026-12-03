@@ -16,7 +16,16 @@ class Curso extends Model
 
     protected $table = 'cursos';
 
-    protected $fillable = ['nombre', 'anio', 'docente_id'];
+    protected $fillable = ['nombre', 'anio', 'docente_id', 'unidades_abiertas'];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['unidades_abiertas' => 'array'];
+    }
+
+    /** Un curso recién creado trae la columna con su valor por defecto de la base. */
+    protected $attributes = ['unidades_abiertas' => '["u1"]'];
 
     /**
      * Titular: quien creó el curso.

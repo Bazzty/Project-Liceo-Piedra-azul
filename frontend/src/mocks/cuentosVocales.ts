@@ -1,5 +1,6 @@
 import { db } from '@/db/db';
 import type { Cuento, CuentoPagina, CuentoPalabra } from '@/types';
+import { AUDIO_PICTOGRAMAS, PNG_ARASAAC } from '@/mocks/recursosExistentes';
 
 /* ============================================================
    Nivel B (id «nivel-vocales») · Las vocales: una colección por vocal. Primero se ve y se oye la letra
@@ -16,11 +17,13 @@ const dibujo = (archivo: string) => `/pictogramas/arasaac/${archivo}.png`;
 const palabra = (texto: string, archivo: string, conAudio = false): CuentoPalabra => ({
 	texto,
 	pictogramaUrl: dibujo(archivo),
+	// Si el dibujo aún no está en /public, la app lo busca en ARASAAC con esta clave
+	...(PNG_ARASAAC.has(archivo) ? {} : { clave: archivo }),
 	...(conAudio ? { audioUrl: `/audio/pictogramas/${archivo}.mp3` } : {}),
 });
 
-const paginaLetra = (vocal: string): CuentoPagina => ({
-	numeroPagina: 1,
+const paginaLetra = (vocal: string, numeroPagina = 1): CuentoPagina => ({
+	numeroPagina,
 	textoCompleto: vocal.toUpperCase(),
 	audioPaginaUrl: `/audio/fonemas/${vocal}.mp3`,
 	palabras: [{ texto: `${vocal.toUpperCase()} ${vocal}`, audioUrl: `/audio/fonemas/${vocal}.mp3` }],
@@ -57,7 +60,57 @@ export const CUENTOS_VOCALES: Cuento[] = VOCALES.map((v, i) => ({
 	],
 }));
 
+/** Segunda colección por vocal: la letra y dos palabras más. Orden 6 a 10. */
+const VOCALES_2: Vocal[] = [
+	{ letra: 'a', palabras: [['árbol', 'arbol'], ['avión', 'avion']] },
+	{ letra: 'e', palabras: [['estrella', 'estrella'], ['enano', 'enano']] },
+	{ letra: 'i', palabras: [['iglú', 'iglu'], ['imán', 'iman']] },
+	{ letra: 'o', palabras: [['oveja', 'oveja'], ['olla', 'olla']] },
+	{ letra: 'u', palabras: [['uno', 'uno'], ['uniforme', 'uniforme']] },
+];
+
+/** Una página con una palabra; el audio solo si ya está grabado. */
+const paginaPalabra = (n: number, texto: string, archivo: string): CuentoPagina => {
+	const p = palabra(texto, archivo, AUDIO_PICTOGRAMAS.has(archivo));
+	return { numeroPagina: n, textoCompleto: texto, audioPaginaUrl: p.audioUrl, palabras: [p] };
+};
+
+const CUENTOS_VOCALES_2: Cuento[] = VOCALES_2.map((v, i) => ({
+	id: `vocal-${v.letra}-2`,
+	nivelId: 'nivel-vocales',
+	titulo: `Más palabras con ${v.letra.toUpperCase()}`,
+	descripcion: `Dos palabras más que empiezan con ${v.letra.toUpperCase()}`,
+	portadaUrl: dibujo(v.palabras[0][1]),
+	estado: 'publicado',
+	orden: i + 6,
+	fechaCreacion: ahora(),
+	paginas: [paginaLetra(v.letra), ...v.palabras.map(([texto, archivo], n) => paginaPalabra(n + 2, texto, archivo))],
+}));
+
+const PALABRAS_TODAS: [string, string][] = [['auto', 'auto'], ['elefante', 'elefante'], ['isla', 'isla'], ['oso', 'oso'], ['uva', 'uva']];
+
+const VOCALES_TODAS: Cuento = {
+	id: 'vocales-todas',
+	nivelId: 'nivel-vocales',
+	titulo: 'Todas las vocales',
+	descripcion: 'A, E, I, O, U y una palabra de cada una',
+	portadaUrl: dibujo('auto'),
+	estado: 'publicado',
+	orden: 11,
+	fechaCreacion: ahora(),
+	paginas: [
+		...VOCALES.map((v, n) => paginaLetra(v.letra, n + 1)),
+		...PALABRAS_TODAS.map(([texto, archivo], n) => paginaPalabra(VOCALES.length + n + 1, texto, archivo)),
+	],
+};
+
+export const CUENTOS_VOCALES_NUEVOS: Cuento[] = [...CUENTOS_VOCALES_2, VOCALES_TODAS];
+
 export async function sembrarCuentosVocales() {
+	// Los cuentos nuevos solo se agregan si faltan
+	for (const cuento of CUENTOS_VOCALES_NUEVOS) {
+		if (cuento.id && !(await db.cuentos.get(cuento.id))) await db.cuentos.put(cuento);
+	}
 	for (const cuento of CUENTOS_VOCALES) {
 		if (!cuento.id) continue;
 		const existente = await db.cuentos.get(cuento.id);
