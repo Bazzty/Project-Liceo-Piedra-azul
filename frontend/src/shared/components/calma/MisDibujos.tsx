@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Check, CloudOff, Images, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, CloudOff, Images, Trash2, X } from 'lucide-react';
 import { borrarDibujoDelNino, cargarDibujos, type DibujoDeGaleria } from '@/shared/components/calma/dibujosServicio';
 import { OsoCabeza } from '@/shared/components/OsoCabeza';
 import { useHablar } from '@/shared/hooks/useHablar';
@@ -26,6 +26,8 @@ export const MisDibujos: React.FC<Props> = ({ alumnoId, soloVer, alVolver }) => 
   const [abierto, setAbierto] = useState<DibujoDeGaleria | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [fallo, setFallo] = useState(false);
+  const [hayMas, setHayMas] = useState(false);
+  const [cargandoMas, setCargandoMas] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -33,11 +35,30 @@ export const MisDibujos: React.FC<Props> = ({ alumnoId, soloVer, alVolver }) => 
       if (!vigente) return;
       setLista(r.dibujos);
       setSinConexion(!r.delServidor);
+      setHayMas(r.hayMas);
     });
     return () => {
       vigente = false;
     };
   }, [alumnoId]);
+
+  // La página siguiente sigue desde el último dibujo que vino del servidor (los pendientes no cuentan)
+  const verMas = async () => {
+    const ultimo = [...(lista ?? [])].reverse().find((d) => !d.pendiente);
+    if (!ultimo || cargandoMas) return;
+    setCargandoMas(true);
+    const r = await cargarDibujos(alumnoId, ultimo.id);
+    setCargandoMas(false);
+    if (!r.delServidor) {
+      setSinConexion(true);
+      return;
+    }
+    setLista((l) => {
+      const ids = new Set((l ?? []).map((d) => d.id));
+      return [...(l ?? []), ...r.dibujos.filter((d) => !ids.has(d.id))];
+    });
+    setHayMas(r.hayMas);
+  };
 
   const cerrarVisor = useCallback(() => {
     setAbierto(null);
@@ -148,6 +169,17 @@ export const MisDibujos: React.FC<Props> = ({ alumnoId, soloVer, alVolver }) => 
             </li>
           ))}
         </ul>
+      )}
+      {lista && lista.length > 0 && hayMas && (
+        <button
+          type="button"
+          onClick={() => void verMas()}
+          disabled={cargandoMas}
+          aria-label="Ver más dibujos"
+          className={`${BOTON} w-20 h-20 bg-white text-[#23506b] border-white disabled:opacity-60`}
+        >
+          <ChevronDown className="w-10 h-10" aria-hidden />
+        </button>
       )}
     </section>
   );

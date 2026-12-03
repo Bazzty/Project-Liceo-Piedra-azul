@@ -253,16 +253,19 @@ class ConductaController extends Controller
 
     // ---- Apoyos -----------------------------------------------------------------------------------------
 
-    /** El estudiante debe ser de un curso de la docente (el admin ve todos); si no, 404. */
+    /**
+     * El estudiante debe ser de un curso de la docente (el admin ve todos); si no, 404.
+     * Un niño anonimizado ya no existe para el personal: no se le escribe ni se le lee nada.
+     */
     private function estudianteVisible(Request $request, string $estudiante): Estudiante
     {
-        return Estudiante::whereIn('curso_id', Curso::visiblesPara($request->user())->select('id'))->findOrFail($estudiante);
+        return Estudiante::whereIn('curso_id', Curso::visiblesPara($request->user())->select('id'))->whereNull('anonimizado_at')->findOrFail($estudiante);
     }
 
     /** @return Builder<Estudiante> */
     private function idsVisibles(Request $request)
     {
-        return Estudiante::whereIn('curso_id', Curso::visiblesPara($request->user())->select('id'))->select('id');
+        return Estudiante::whereIn('curso_id', Curso::visiblesPara($request->user())->select('id'))->whereNull('anonimizado_at')->select('id');
     }
 
     private function exigirAutorOAdmin(Request $request, ?string $autorId): void

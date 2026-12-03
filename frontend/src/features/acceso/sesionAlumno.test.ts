@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('entrarComoAlumno', () => {
   it('en casa: deja al niño en Dexie, activo, con rol estudiante, sessionType casa y su token guardado', async () => {
-    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante }, 'casa');
+    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', lugar: 'casa' as const, estudiante }, 'casa');
 
     expect(await db.alumnos.get('est-1')).toMatchObject({ nombre: 'Sofía', apellido: 'P', temaId: 'calida' });
     expect(useAuthStore.getState()).toMatchObject({ activeStudentId: 'est-1', role: 'estudiante', sessionType: 'casa', alumnoToken: 'tok', ingresoId: 'ing' });
@@ -35,7 +35,7 @@ describe('entrarComoAlumno', () => {
 
   it('guarda también color, voz y apoyos (banderas) y deja el tema del niño puesto', async () => {
     await entrarComoAlumno(
-      { token: 'tok', ingresoId: 'ing', estudiante: { ...estudiante, tema_visual: 'alto-contraste', voz: 'catalina-cl', apoyos: { vozLenta: true, barrido: false } } },
+      { token: 'tok', ingresoId: 'ing', lugar: 'casa' as const, estudiante: { ...estudiante, tema_visual: 'alto-contraste', voz: 'catalina-cl', apoyos: { vozLenta: true, barrido: false } } },
       'casa',
     );
 
@@ -47,16 +47,16 @@ describe('entrarComoAlumno', () => {
 
   it('guarda la calma que dejó la docente (actividades y sugerida); sin ella, null = todas', async () => {
     const calma = { actividades: ['respirar', 'sonidos'] as ('respirar' | 'sonidos')[], sugerida: 'sonidos' };
-    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante: { ...estudiante, calma } }, 'casa');
+    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', lugar: 'casa' as const, estudiante: { ...estudiante, calma } }, 'casa');
     expect((await db.alumnos.get('est-1'))?.calma).toEqual(calma);
 
-    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante: { ...estudiante, calma: null } }, 'casa');
+    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', lugar: 'casa' as const, estudiante: { ...estudiante, calma: null } }, 'casa');
     expect((await db.alumnos.get('est-1'))?.calma).toBeNull();
   });
 
   it('en el aula: sessionType aula y, si había una docente, su rol no se pisa', async () => {
     useAuthStore.setState({ user: { id: 'u', nombre: 'Profe', email: 'p@l.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false }, role: 'docente' });
-    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante }, 'aula');
+    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', lugar: 'casa' as const, estudiante }, 'aula');
     expect(useAuthStore.getState()).toMatchObject({ sessionType: 'aula', role: 'docente', activeStudentId: 'est-1' });
   });
 });
@@ -65,7 +65,7 @@ describe('terminarSesionDelAlumno', () => {
   it('olvida al niño al instante, vuelve al rol de la docente y cierra el ingreso en el servidor con SU token', async () => {
     sessionStorage.setItem('servidor.token', 'tok-docente');
     useAuthStore.setState({ user: { id: 'u', nombre: 'Profe', email: 'p@l.cl', role: 'docente', debeCambiarClave: false, revisaCuentos: false }, role: 'docente' });
-    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', estudiante }, 'aula');
+    await entrarComoAlumno({ token: 'tok', ingresoId: 'ing', lugar: 'casa' as const, estudiante }, 'aula');
     fetchFalso.mockClear();
 
     terminarSesionDelAlumno();

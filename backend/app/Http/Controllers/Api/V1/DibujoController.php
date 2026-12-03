@@ -17,12 +17,16 @@ class DibujoController extends Controller
 
     public const MAX_CARACTERES = 400000;
 
+    public const POR_PAGINA = 12;
+
+    public const MAX_POR_PAGINA = 30;
+
     public function index(Request $request): JsonResponse
     {
         /** @var Estudiante $alumno */
         $alumno = $request->user();
 
-        return response()->json($this->listar($alumno->id));
+        return response()->json($this->listar($alumno->id, $request));
     }
 
     public function store(Request $request): JsonResponse
@@ -43,6 +47,8 @@ class DibujoController extends Controller
         }
 
         DB::transaction(function () use ($alumno, $datos, $request) {
+            // Se bloquea la fila del niño: dos subidas a la vez hacen cola y no pasan el cupo.
+            Estudiante::whereKey($alumno->id)->lockForUpdate()->first();
             // Con el cupo lleno, el más antiguo deja su lugar.
             $sobran = DB::table('dibujos')->where('estudiante_id', $alumno->id)->count() - (self::MAX_POR_NINO - 1);
             if ($sobran > 0) {
@@ -72,15 +78,36 @@ class DibujoController extends Controller
     /** Dibujos de un niño de los cursos de la docente (el admin ve todos). */
     public function delEstudiante(Request $request, string $estudiante): JsonResponse
     {
-        $alumno = Estudiante::whereIn('curso_id', Curso::visiblesPara($request->user())->select('id'))->findOrFail($estudiante);
+        // Un niño anonimizado ya no existe para el personal.
+        $alumno = Estudiante::whereIn('curso_id', Curso::visiblesPara($request->user())->select('id'))->whereNull('anonimizado_at')->findOrFail($estudiante);
 
-        return response()->json($this->listar($alumno->id));
+        return response()->json($this->listar($alumno->id, $request));
     }
 
-    /** @return list<array{id: string, creado: string|null, imagen: string}> */
-    private function listar(string $estudianteId): array
+    /**
+     * Una página de dibujos, el más nuevo primero: `limite` (1 a 30, por defecto 12) y `antes` (id del último de la
+     * página anterior). Cada imagen pesa hasta 400 KB, así que nunca se mandan todos de una vez.
+     *
+     * @return list<array{id: string, creado: string|null, imagen: string}>
+     */
+    private function listar(string $estudianteId, Request $request): array
     {
-        return DB::table('dibujos')->where('estudiante_id', $estudianteId)->orderByDesc('created_at')->orderByDesc('id')->get()
+        $datos = $request->validate([
+            'limite' => ['sometimes', 'integer', 'min:1', 'max:'.self::MAX_POR_PAGINA],
+            'antes' => ['sometimes', 'ulid'],
+        ]);
+        $consulta = DB::table('dibujos')->where('estudiante_id', $estudianteId);
+
+        if (isset($datos['antes'])) {
+            $ancla = DB::table('dibujos')->where('estudiante_id', $estudianteId)->where('id', $datos['antes'])->first(['id', 'created_at']);
+            if ($ancla === null) {
+                return []; // el ancla se borró: el cliente vuelve a empezar
+            }
+            $consulta->where(fn ($q) => $q->where('created_at', '<', $ancla->created_at)
+                ->orWhere(fn ($q) => $q->where('created_at', $ancla->created_at)->where('id', '<', $ancla->id)));
+        }
+
+        return $consulta->orderByDesc('created_at')->orderByDesc('id')->limit((int) ($datos['limite'] ?? self::POR_PAGINA))->get()
             ->map(fn ($f) => $this->presentar($f))->all();
     }
 

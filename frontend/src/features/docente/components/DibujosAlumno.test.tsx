@@ -47,4 +47,17 @@ describe('DibujosAlumno', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getAllByAltText(/Dibujo de Ana/)).toHaveLength(2);
   });
+
+  it('pide de a 12 y con una página llena ofrece «Ver más», que sigue desde el último', async () => {
+    const pagina = (desde: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `d${desde + i}`, creado: '2026-11-03T15:00:00Z', imagen: 'data:image/png;base64,AAAA' }));
+    pedir.mockImplementation((ruta: string) => Promise.resolve(ruta.includes('antes=d11') ? pagina(12, 2) : pagina(0, 12)));
+    montar();
+    expect(await screen.findAllByRole('button', { name: /Ampliar/ })).toHaveLength(12);
+    expect(pedir.mock.calls[0][0]).toBe('/estudiantes/a1/dibujos?limite=12');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver más dibujos' }));
+    expect(await screen.findAllByRole('button', { name: /Ampliar/ })).toHaveLength(14);
+    expect(screen.queryByRole('button', { name: 'Ver más dibujos' })).not.toBeInTheDocument();
+  });
 });

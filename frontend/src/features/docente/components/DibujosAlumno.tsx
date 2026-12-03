@@ -9,6 +9,7 @@ const fechaLarga = (iso: string) => new Date(iso).toLocaleDateString('es-CL', { 
 /** Galería de los dibujos que el niño hizo en la zona de calma. */
 export const DibujosAlumno: React.FC<{ alumnoId: string; nombre: string }> = ({ alumnoId, nombre }) => {
   const consulta = useDibujosDeEstudiante(alumnoId);
+  const lista = consulta.data?.pages.flat();
   const [abierto, setAbierto] = useState<DibujoDelServidor | null>(null);
   const alt = (d: DibujoDelServidor) => `Dibujo de ${nombre} del ${fechaLarga(d.creado)}`;
 
@@ -26,10 +27,10 @@ export const DibujosAlumno: React.FC<{ alumnoId: string; nombre: string }> = ({ 
           </button>
         </div>
       )}
-      {consulta.data && consulta.data.length === 0 && <p className="mt-2 text-sm text-secondary">{nombre} aún no ha guardado dibujos.</p>}
-      {consulta.data && consulta.data.length > 0 && (
+      {lista && lista.length === 0 && <p className="mt-2 text-sm text-secondary">{nombre} aún no ha guardado dibujos.</p>}
+      {lista && lista.length > 0 && (
         <ul className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {consulta.data.map((d) => (
+          {lista.map((d) => (
             <li key={d.id}>
               <button
                 type="button"
@@ -43,6 +44,16 @@ export const DibujosAlumno: React.FC<{ alumnoId: string; nombre: string }> = ({ 
             </li>
           ))}
         </ul>
+      )}
+      {consulta.hasNextPage && (
+        <button
+          type="button"
+          onClick={() => void consulta.fetchNextPage()}
+          disabled={consulta.isFetchingNextPage}
+          className="mt-3 min-h-11 rounded-control border border-borderStrong bg-surface px-4 text-sm font-semibold text-primary disabled:opacity-60"
+        >
+          {consulta.isFetchingNextPage ? 'Cargando…' : 'Ver más dibujos'}
+        </button>
       )}
       <Modal isOpen={abierto !== null} onClose={() => setAbierto(null)} title={abierto ? alt(abierto) : 'Dibujo'} size="lg">
         {abierto && <img src={abierto.imagen} alt={alt(abierto)} className="w-full max-h-[70vh] object-contain" />}

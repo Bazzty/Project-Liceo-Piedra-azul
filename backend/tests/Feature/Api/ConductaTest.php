@@ -262,6 +262,21 @@ it('da reconocimientos, los lista y valida las monedas', function () {
     expect(DB::table('reconocimientos')->count())->toBe(2);
 });
 
+it('un niño anonimizado ya no existe para el personal: pausas, conducta y reconocimientos dan 404', function () {
+    [$docente, , $luz] = actEscenario();
+    $luz->forceFill(['activo' => false, 'anonimizado_at' => now()])->save();
+    actComoDocente($this, $docente);
+
+    $this->putJson(condUrlPausas($luz), ['tienda' => 30])->assertNotFound();
+    $this->getJson("/api/v1/estudiantes/{$luz->id}/conducta")->assertNotFound();
+    $this->postJson("/api/v1/estudiantes/{$luz->id}/conducta", ['ocurrido_at' => now()->toIso8601String(), 'que_paso' => 'Algo pasó'])->assertNotFound();
+    $this->getJson("/api/v1/estudiantes/{$luz->id}/reconocimientos")->assertNotFound();
+    $this->getJson("/api/v1/estudiantes/{$luz->id}/dibujos")->assertNotFound();
+
+    expect(DB::table('registros_conducta')->count())->toBe(0)
+        ->and(Estudiante::find($luz->id)->tienda_pausada_hasta)->toBeNull();
+});
+
 it('un estudiante inactivo no recibe reconocimientos', function () {
     [$docente, , $luz] = actEscenario();
     $luz->forceFill(['activo' => false])->save();
