@@ -33,11 +33,12 @@ describe('AdminLayout: cajón del menú (móvil y tablet vertical)', () => {
     expect(screen.queryByRole('button', { name: 'Cerrar menú' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
-    // Con el menú abierto, el botón de la barra y el fondo se llaman «Cerrar menú»
-    const cierres = screen.getAllByRole('button', { name: 'Cerrar menú' });
-    expect(cierres).toHaveLength(2);
+    // Con el menú abierto, solo la X de la barra es un botón accesible; el fondo está oculto a los lectores de pantalla
+    expect(screen.getAllByRole('button', { name: 'Cerrar menú' })).toHaveLength(1);
+    const fondo = document.querySelector('button[aria-hidden="true"]') as HTMLElement;
+    expect(fondo).not.toBeNull();
 
-    await userEvent.click(cierres[cierres.length - 1]);
+    await userEvent.click(fondo);
     expect(screen.getByRole('button', { name: 'Abrir menú' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cerrar menú' })).not.toBeInTheDocument();
   });
