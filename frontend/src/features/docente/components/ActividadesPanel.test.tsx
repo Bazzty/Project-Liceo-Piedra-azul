@@ -7,6 +7,10 @@ import { ActividadesPanel } from '@/features/docente/components/ActividadesPanel
 import { useCursoStore } from '@/features/docente/useCursoStore';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 
+// El panel pregunta con su propio diálogo (confirmar), no con window.confirm: aquí se decide la respuesta.
+const confirmar = vi.hoisted(() => vi.fn<(mensaje: string, opciones?: object) => Promise<boolean>>(async () => true));
+vi.mock('@/shared/ui/confirmar', () => ({ confirmar, cancelarConfirmaciones: vi.fn() }));
+
 const servidor = vi.hoisted(() => ({
   tareas: { data: [] as unknown[], isPending: false, error: null as Error | null, refetch: vi.fn() },
   crear: vi.fn(),
@@ -71,7 +75,7 @@ describe('ActividadesPanel con las tareas del servidor', () => {
     ];
     servidor.crear.mockReset().mockResolvedValue({});
     servidor.borrar.mockReset().mockResolvedValue(undefined);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmar.mockReset().mockResolvedValue(true);
   });
 
   it('no ofrece para asignar lo que no está publicado en el servidor, y las actividades locales explican cómo subirlas', () => {
@@ -219,7 +223,7 @@ describe('ActividadesPanel con las tareas del servidor', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Quitar la tarea La vocal A' }));
 
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('La vocal A'));
+    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('La vocal A'), expect.anything());
     await waitFor(() => expect(servidor.borrar).toHaveBeenCalledWith('t1'));
   });
 

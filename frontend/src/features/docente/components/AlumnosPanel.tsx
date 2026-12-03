@@ -29,7 +29,7 @@ import { useFichaAlumno } from '@/features/docente/components/useFichaAlumno';
 import { useLibroCurso } from '@/features/docente/components/useLibroCurso';
 import { THEMES_CONFIG } from '@/shared/config/themes';
 import { VOCES_CONFIG, VOZ_POR_DEFECTO } from '@/shared/config/voces';
-import { Button, OptionButton } from '@/shared/ui';
+import { Button, OptionButton, confirmar } from '@/shared/ui';
 import { etiquetaCon } from '@/shared/config/curso';
 import { useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { Alumno, VozId } from '@/types';
@@ -72,7 +72,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
   };
 
   const regenerarCodigo = async () => {
-    if (!window.confirm(`Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`)) return;
+    if (!(await confirmar(`Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`, { aceptar: 'Crear código nuevo', peligro: true }))) return;
     setGenerando(true);
     setErrorCodigo(null);
     try {
@@ -85,7 +85,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
   };
 
   const darDeBaja = async () => {
-    if (!window.confirm(`${alumno.nombre} dejará de aparecer en el curso. Su historial queda guardado y puedes reactivarlo después. ¿Dar de baja?`)) return;
+    if (!(await confirmar(`${alumno.nombre} dejará de aparecer en el curso. Su historial queda guardado y puedes reactivarlo después. ¿Dar de baja?`, { aceptar: 'Dar de baja', peligro: true }))) return;
     try {
       await darDeBajaEstudiante(alumnoId);
       onVolver();

@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { TarjetasPage } from '@/features/docente/pages/TarjetasPage';
 
+// El panel pregunta con su propio diálogo (confirmar), no con window.confirm: aquí se decide la respuesta.
+const confirmar = vi.hoisted(() => vi.fn<(mensaje: string, opciones?: object) => Promise<boolean>>(async () => true));
+vi.mock('@/shared/ui/confirmar', () => ({ confirmar, cancelarConfirmaciones: vi.fn() }));
+
 const estado = vi.hoisted(() => ({
   alumnos: [] as { id: string; nombre: string }[],
   generarCodigo: vi.fn(),
@@ -27,7 +31,7 @@ describe('TarjetasPage', () => {
   beforeEach(() => {
     estado.alumnos = [];
     estado.generarCodigo.mockReset();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmar.mockReset().mockResolvedValue(true);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -46,7 +50,7 @@ describe('TarjetasPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Generar tarjeta de Ana' }));
 
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledTimes(1);
     expect(estado.generarCodigo).toHaveBeenCalledWith('e1');
     const grande = await screen.findByRole('status');
     expect(within(grande).getByText('48213')).toBeInTheDocument();
@@ -55,13 +59,13 @@ describe('TarjetasPage', () => {
 
     estado.generarCodigo.mockResolvedValue('90017');
     await userEvent.click(screen.getByRole('button', { name: 'Nueva tarjeta de Ana' }));
-    expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining('El anterior dejará de funcionar'));
+    expect(confirmar).toHaveBeenLastCalledWith(expect.stringContaining('El anterior dejará de funcionar'), expect.anything());
     expect(await screen.findByText('90017')).toBeInTheDocument();
   });
 
   it('si se cancela la confirmación no pide ningún código', async () => {
     estado.alumnos = [{ id: 'e1', nombre: 'Ana' }];
-    vi.mocked(window.confirm).mockReturnValue(false);
+    confirmar.mockResolvedValue(false);
     abrir();
 
     await userEvent.click(screen.getByRole('button', { name: 'Generar tarjeta de Ana' }));
@@ -79,7 +83,7 @@ describe('TarjetasPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Generar tarjetas de todo el curso' }));
 
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('2 estudiantes'));
+    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('2 estudiantes'), expect.anything());
     expect(await screen.findByText('2 estudiantes · 2 tarjetas generadas ahora')).toBeInTheDocument();
     expect(screen.getByText('Código: 2 2 2 2 2')).toBeInTheDocument();
   });

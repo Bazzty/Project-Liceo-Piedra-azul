@@ -7,7 +7,7 @@ import { generarCodigo, mensajeDeError } from '@/api/docenteServidor';
 import { AdminLayout } from '@/features/docente/AdminLayout';
 import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { AVISO_DE_CODIGO, CodigoGrande, TarjetaDeAcceso } from '@/features/docente/components/TarjetaDeAcceso';
-import { Button } from '@/shared/ui';
+import { Button, confirmar } from '@/shared/ui';
 import type { Alumno } from '@/types';
 
 /**
@@ -31,7 +31,7 @@ export const TarjetasPage: React.FC = () => {
     const aviso = tenia
       ? `Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`
       : `Se creará una tarjeta para ${alumno.nombre}. Si ya tenía una, dejará de funcionar. ¿Continuar?`;
-    if (!window.confirm(aviso)) return;
+    if (!(await confirmar(aviso, { titulo: 'Generar tarjeta', aceptar: 'Generar tarjeta' }))) return;
     setTrabajando(alumno.id);
     setError(null);
     try {
@@ -48,7 +48,7 @@ export const TarjetasPage: React.FC = () => {
   const generarTodas = async () => {
     const conId = ordenados.filter((a) => a.id);
     if (conId.length === 0) return;
-    if (!window.confirm(`Se crearán tarjetas nuevas para los ${conId.length} estudiantes del curso. Las tarjetas anteriores dejarán de funcionar. ¿Continuar?`)) return;
+    if (!(await confirmar(`Se crearán tarjetas nuevas para los ${conId.length} estudiantes del curso. Las tarjetas anteriores dejarán de funcionar. ¿Continuar?`, { titulo: 'Generar tarjetas', aceptar: 'Generar tarjetas' }))) return;
     setTrabajando('todos');
     setError(null);
     setUltimo(null);
