@@ -38,10 +38,10 @@ El Mac sirve la app por la red wifi. El notebook y la tablet la abren en el nave
    - **Por nombre (no cambia entre redes):** `http://<nombre-del-Mac>.local:5173`. Hoy: `http://MacBook-Air-de-Bastian.local:5173`.
    - **Por IP:** `http://<IP-del-Mac>:5173`, por ejemplo `http://192.168.1.141:5173`.
 
-   Para que el nombre sea corto (`http://leer.local:5173`), una sola vez en el Mac:
+   Para que el nombre sea corto (`http://liceo-piedraazul.local:5173`), una sola vez en el Mac:
 
    ```bash
-   sudo scutil --set LocalHostName leer
+   sudo scutil --set LocalHostName liceo-piedraazul
    ```
 
    Guarda la dirección en favoritos o en la pantalla de inicio del iPad (Compartir → «Agregar a pantalla de inicio»).
