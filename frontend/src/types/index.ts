@@ -34,6 +34,12 @@ export interface Apoyo {
   desde?: string;
 }
 
+/** Pasos de la agenda "Primero – Después" del menú del niño. */
+export type PasoAgenda = 'leer' | 'hablar' | 'estrellas';
+
+/** Agenda que deja la docente si el niño no tiene una propia. */
+export const AGENDA_POR_DEFECTO: [PasoAgenda, PasoAgenda] = ['leer', 'hablar'];
+
 // 1. Perfil del Estudiante
 export interface Alumno {
   id?: string;
@@ -47,6 +53,7 @@ export interface Alumno {
   apoyos?: Partial<Record<ApoyoId, Apoyo>>; // Apoyos del PIE: se aplican solos cuando el niño entra
   osito?: OsitoDelAlumno; // Color y ropa del osito, comprados en la tienda con sus monedas
   calma?: CalmaDelAlumno | null; // Actividades de calma permitidas y la sugerida (null o sin valor = todas)
+  agenda?: [PasoAgenda, PasoAgenda] | null; // Agenda "Primero – Después" que dejó la docente (null = la de siempre)
   pausas?: { tienda: string | null; juegos: string | null } | null; // Opciones en pausa hasta esa hora (la docente las pone; null = sin pausa)
   fechaCreacion: string;
 }

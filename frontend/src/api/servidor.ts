@@ -3,7 +3,7 @@
  * locales, y solo las funciones que lo necesitan (como generar audio) avisan que no hay conexión.
  * El token vive en sessionStorage: se borra al cerrar la pestaña y vence a las 12 horas.
  */
-import type { CuentoPagina, Tema } from '@/types';
+import type { CuentoPagina, PasoAgenda, Tema } from '@/types';
 
 const BASE = '/api/v1';
 const CLAVE_TOKEN = 'servidor.token';
@@ -456,6 +456,8 @@ export interface EstudianteDelServidor {
   apoyos: Partial<Record<'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones', { activo: boolean; motivo: string | null; desde: string | null }>>;
   /** Zona de calma de este niño: null o ausente = todas las actividades. */
   calma?: ConfigDeCalma | null;
+  /** Agenda "Primero – Después" del niño: null o ausente = la de siempre. */
+  agenda?: [PasoAgenda, PasoAgenda] | null;
   /** Pausas de la docente: hasta cuándo (ISO) el niño no ve la tienda o los juegos; null = sin pausa. */
   pausas?: { tienda: string | null; juegos: string | null } | null;
   activo: boolean;
@@ -494,6 +496,8 @@ export interface AjustesParaServidor {
   apoyos?: { apoyo: string; activo: boolean; motivo?: string; desde?: string }[];
   /** null = todas las actividades. */
   calma?: ConfigDeCalma | null;
+  /** null = la agenda de siempre. */
+  agenda?: [PasoAgenda, PasoAgenda] | null;
 }
 
 /** Guarda color, personaje, voz, nota y apoyos de un estudiante. Devuelve cómo quedó. */
@@ -505,6 +509,20 @@ export const guardarAjustesEnServidor = (id: string, cambios: AjustesParaServido
     (e) => Boolean(e.id),
     undefined,
     'PATCH',
+  );
+
+/**
+ * Borra para siempre los datos de un niño dado de baja (petición del apoderado): solo admin, con su contraseña.
+ * Queda una fila vacía, sin nombre, que la auditoría necesita.
+ */
+export const anonimizarEstudiante = (id: string, clave: string): Promise<void> =>
+  pedirConSesion<void>(
+    `/estudiantes/${encodeURIComponent(id)}/datos`,
+    { clave },
+    { nombre: 'borrar los datos de un estudiante', fallo: 'No se pudieron borrar los datos.', demasiado: DEMASIADO, soloPara: 'administradores' },
+    () => true,
+    undefined,
+    'DELETE',
   );
 
 /** Da de baja (o reactiva) a un estudiante. No se borra: su historial queda. */
@@ -582,6 +600,17 @@ export const crearPeriodo = (cursoId: string, datos: { nombre: string; inicio: s
     datos,
     accionDeCursos('definir el semestre', 'No se pudo guardar el semestre.'),
     (p) => Boolean(p.id),
+  );
+
+/** Corrige el nombre o las fechas de un semestre que aún no se cierra. */
+export const editarPeriodo = (periodoId: string, datos: { nombre: string; inicio: string; fin: string }): Promise<PeriodoDelServidor> =>
+  pedirConSesion<PeriodoDelServidor>(
+    `/periodos/${encodeURIComponent(periodoId)}`,
+    datos,
+    accionDeCursos('editar el semestre', 'No se pudo guardar el semestre.'),
+    (p) => Boolean(p.id),
+    undefined,
+    'PATCH',
   );
 
 /** Cerrar y reabrir piden la contraseña de quien lo hace; `salen` son quienes quedan de baja. */

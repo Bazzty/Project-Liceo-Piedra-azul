@@ -3,7 +3,7 @@ import { HeartHandshake } from 'lucide-react';
 import { guardarAjustesEstudiante } from '@/api';
 import { Hoja } from '@/features/docente/components/Hoja';
 import { APOYOS } from '@/shared/config/apoyos';
-import type { Alumno, ApoyoId } from '@/types';
+import { AGENDA_POR_DEFECTO, type Alumno, type ApoyoId, type PasoAgenda } from '@/types';
 
 const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
@@ -57,6 +57,58 @@ const FilaApoyo: React.FC<{ alumno: Alumno; id: ApoyoId; alFallar: (mensaje: str
   );
 };
 
+const NOMBRE_PASO: Record<PasoAgenda, string> = { leer: 'Leer', hablar: 'Hablar', estrellas: 'Estrellas' };
+const PASOS = Object.keys(NOMBRE_PASO) as PasoAgenda[];
+
+/** Agenda "Primero – Después" que el niño ve arriba en su menú: predecible para niños con TEA. */
+const AgendaDelAlumno: React.FC<{ alumno: Alumno; alFallar: (mensaje: string | null) => void }> = ({ alumno, alFallar }) => {
+  const actual = alumno.agenda ?? AGENDA_POR_DEFECTO;
+  const [guardando, setGuardando] = useState(false);
+  if (!alumno.id) return null;
+  const alumnoId = alumno.id;
+
+  const cambiar = async (posicion: 0 | 1, paso: PasoAgenda) => {
+    const otro = actual[posicion === 0 ? 1 : 0];
+    // Los dos pasos son distintos: si elige el mismo que el otro, se intercambian.
+    const nueva: [PasoAgenda, PasoAgenda] = posicion === 0 ? [paso, paso === otro ? actual[0] : otro] : [paso === otro ? actual[1] : otro, paso];
+    const esLaDeSiempre = nueva[0] === AGENDA_POR_DEFECTO[0] && nueva[1] === AGENDA_POR_DEFECTO[1];
+    alFallar(null);
+    setGuardando(true);
+    try {
+      await guardarAjustesEstudiante(alumnoId, { agenda: esLaDeSiempre ? null : nueva });
+    } catch (e) {
+      alFallar(e instanceof Error ? e.message : 'No se pudo guardar la agenda.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <fieldset className="mt-4 border-t border-borderCustom pt-3" disabled={guardando}>
+      <legend className="text-sm font-bold text-primary">Agenda del menú: primero y después</legend>
+      <p className="text-xs text-secondary">{alumno.nombre} la ve arriba en su menú y toca cada paso para ir.</p>
+      <div className="mt-2 flex flex-wrap items-end gap-3">
+        {([0, 1] as const).map((posicion) => (
+          <label key={posicion} className="flex flex-col gap-1 text-xs font-semibold text-secondary">
+            {posicion === 0 ? 'Primero' : 'Después'}
+            <select
+              value={actual[posicion]}
+              onChange={(e) => void cambiar(posicion, e.target.value as PasoAgenda)}
+              className="min-h-11 rounded-control border border-borderStrong bg-surface px-3 text-sm text-primary"
+            >
+              {PASOS.map((p) => (
+                <option key={p} value={p}>
+                  {NOMBRE_PASO[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+};
+
 /** Apoyos del PIE de un niño: qué ajustes usa y por qué. Se aplican solos cuando él entra. */
 export const ApoyosAlumno: React.FC<{ alumno: Alumno }> = ({ alumno }) => {
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +123,7 @@ export const ApoyosAlumno: React.FC<{ alumno: Alumno }> = ({ alumno }) => {
         <FilaApoyo key={a.id} alumno={alumno} id={a.id} alFallar={setError} />
       ))}
     </ul>
+    <AgendaDelAlumno alumno={alumno} alFallar={setError} />
     {error && <p role="alert" className="mt-2 text-sm font-semibold text-statusDanger">{error}</p>}
   </Hoja>
   );

@@ -33,6 +33,7 @@ const ajustesLocales = (e: EstudianteDelServidor): Partial<Alumno> => ({
   notaDocente: e.nota_docente ?? '',
   apoyos: apoyosLocales(e),
   calma: e.calma ?? null,
+  agenda: e.agenda ?? null,
 } as Partial<Alumno>);
 
 const nuevoAlumnoLocal = (e: EstudianteDelServidor): Alumno => ({
@@ -99,6 +100,7 @@ const aServidor = (cambios: Partial<Alumno>): AjustesParaServidor => {
   }
   const calma = (cambios as { calma?: AjustesParaServidor['calma'] }).calma;
   if (calma !== undefined) c.calma = calma;
+  if (cambios.agenda !== undefined) c.agenda = cambios.agenda;
   return c;
 };
 

@@ -556,10 +556,6 @@
     "texto": "¡Chao! ¡Hasta pronto!"
   },
   {
-    "archivo": "personaje/esperando_profesora.mp3",
-    "texto": "Estoy esperando a que la profesora active la sesión. ¡Ya casi comenzamos!"
-  },
-  {
     "archivo": "textos/como.mp3",
     "texto": "Como.",
     "para": [

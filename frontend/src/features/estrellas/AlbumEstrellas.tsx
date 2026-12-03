@@ -68,6 +68,11 @@ export const AlbumEstrellas: React.FC<{ alumnoId: string | null }> = ({ alumnoId
     hablar(ganados.has(i) ? STICKERS[i].nombre : 'Todavía no lo tienes. ¡Sigue jugando!');
   };
 
+  // Mientras se leen sus datos no se muestra la racha: si no, aparece un instante «¡Hoy empieza tu racha!» aunque lleve días.
+  if (alumnoId && (progresos === undefined || registros === undefined)) {
+    return <p role="status" aria-busy="true" className="p-6 text-center text-secondary">Cargando tus estrellas…</p>;
+  }
+
   return (
     <div className="flex flex-col gap-5 p-2 sm:p-4">
       <section className="flex flex-col items-center gap-3" aria-label="Racha de días">

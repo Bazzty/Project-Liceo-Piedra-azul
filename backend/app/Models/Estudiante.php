@@ -15,6 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $bloqueado_hasta
  * @property Carbon|null $tienda_pausada_hasta
  * @property Carbon|null $juegos_pausados_hasta
+ * @property Carbon|null $anonimizado_at
  */
 class Estudiante extends Model
 {
@@ -22,13 +23,13 @@ class Estudiante extends Model
 
     protected $table = 'estudiantes';
 
-    protected $fillable = ['curso_id', 'nombre', 'inicial_apellido', 'tema_visual', 'personaje', 'voz', 'calma', 'nota_docente', 'activo'];
+    protected $fillable = ['curso_id', 'nombre', 'inicial_apellido', 'tema_visual', 'personaje', 'voz', 'calma', 'agenda', 'nota_docente', 'activo'];
 
     protected $hidden = ['codigo_acceso_hash', 'intentos_fallidos', 'bloqueado_hasta', 'nota_docente'];
 
     protected function casts(): array
     {
-        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'tienda_pausada_hasta' => 'datetime', 'juegos_pausados_hasta' => 'datetime', 'osito' => 'array', 'calma' => 'array'];
+        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'tienda_pausada_hasta' => 'datetime', 'juegos_pausados_hasta' => 'datetime', 'osito' => 'array', 'calma' => 'array', 'agenda' => 'array', 'anonimizado_at' => 'datetime'];
     }
 
     public function curso(): BelongsTo
@@ -60,6 +61,7 @@ class Estudiante extends Model
             'voz' => $this->voz,
             'osito' => $this->osito,
             'calma' => $this->calma,
+            'agenda' => $this->agenda,
             'apoyos' => $this->apoyosActivos(),
             'pausas' => $this->pausas(),
         ];

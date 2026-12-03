@@ -4,8 +4,10 @@ import {
   borrarFecha,
   crearFecha,
   crearPeriodo,
+  editarPeriodo,
   obtenerCalendario,
   type CalendarioDelServidor,
+  type PeriodoDelServidor,
 } from '@/api/servidor';
 import { CerrarSemestre, DeshacerCierre } from '@/features/docente/components/CierreSemestre';
 import { Hoja } from '@/features/docente/components/Hoja';
@@ -28,6 +30,7 @@ export const CalendarioCurso: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [mes, setMes] = useState(() => ({ anio: new Date().getFullYear(), mes: new Date().getMonth() }));
   const [agregando, setAgregando] = useState(false);
+  const [editandoSemestre, setEditandoSemestre] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [deshaciendo, setDeshaciendo] = useState(false);
   const id = useId();
@@ -168,9 +171,30 @@ export const CalendarioCurso: React.FC = () => {
       </table>
 
       {datos && !periodo && puedeEditar && <DefinirSemestre cursoId={cursoId} onListo={cargar} />}
-      {periodo && (
+      {periodo && editandoSemestre && (
+        <DefinirSemestre
+          cursoId={cursoId}
+          periodo={periodo}
+          onListo={() => {
+            setEditandoSemestre(false);
+            cargar();
+          }}
+          onCancelar={() => setEditandoSemestre(false)}
+        />
+      )}
+      {periodo && !editandoSemestre && (
         <p className="text-xs text-secondary">
           <span className="font-semibold text-primary">{periodo.nombre}:</span> {fechaLarga(periodo.inicio)} al {fechaLarga(periodo.fin)}
+          {puedeEditar && !periodo.cerrado && (
+            <button
+              type="button"
+              onClick={() => setEditandoSemestre(true)}
+              className="ml-2 min-h-8 font-medium text-brand hover:text-brand-hover cursor-pointer"
+              aria-label={`Editar el ${periodo.nombre.toLowerCase()}`}
+            >
+              Editar
+            </button>
+          )}
         </p>
       )}
 
@@ -245,10 +269,16 @@ export const CalendarioCurso: React.FC = () => {
   );
 };
 
-const DefinirSemestre: React.FC<{ cursoId: string; onListo: () => void }> = ({ cursoId, onListo }) => {
-  const [nombre, setNombre] = useState(nombreSugerido(new Date()));
-  const [inicio, setInicio] = useState(aClave(new Date()));
-  const [fin, setFin] = useState('');
+/** Crea el semestre del curso o, con `periodo`, corrige su nombre y fechas (mientras no esté cerrado). */
+const DefinirSemestre: React.FC<{ cursoId: string; periodo?: PeriodoDelServidor; onListo: () => void; onCancelar?: () => void }> = ({
+  cursoId,
+  periodo,
+  onListo,
+  onCancelar,
+}) => {
+  const [nombre, setNombre] = useState(periodo?.nombre ?? nombreSugerido(new Date()));
+  const [inicio, setInicio] = useState(periodo?.inicio ?? aClave(new Date()));
+  const [fin, setFin] = useState(periodo?.fin ?? '');
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
@@ -256,7 +286,8 @@ const DefinirSemestre: React.FC<{ cursoId: string; onListo: () => void }> = ({ c
     e.preventDefault();
     if (!fin) return setError('Elige la fecha de término.');
     try {
-      await crearPeriodo(cursoId, { nombre: nombre.trim(), inicio, fin });
+      const datos = { nombre: nombre.trim(), inicio, fin };
+      await (periodo ? editarPeriodo(periodo.id, datos) : crearPeriodo(cursoId, datos));
       onListo();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el semestre.');
@@ -265,7 +296,7 @@ const DefinirSemestre: React.FC<{ cursoId: string; onListo: () => void }> = ({ c
 
   return (
     <form onSubmit={(e) => void guardar(e)} noValidate className="flex flex-col gap-2 rounded-control bg-tinte-azul px-3 py-3" aria-labelledby={`${id}-t`}>
-      <p id={`${id}-t`} className="text-sm font-semibold text-primary">Define el semestre</p>
+      <p id={`${id}-t`} className="text-sm font-semibold text-primary">{periodo ? 'Corrige el semestre' : 'Define el semestre'}</p>
       <label className="text-xs font-semibold text-primary">
         Nombre
         <input type="text" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} className={`mt-1 ${CAMPO}`} />
@@ -281,7 +312,14 @@ const DefinirSemestre: React.FC<{ cursoId: string; onListo: () => void }> = ({ c
         </label>
       </div>
       {error && <p role="alert" className="text-xs font-semibold text-statusDanger">{error}</p>}
-      <Button type="submit" size="sm">Guardar semestre</Button>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm">Guardar semestre</Button>
+        {onCancelar && (
+          <Button type="button" size="sm" variant="ghost" onClick={onCancelar}>
+            Cancelar
+          </Button>
+        )}
+      </div>
     </form>
   );
 };

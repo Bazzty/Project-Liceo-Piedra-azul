@@ -4,7 +4,7 @@
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-green.svg)]()
 [![WCAG 2.1 AA](https://img.shields.io/badge/Accesibilidad-WCAG%202.1%20AA-orange.svg)]()
 
-> **Ramas:** `main` (estable, vacía por ahora) · `develop` (integración; incluye el frontend del prototipo) · `prototipo` (archivada, solo referencia). Ver [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Ramas:** `main` (estable, lo que se despliega) · `develop` (integración) · `prototipo` (archivada, solo referencia). Ver [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Proyecto de Vinculación con el Medio**  
 * **Institución:** Universidad San Sebastián (Sede De la Patagonia, Puerto Montt)
@@ -31,14 +31,14 @@
 
 ### 🎙️ Voz (texto a voz)
 
-1. **ElevenLabs (API, voz principal):** el backend genera un `.mp3` por página o ítem con una voz única en español, mediante un job en cola en el worker. La clave de la API vive solo en el servidor. La docente no graba audios.
-2. **Piper (local, $0, respaldo):** si la API falla o se alcanza el tope mensual de caracteres, el worker genera el audio con Piper; cuando vuelve la cuota, se regenera con ElevenLabs. El driver se elige con `TTS_DRIVER`. Viene instalado en la imagen de Docker (Piper 1.8.0, voz `es_MX-claude-high`, MP3 con `lame`); para probarlo: `docker compose exec worker sh -c 'echo Hola | $PIPER_BINARIO -m $PIPER_VOZ -f /tmp/hola.wav'`.
+1. **ElevenLabs (API, voz principal):** el backend genera un `.mp3` por página o ítem con una voz única en español, cuando la docente pulsa «Generar audio» (dentro de esa misma petición). La clave de la API vive solo en el servidor. La docente no graba audios.
+2. **Piper (local, $0, respaldo):** si la API falla, el servidor genera el audio con Piper. (Aún no hay tope mensual de caracteres ni regeneración automática con ElevenLabs: ver [docs/pendientes-voz-api.md](docs/pendientes-voz-api.md).) El driver se elige con `TTS_DRIVER`. Viene instalado en la imagen de Docker (Piper 1.8.0, voz `es_MX-claude-high`, MP3 con `lame`); para probarlo: `docker compose exec worker sh -c 'echo Hola | $PIPER_BINARIO -m $PIPER_VOZ -f /tmp/hola.wav'`.
 3. **Último recurso:** `speechSynthesis` del navegador si falta el audio.
 
 ### 🖼️ Catálogo de Pictogramas e Imágenes Reales
 
 * **ARASAAC:** Catálogo oficial en formato vectorial/PNG para asociación palabra-imagen.
-* **Fotografías Reales:** Función "Cargar Foto Real" en el módulo docente para personalizar elementos cotidianos del Liceo Piedra Azul (ej. fachada del liceo, foto de la profesora o del entorno rural).
+* **Imágenes propias:** en el editor del tablero la docente puede subir una foto o hacer un dibujo para una celda (sin fotos de los niños).
 
 ## 📁 Estructura del Proyecto
 
@@ -47,18 +47,19 @@ Project-Liceo-Piedra-azul/
 ├── README.md                      # Documentación general del proyecto
 ├── .gitignore                     # Archivos ignorados por Git
 ├── backend/                       # Backend (Laravel 12, API /api/v1)
+├── docs/                          # Decisiones, despliegue, privacidad, modelo de datos y QA (ver docs/README.md)
 └── frontend/                      # Aplicación Frontend (React + TypeScript + Vite + PWA)
     ├── public/                    # Archivos estáticos y recursos locales (Modo Offline)
     │   ├── favicon.ico
     │   ├── manifest.webmanifest   # Configuración PWA (Nombre, colores, íconos)
     │   ├── icons/                 # Íconos PWA (192x192, 512x512)
-    │   ├── audio/                 # Audios pre-generados (.mp3 - ElevenLabs / Piper)
-    │   │   ├── vocales/           # Audios de vocales y consonantes iniciales
-    │   │   ├── palabras/          # Audios de palabras funcionales y pictogramas
-    │   │   └── sistema/           # Audios de bienvenida, instrucciones y refuerzo positivo
-    │   └── pictogramas/           # Catálogo gráfico de comunicación aumentativa
-    │       ├── arasaac/           # Pictogramas vectoriales y PNG de ARASAAC
-    │       └── fotos_reales/      # Fotografías reales del entorno (Liceo Piedra Azul, docentes)
+    │   ├── audio/                 # Audios pre-generados (.mp3 con la voz del osito)
+    │   │   ├── cuentos/           # Páginas de los cuentos que trae la app
+    │   │   ├── fonemas/           # Vocales y sílabas
+    │   │   ├── interfaz/          # Instrucciones y refuerzo de las pantallas del niño
+    │   │   ├── palabras/ textos/  # Palabras de los juegos y textos del tablero
+    │   │   └── personaje/ pictogramas/
+    │   └── pictogramas/arasaac/   # Pictogramas PNG de ARASAAC (licencia CC BY-NC-SA)
     ├── src/                       # Código fuente (capas: app → features → shared)
     │   ├── app/                   # Rutas (routes.ts), guardias de acceso y layouts que arman las features
     │   ├── features/              # Una carpeta por área: acceso, aprender, docente, tablero, tareas, estrellas…
@@ -66,7 +67,7 @@ Project-Liceo-Piedra-azul/
     │   ├── shared/                # Lo común: ui/ (botón, modal…), components/, hooks/, store/ (Zustand), audio/
     │   ├── api/                   # Cliente de datos por recurso (usa la API del backend, /api/v1)
     │   ├── db/                    # Caché local IndexedDB (Dexie)
-    │   ├── mocks/                 # Datos ficticios del prototipo
+    │   ├── mocks/                 # Contenido inicial que se siembra en IndexedDB (cuentos, niveles, tableros); sin datos de niños
     │   ├── styles/                # Temas de bajo estímulo y estilos de lectura
     │   ├── test/                  # Setup de Vitest y Testing Library
     │   └── main.tsx               # Punto de entrada de React
@@ -107,7 +108,7 @@ Project-Liceo-Piedra-azul/
    | API (Nginx + PHP-FPM) | `liceo-nginx`, `liceo-php` | [http://localhost:8000](http://localhost:8000) |
    | PostgreSQL | `liceo-db` | `localhost:5432` |
 
-   Además corre un `worker` (`liceo-worker`) para la cola de trabajos. Otros comandos: `make shell` (terminal de PHP), `make logs s=worker`, `make psql`, `make down`. Si ya usas el puerto 8000 o 5173, cámbialo en `.env` (`WEB_PORT`, `VITE_PORT`).
+   Además corre un `worker` (`liceo-worker`) para la cola de trabajos (en producción también un `scheduler` con las tareas de limpieza). Otros comandos: `make shell` (terminal de PHP), `make logs s=worker`, `make psql`, `make down`. Si ya usas el puerto 8000 o 5173, cámbialo en `.env` (`WEB_PORT`, `VITE_PORT`).
 
    *Solo el frontend, sin Docker:* `cd frontend && npm install && npm run dev`.
 

@@ -51,6 +51,9 @@ Route::prefix('v1')->group(function () {
             Route::patch('/estudiantes/{estudiante}', [EstudianteController::class, 'update'])->middleware('rol:admin,docente');
             Route::get('/estudiantes/{estudiante}/dibujos', [DibujoController::class, 'delEstudiante'])->middleware('rol:admin,docente')->whereUlid('estudiante');
             Route::post('/estudiantes/{estudiante}/codigo', [EstudianteController::class, 'codigo'])->middleware('rol:admin,docente');
+            // Borrar los datos de un niño dado de baja (petición del apoderado): solo admin y con su contraseña.
+            Route::delete('/estudiantes/{estudiante}/datos', [EstudianteController::class, 'anonimizar'])
+                ->middleware(['rol:admin', 'throttle:confirmar-clave'])->whereUlid('estudiante');
 
             Route::get('/cursos', [CursoController::class, 'index'])->middleware('rol:admin,docente');
             Route::get('/cursos/{curso}/calendario', [CursoController::class, 'calendario'])->middleware('rol:admin,docente');

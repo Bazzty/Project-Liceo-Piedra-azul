@@ -6,7 +6,7 @@
  * el código del panel. Quien necesite reaccionar a un token vencido se registra con `alVencerLaSesionDelAlumno`.
  */
 
-import type { CalmaDelAlumno, OsitoDelAlumno } from '@/types';
+import type { CalmaDelAlumno, OsitoDelAlumno, PasoAgenda } from '@/types';
 
 const BASE = '/api/v1';
 const CLAVE_SESION_ALUMNO = 'alumno.sesion';
@@ -70,6 +70,8 @@ export interface EstudianteAlumno {
   osito?: OsitoDelAlumno | null;
   /** Actividades de calma que le dejó la docente y la sugerida (null = todas, sin sugerencia). */
   calma?: CalmaDelAlumno | null;
+  /** Agenda "Primero – Después" que dejó la docente (null = la de siempre). */
+  agenda?: [PasoAgenda, PasoAgenda] | null;
   /** Opciones en pausa que dejó la docente: hasta esa hora no se ven (null = sin pausa). */
   pausas?: { tienda: string | null; juegos: string | null } | null;
   /** Solo los apoyos activos, como banderas: el niño nunca recibe motivos ni notas. */

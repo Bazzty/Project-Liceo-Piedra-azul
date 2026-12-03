@@ -34,6 +34,7 @@ export async function guardarEstudianteLocal(e: EstudianteAlumno): Promise<void>
     vozId: (e.voz ?? undefined) as VozId | undefined,
     apoyos,
     calma: e.calma ?? null,
+    agenda: e.agenda ?? null,
     pausas: e.pausas ?? null,
   };
   const existente = await db.alumnos.get(e.id);

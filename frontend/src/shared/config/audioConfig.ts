@@ -1,4 +1,4 @@
-export type EventoPersonaje = 'bienvenida' | 'espera' | 'despedida' | 'felicitaciones';
+export type EventoPersonaje = 'bienvenida' | 'despedida' | 'felicitaciones';
 
 export interface VozPersonaje {
 	id: string;
@@ -12,7 +12,6 @@ export const CATALOGO_AUDIOS_PERSONAJE: Record<string, VozPersonaje> = {
 		nombre: 'Voz Principal (Oso)',
 		audios: {
 			bienvenida: ['/audio/personaje/bienvenida.mp3'],
-			espera: ['/audio/personaje/esperando_profesora.mp3'],
 			despedida: ['/audio/personaje/despedida.mp3'],
 			felicitaciones: ['/audio/personaje/felicitaciones.mp3'],
 		},

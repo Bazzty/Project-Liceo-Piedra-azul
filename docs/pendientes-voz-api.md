@@ -12,15 +12,15 @@ el botón «Generar audio» del formulario de cuentos y el lector del niño que 
 | # | Pendiente | Qué pasa hoy | Cómo se arregla |
 |---|---|---|---|
 | 1 | **Probar ElevenLabs de verdad** | Solo se probó con respuestas simuladas (`Http::fake`). Sin clave, todo sale con Piper y el formulario dice «voz de respaldo». | Poner `ELEVENLABS_API_KEY` y `ELEVENLABS_VOICE_ID` en `backend/.env`, generar un cuento y comprobar que dice «voz del proyecto». Escuchar el resultado y medir cuánto tarda el texto más largo: pasados 30 s se corta, se usa Piper y ElevenLabs podría cobrarlo igual. |
-| 2 | **Enrutar `/api` y `/audio-generado` en producción** | El proxy de Vite solo cubre `npm run dev` y `npm run preview`. Un servidor estático devuelve el `index.html` y «Generar audio» falla con «El servidor no respondió como se esperaba». | Que el servidor web de producción (nginx) mande `/api` y `/audio-generado` al backend, con `fastcgi_read_timeout 120s` como en `docker/nginx/default.conf` (con ElevenLabs caído, un audio puede tardar más de 60 s), negando las rutas con punto para no servir `audio-generado/.tmp/`, y `TRUSTED_PROXIES` si hay un proxy delante. Es parte del despliegue, no del código. |
-| 3 | **Los cuentos viven en cada navegador** | El frontend guarda los cuentos en IndexedDB (Dexie). El MP3 queda en el servidor, pero el cuento y su `audioPaginaUrl` solo existen en el navegador de la docente: otra tablet no los ve. | Es la conexión completa (opción C): pasar los cuentos a la API. Ver PLPA-64 y el modelo en `docs/modelo-datos.md`. |
+| 2 | ~~Enrutar `/api` y `/audio-generado` en producción~~ **Resuelto** | nginx de producción (`docker/nginx/prod.conf`) manda `/api` y `/audio-generado` al backend, con `encabezados-seguridad.conf`. Ver `docs/despliegue.md`. |  |
+| 3 | ~~Los cuentos viven en cada navegador~~ **Resuelto** | Los cuentos viven en el servidor (`CuentoGestionController`); las tablets reciben los publicados de `GET /api/v1/cuentos/publicados` y los guardan para usarlos sin conexión. |  |
 | 4 | **Los audios guardados dependen del caché del servidor** | `backend/public/audio-generado/` está fuera de git. Si se borra esa carpeta (nuevo despliegue, limpieza), los cuentos guardados apuntan a MP3 que dan 404 y el lector queda sin voz, sin aviso. | Regenerar desde el texto al detectar el 404, o guardar los audios en un disco persistente (S3) y no bajo `public/`. |
 
 ## Seguridad y operación
 
 | # | Pendiente | Detalle |
 |---|---|---|
-| 5 | **Tokens de cuentas inactivas nunca se podan** | Cada login borra solo los tokens vencidos **de esa docente**. Los de quien no vuelve a ingresar se acumulan en `personal_access_tokens`. Falta programar `sanctum:prune-expired`, y hoy ningún contenedor ejecuta el scheduler (`schedule:work`). |
+| 5 | ~~Tokens de cuentas inactivas nunca se podan~~ **Resuelto** | `routes/console.php` programa `sanctum:prune-expired` cada día y el servicio `scheduler` de `docker-compose.prod.yml` corre `schedule:work`. |
 | 6 | **Sin tope mensual de caracteres** | Cada audio nuevo gasta cuota de ElevenLabs. Hay tope por audio (600 caracteres) y 30 audios nuevos por minuto, pero no por mes. Es PLPA-95: al llegar al tope debe usar Piper y regenerar con la API cuando vuelva la cuota. |
 | 7 | **Dos peticiones iguales a la vez gastan cuota doble** | Si dos docentes piden el mismo texto nuevo en el mismo instante, ambas llaman a ElevenLabs antes de que exista el archivo. El botón se desactiva mientras genera, así que solo pasa entre dos personas. Un bloqueo por hash (`Cache::lock`) lo evita. |
 | 8 | **El token vive en `sessionStorage`** | Se borra al cerrar la pestaña y vence a las 12 h, pero un XSS podría leerlo. Aceptable para el prototipo; en producción conviene cookie `HttpOnly` (Sanctum en modo SPA). |
@@ -32,7 +32,7 @@ el botón «Generar audio» del formulario de cuentos y el lector del niño que 
 |---|---|---|
 | 10 | **Cola de trabajos** (PLPA-64) | La API genera el audio dentro de la petición (entre 1 y 2 s por página con ElevenLabs). Para cuentos largos corresponde un job en cola con el estado «generando audio» (PLPA-96). El `ServicioDeAudio` actual se reutiliza dentro del job. |
 | 11 | **Cuentos de más de 30 páginas** | El límite de 30 audios nuevos por minuto corta la generación a mitad. Los audios ya hechos se conservan y el error lo dice: hay que esperar un minuto y repetir. Lo que no hay que sintetizar tiene un cupo aparte (300 por minuto), así que cada intento avanza. Si ElevenLabs está caído, sus reintentos cuentan como nuevos aunque exista audio de Piper. |
-| 12 | **El audio no se guarda para uso offline** | La PWA no precachea `/audio-generado/*`. Sin conexión, un cuento nuevo se lee sin su voz. Falta incluirlo en la estrategia de Workbox. |
+| 12 | ~~El audio no se guarda para uso offline~~ **Resuelto** | `vite.config.ts` guarda `/audio-generado/` en caché (CacheFirst) al usarse. |
 | 13 | **Sin e2e de punta a punta** | El recorrido login → generar → guardar → reproducir solo se probó con un script manual que no quedó en el repo. El CI de `ci-web` no levanta el backend. Falta un workflow que arranque Docker y corra Playwright contra los dos. |
 
 ## Voz del osito

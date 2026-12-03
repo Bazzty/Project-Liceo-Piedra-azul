@@ -385,6 +385,7 @@ export const AlumnosPanel: React.FC = () => {
   const nombreCurso = useEtiquetaCurso();
   const { libro, error: errorLibro, reintentar: reintentarLibro } = useLibroCurso();
   const puedeAgregar = useAuthStore((st) => st.user?.role === 'admin' || st.user?.role === 'docente');
+  const esAdmin = useAuthStore((st) => st.user?.role === 'admin');
   const { cursos, cursoId, cargado } = useCursoStore();
   const [nuevoCurso, setNuevoCurso] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -424,7 +425,7 @@ export const AlumnosPanel: React.FC = () => {
       ) : (
         <LibroDelCurso filas={libro.filas} titulo="Estudiantes del curso" />
       )}
-      {cursos.length > 0 && <EstudiantesDeBaja key={cursoId} cursoId={cursoId} puedeReactivar={puedeAgregar} />}
+      {cursos.length > 0 && <EstudiantesDeBaja key={cursoId} cursoId={cursoId} puedeReactivar={puedeAgregar} puedeBorrarDatos={esAdmin} />}
     </>
   );
 };

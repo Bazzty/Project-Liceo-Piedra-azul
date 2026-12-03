@@ -71,6 +71,18 @@ describe('VistaPrincipal', () => {
     expect(screen.getByText('Pantalla de Mi cuento')).toBeInTheDocument();
   });
 
+  it('la agenda de arriba es la que dejó la docente, o Leer → Hablar si no dejó ninguna', () => {
+    const { unmount } = renderInicio();
+    expect(screen.getByRole('button', { name: 'Primero: Leer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Después: Hablar' })).toBeInTheDocument();
+    unmount();
+
+    datos.alumno = { id: 'ana', nombre: 'Ana', agenda: ['estrellas', 'leer'] };
+    renderInicio();
+    expect(screen.getByRole('button', { name: 'Primero: Estrellas' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Después: Leer' })).toBeInTheDocument();
+  });
+
   it('muestra la tienda del osito, y la oculta mientras está en pausa', () => {
     const { unmount } = renderInicio();
     expect(screen.getByRole('button', { name: /Tienda del osito/ })).toBeInTheDocument();

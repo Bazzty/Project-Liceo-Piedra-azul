@@ -10,7 +10,7 @@ Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historias PLPA-114 (r
 - El build de producción no contiene datos ni cuentas de demostración.
 - La app se instala como PWA y funciona sin conexión.
 - Existe una configuración de producción con encabezados de seguridad y una guía en `docs/despliegue.md`.
-- Tests: backend 181 y frontend 509 en verde, e2e de accesibilidad 4 de 4. Lint y tipos sin errores.
+- Tests (al 29-11-2026): backend 181 y frontend 509 en verde, e2e de accesibilidad 4 de 4. Lint y tipos sin errores. Las cifras actuales salen de `make test`.
 
 ## 2. Estado de los hallazgos
 
@@ -18,12 +18,12 @@ Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historias PLPA-114 (r
 |---|---|---|---|
 | H-06 | El ingreso docente aceptaba cualquier correo y contraseña | S1 | **Corregido**: valida en el servidor; el rol viene del servidor |
 | H-07 | La pantalla del niño tenía un enlace al login docente | S2 | **Se mantiene por decisión del equipo**: el enlace «Acceso docente» sigue en la portada; el panel está protegido por el login del servidor (H-06) |
-| H-01 | Al terminar la sesión de aula no salía el aviso | S2 | **Corregido** (nadie abría el aviso al vencer) |
-| H-02 | La sesión de aula no vencía al recargar | S2 | **Corregido** |
+| H-01 | Al terminar la sesión de aula no salía el aviso | S2 | **Obsoleto**: la sesión de aula (laboratorio) se eliminó en PLPA-117 |
+| H-02 | La sesión de aula no vencía al recargar | S2 | **Obsoleto**: la sesión de aula se eliminó en PLPA-117 |
 | H-03 | Sin PWA (manifest y service worker) | S2 | **Corregido** |
 | H-04 | Sin conexión fallaban los pictogramas, el audio y el osito | S2 | **Corregido**: precache de 436 recursos; ARASAAC y audio generado quedan en caché al usarse |
 | H-08 | El bloqueo de 5 intentos se reiniciaba al recargar | S3 | **Corregido** |
-| H-09 | En modo casa se podía abrir el mosaico del aula | S3 | **Corregido**: exige una sesión de aula activa |
+| H-09 | En modo casa se podía abrir el mosaico del aula | S3 | **Obsoleto**: el mosaico del aula se eliminó en PLPA-117 |
 | H-10 | nginx sin encabezados de seguridad | S3 | **Corregido** en producción (CSP, HSTS, nosniff, frame-ancestors) |
 | H-11 | Token en `sessionStorage` | S3 | Se mantiene: vence a las 12 h, se borra al cerrar la pestaña y la CSP impide scripts externos |
 | H-12 | Faltaba el favicon | S4 | **Corregido** |
@@ -62,11 +62,11 @@ Revisión inicial: 28-11-2026 · Correcciones: 29-11-2026, historias PLPA-114 (r
 - [ ] Definir el dominio y el HTTPS en el proxy del hosting (ver `docs/despliegue.md`).
 - [ ] Probar sin conexión en iPhone y en las tablets reales (requiere HTTPS).
 - [ ] Repetir las pruebas manuales en el dominio final.
-- [ ] **Etapa B**: progreso de los niños, tarjetas y códigos (HMAC en el servidor, con límite de intentos), tareas asignadas, tablero de comunicación y actividades de palabras creadas por la docente. Hoy viven en el navegador de cada dispositivo.
+- [x] **Etapa B**: progreso de los niños, tarjetas y códigos (HMAC en el servidor, con límite de intentos), tareas asignadas, tablero de comunicación y actividades de palabras creadas por la docente, en el servidor (PLPA-117). Solo «Mi cuento» sigue en cada tablet.
 - [ ] Normalizar el contenido de los cuentos en `cuento_paginas` y `pagina_palabras` (hoy va como JSON en `cuentos.contenido`).
 - [ ] Validar con el equipo PIE los objetivos de «Cobertura curricular». Sigue marcada como propuesta por verificar; ahora el PIE (docentes con «Revisa cuentos») o el admin la corrigen desde el panel y cada cambio queda en la auditoría.
 - [ ] Cómo ve el apoderado el progreso de su hijo (decisión pendiente).
-- [ ] Documentos de privacidad: política, consentimiento del apoderado y eliminación de datos (Ley 19.628 / 21.719).
+- [ ] Documentos de privacidad: política y consentimiento del apoderado (Ley 19.628 / 21.719). El borrado a petición ya existe (ver `docs/legal-y-privacidad.md`).
 - [ ] H-05 (NVDA).
 
 ## 5. Entrega de claves a las profesoras

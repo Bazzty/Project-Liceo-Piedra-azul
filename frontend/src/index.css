@@ -17,7 +17,7 @@
     min-height: 100vh;
   }
 
-  /* La interfaz crece con la pantalla (todo está en rem): se ve llena en el computador del laboratorio */
+  /* La interfaz crece con la pantalla (todo está en rem): se ve llena en el computador de la sala */
   @media (min-width: 1536px) {
     html {
       font-size: 18px;

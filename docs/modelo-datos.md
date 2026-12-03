@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Estado: propuesta para revisión (PLPA-57). Motor: PostgreSQL 16. Claves primarias: ULID. Marcas de tiempo: `created_at`, `updated_at`; `deleted_at` donde se indica.
+Estado: implementado. La **fuente de verdad son las migraciones** (`backend/database/migrations`); este documento resume para qué sirve cada tabla. Las secciones «Propuesta original» y el diagrama son el diseño de PLPA-57 y ya no calzan en todo con la base real. Motor: PostgreSQL 16. Claves primarias: ULID. Marcas de tiempo: `created_at`, `updated_at`; `deleted_at` donde se indica.
 
 ## Decisiones
 
@@ -9,7 +9,22 @@ Estado: propuesta para revisión (PLPA-57). Motor: PostgreSQL 16. Claves primari
 - Voz única (ElevenLabs, con Piper de respaldo): un MP3 por página o ítem, guardado en `audio_path`. No hay voz por estudiante.
 - Datos de menores mínimos (Ley 21.719): sin RUT, sin fecha de nacimiento, sin foto obligatoria. El código de acceso se guarda solo como hash.
 
-## Diagrama
+## Tablas actuales (resumen)
+
+| Área | Tablas | Para qué |
+|---|---|---|
+| Personal y cursos | `usuarios`, `cursos`, `curso_docente`, `periodos`, `periodo_bajas`, `fechas_curso` | Cuentas del personal (admin, docente; el permiso «Revisa cuentos» es una marca de la cuenta), cursos por año con sus docentes, semestres (cierre con bajas que se pueden deshacer) y fechas importantes. |
+| Niños | `estudiantes`, `estudiante_apoyos` | Nombre e inicial, curso, HMAC del código, color, voz, osito, zona de calma, agenda, nota de la docente, pausas, `anonimizado_at`. Apoyos del PIE: una fila por apoyo activo, con su motivo. |
+| Contenido | `niveles`, `silabas`, `palabra_silabas`, `temas`, `cuentos`, `cuento_tema`, `validaciones`, `ejes_curriculares`, `pictogramas`, `categorias_pictograma` | Niveles lectores, cuentos (las páginas van como JSON en `cuentos.contenido`) con su revisión (`validaciones`, solo inserción), cobertura curricular y catálogo de pictogramas. |
+| Tareas | `tareas`, `tarea_estudiante` | Actividades que la docente asigna a niños de su curso. |
+| Seguimiento | `ingresos`, `lecturas`, `sesiones_juego`, `juego_palabras_dificiles`, `momentos_calma`, `calma_actividades`, `usos_tablero`, `uso_tablero_pictogramas`, `progresos`, `dibujos` | Cada ingreso del niño (token «ingreso:{id}») y lo que hizo en él; avance por cuento; dibujos de la zona de calma. Borrar un ingreso arrastra su actividad. |
+| Conducta y refuerzo | `registros_conducta`, `reconocimientos` | Registro privado de la docente (nunca sale por las rutas del niño) y monedas de regalo (1 a 5, tope 10 por día). |
+| Tablero | `tableros`, `tablero_celdas` | Tablero de comunicación: plantilla general, plantillas y la copia de cada niño (ver abajo). |
+| Auditoría | `audit_logs` | Quién hizo cada cambio sensible, solo con ids. Solo inserción (trigger `impedir_cambios`). |
+| Laravel | `jobs`, `job_batches`, `failed_jobs`, `sessions`, `personal_access_tokens`, `cache`, `cache_locks` | Cola, tokens de Sanctum, caché y limitador de intentos. |
+| Sin uso | `sesiones_aula` (y `ingresos.sesion_aula_id`), `cuento_paginas`, `pagina_palabras` | Quedan de diseños anteriores: la sesión de aula (laboratorio) se eliminó de la app y las páginas van en JSON. Se pueden quitar con una migración nueva. |
+
+## Diagrama (propuesta original)
 
 ```mermaid
 erDiagram
@@ -40,7 +55,7 @@ erDiagram
     estudiantes ||--o{ audit_logs : "estudiante_id"
 ```
 
-## Tablas
+## Propuesta original (PLPA-57)
 
 ### Acceso
 
@@ -68,10 +83,7 @@ erDiagram
 
 ### Tablero de comunicación (PLPA-109)
 
-> ⚠ **AVISO: el esquema de tableros está creado y probado, pero NO está conectado con la app.**
-> Las migraciones `2026_11_11_000001` a `000003` y sus pruebas (`backend/tests/Feature/Esquema/TablerosTest.php`) existen, pero **no hay modelos ni API de tableros**, y la app sigue guardando los tableros **en el navegador** (IndexedDB), con ids de texto (`plantilla-general`, `pic-agua`, `estudiante-mateo`) que no coinciden con los ULID del servidor. La fuente de verdad sigue siendo el navegador.
->
-> Para conectarlos falta, antes: (1) sincronizar **estudiantes** y **pictogramas** con el servidor; (2) subir las **fotos propias**, que hoy se guardan como dato dentro del navegador mientras `pictogramas.imagen_path` espera una ruta de archivo; (3) que los **niños inicien sesión** contra la API (hoy solo lo hace la docente), para que su tablet pueda pedir su tablero; (4) decidir cómo se sincronizan las categorías (la app tiene una lista global editable). Este esquema se diseñó para esa conexión futura y **puede necesitar ajustes** cuando se haga.
+> **Conectado con la app (PLPA-117):** existen los modelos `Tablero` y `TableroCelda`, `TableroController` y las rutas de `routes/api/tablero.php` (`GET /alumno/tablero`, `PUT /estudiantes/{id}/tablero`, plantilla general). La tablet del niño trae su tablero al entrar con su código (`frontend/src/sync/tableroDelServidor.ts`) y lo guarda en IndexedDB para usarlo sin conexión.
 
 | Tabla | Columnas clave | Notas |
 |---|---|---|
@@ -93,7 +105,7 @@ Reglas que exige la propia base (probadas en `TablerosTest`):
 |---|---|---|
 | `validaciones` | id, recurso_type, recurso_id, revisor_id, estado_anterior, estado_nuevo, observacion, created_at | Acta de validación (RF-13). Solo inserción. |
 | `progresos` | id, estudiante_id, recurso_type, recurso_id, pagina_actual, completado, ultimo_acceso | Único (estudiante_id, recurso_type, recurso_id). |
-| `eventos_uso` | id, estudiante_id, tipo (`sesion`, `lectura`, `tablero`, `mi_cuento`), recurso_type (nulo), recurso_id (nulo), lugar (`liceo`, `casa`), detalle (jsonb), ocurrido_at | Base del panel y de los indicadores (RF-03, RF-09). Índice (estudiante_id, ocurrido_at). |
+| `eventos_uso` (no se creó: ver `ingresos` y sus tablas de seguimiento) | id, estudiante_id, tipo (`sesion`, `lectura`, `tablero`, `mi_cuento`), recurso_type (nulo), recurso_id (nulo), lugar (`liceo`, `casa`), detalle (jsonb), ocurrido_at | Base del panel y de los indicadores (RF-03, RF-09). Índice (estudiante_id, ocurrido_at). |
 | `cuentos_estudiante` | id, estudiante_id, quien, donde, accion, creado_en | «Mi cuento»: cuento que el niño arma con pictogramas. Solo ids de opciones fijas (`gato`, `sala`, `saltar`…), sin texto libre ni datos personales. Hoy vive solo en IndexedDB (tabla `misCuentos`, versión 4 de Dexie); se agrega aquí cuando los datos pasen a la API. Cada cuento guardado crea un evento `mi_cuento` para la ficha de la docente. |
 
 ### Laravel
@@ -102,5 +114,6 @@ Reglas que exige la propia base (probadas en `TablerosTest`):
 
 ## Pendientes
 
-- Definir si los eventos de más de un año se agregan o se borran.
+- Definir si el seguimiento de más de un año se agrega o se borra, y el plazo de retención de los niños dados de baja (hoy se borran a mano, a petición del apoderado).
+- Quitar con una migración nueva las tablas sin uso (`sesiones_aula`, `cuento_paginas`, `pagina_palabras`).
 - Confirmar con el liceo qué datos del estudiante pueden almacenarse (nombre completo o solo nombre e inicial).

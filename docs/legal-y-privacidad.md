@@ -42,23 +42,41 @@ Criterios para el diseño:
 6. **Acceso restringido:** solo docentes y revisores autorizados ven el avance de cada niño.
 7. **Sin analítica ni servicios de terceros** que reciban datos de los niños (publicidad, rastreo, fuentes remotas).
 8. **Retención y borrado:** definir cuánto se guarda el avance y cómo se elimina a petición del apoderado.
-9. **Seguridad:** al pasar a un backend real, cifrado en tránsito y reposo, contraseñas con hash y registro de accesos.
+9. **Seguridad:** cifrado en tránsito y reposo, contraseñas con hash y registro de accesos.
 
-**Estado actual del prototipo:** todo ocurre en el navegador (datos ficticios en IndexedDB), no se envía nada a servidores y no hay analítica. Las voces del navegador se usan solo para leer texto en voz alta. Las imágenes de pictogramas que faltan se piden a ARASAAC (solo la palabra, sin datos del niño).
+**Estado actual:** los datos viven en el servidor del liceo (Laravel + PostgreSQL) y cada tablet guarda una copia en su navegador (IndexedDB) para funcionar sin conexión. No hay analítica ni publicidad.
+
+Qué se guarda de cada niño en el servidor:
+
+| Dato | Quién lo ve | Notas |
+|---|---|---|
+| Nombre de pila e inicial del apellido, curso | Personal del curso; el niño ve su nombre | Sin RUT, fecha de nacimiento ni foto |
+| Código de la tarjeta | Nadie: solo se guarda su HMAC | Se ve en claro una vez, al generarlo para imprimir |
+| Avance: lecturas, juegos, momentos de calma, uso del tablero, ingresos | Personal del curso | Base del informe de la docente |
+| Dibujos de la zona de calma | El niño y el personal del curso | Imágenes que hace el niño en la tablet |
+| Apoyos del PIE (con su motivo), agenda, color, voz | Personal del curso; el niño recibe solo las banderas, sin motivos | El motivo puede contener información de salud: escribir lo mínimo |
+| Nota de la docente (texto libre) | Solo el personal | Puede contener información sensible: escribir lo mínimo |
+| Registro de conducta (qué pasó, qué ayudó) | Solo el personal del curso; **nunca** sale por las rutas del niño | Texto libre sobre un menor: escribir lo mínimo y sin juicios |
+| Monedas de regalo y pausas de la tienda o los juegos | El niño ve el regalo y la pausa | |
+
+Servicios externos que reciben datos: **ElevenLabs** recibe los textos de los cuentos y del tablero para generar el audio (nunca nombres ni datos de los niños); las imágenes de pictogramas que faltan se piden a **ARASAAC** (solo la palabra). La auditoría (`audit_logs`) guarda quién hizo cada cambio y desde qué IP, solo con ids, sin el texto de notas ni registros.
+
+**Borrado a petición del apoderado:** el admin puede borrar los datos de un niño dado de baja (Panel → Estudiantes → «Ver estudiantes dados de baja» → «Borrar datos», con su contraseña). Se borra todo lo de la tabla de arriba y el código; queda solo una fila vacía («Estudiante eliminado») porque la auditoría, que no se puede modificar, la referencia. No se puede deshacer. Falta definir un plazo de retención para las bajas (ver pendientes).
 
 ## 4. Pendientes antes de producción
 
 - [ ] Confirmar autoría o cesión de derechos del osito.
 - [ ] Documentar la licencia de la herramienta de audios IA.
-- [ ] Obtener consentimiento de la docente para su voz clonada (o dejar de usarla).
+- [x] Voz clonada de la docente retirada (PLPA-97): no se usa.
 - [ ] Decidir si se reescribe el historial de git por la imagen eliminada.
 - [ ] Redactar aviso de privacidad y formulario de consentimiento para apoderados.
-- [ ] Definir política de retención y borrado de datos.
+- [x] Borrado a petición del apoderado (anonimizar a un niño dado de baja).
+- [ ] Definir plazo de retención de los niños dados de baja y de la auditoría.
 - [ ] Revisión final por un abogado o el encargado de datos del Liceo.
 
 ## Resultados de juegos, tareas e informe para la familia
 
-- El prototipo guarda, por niño, cuántos juegos resolvió sin ayuda y en qué palabras la pidió. Es información sobre el desempeño de un menor: solo debe verla la docente y los revisores, nunca otros niños ni adultos ajenos al curso.
+- La app guarda, por niño, cuántos juegos resolvió sin ayuda y en qué palabras la pidió. Es información sobre el desempeño de un menor: solo debe verla la docente y los revisores, nunca otros niños ni adultos ajenos al curso.
 - El informe imprimible puede incluir las observaciones de la docente solo si ella lo marca. Lleva la advertencia de entregarlo únicamente al apoderado.
 - Los criterios de «necesita apoyo» (días sin entrar, % de juegos sin ayuda, tareas vencidas) están en `frontend/src/features/docente/components/umbrales.ts` y son provisionales: deben validarlos las docentes. Las alertas orientan, no diagnostican.
-- Con backend, estos datos deben guardarse con acceso por rol y por curso, y con el consentimiento de las familias para el uso de datos de sus hijos.
+- Estos datos se guardan en el servidor con acceso por rol y por curso; falta el consentimiento de las familias para el uso de datos de sus hijos (ver pendientes).

@@ -4,7 +4,7 @@ import { BookOpen, ClipboardList, LogOut, MessageCircle, PencilLine, Star, Volum
 import { useAlumno } from '@/api';
 import { sonarToque } from '@/shared/audio/sonidos';
 import type { ClaveAudio } from '@/shared/config/audiosInterfaz';
-import type { PasoAgenda } from '@/shared/store/useAjustesStore';
+import type { PasoAgenda } from '@/types';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { terminarSesionDelAlumno } from '@/features/acceso/sesionAlumno';
@@ -222,7 +222,7 @@ export const VistaPrincipal: React.FC = () => {
   };
 
   return (
-    <LayoutEstudiante fondo="jardin" centro={<AgendaVisual onElegir={irAPaso} />}>
+    <LayoutEstudiante fondo="jardin" centro={<AgendaVisual agenda={alumno?.agenda} onElegir={irAPaso} />}>
       <main className="relative flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-6 flex flex-col items-center justify-between sm:portrait:justify-center sm:portrait:gap-[4vh] gap-4">
         <h1 className="sr-only">Menú de {nombre}</h1>
 
