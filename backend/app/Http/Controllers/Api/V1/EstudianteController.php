@@ -329,7 +329,7 @@ class EstudianteController extends Controller
             'apoyos' => (object) $apoyos,
             'pausas' => $e->pausas(),
             'activo' => $e->activo,
-            'unidades_abiertas' => $e->curso?->unidades_abiertas ?? ['u1'],
+            'unidades_abiertas' => $e->curso->unidades_abiertas,
             'creado' => $e->created_at?->toIso8601String(),
         ];
     }

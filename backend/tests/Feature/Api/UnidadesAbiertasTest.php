@@ -4,6 +4,7 @@ use App\Models\Curso;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
@@ -28,7 +29,7 @@ it('los cursos que ya existían al migrar quedan con todas las unidades abiertas
     $migracion = require database_path('migrations/2026_12_09_000001_add_unidades_abiertas_to_cursos.php');
     $migracion->down();
     $docente = User::factory()->create(['rol' => 'docente']);
-    $viejoId = (string) Illuminate\Support\Str::ulid();
+    $viejoId = (string) Str::ulid();
     DB::table('cursos')->insert(['id' => $viejoId, 'nombre' => 'Kínder viejo', 'anio' => 2026, 'docente_id' => $docente->id]);
 
     $migracion->up();
@@ -36,7 +37,7 @@ it('los cursos que ya existían al migrar quedan con todas las unidades abiertas
     expect(Curso::find($viejoId)->unidades_abiertas)->toBe(['u1', 'u2', 'u3', 'u4', 'u5']);
     $nuevo = Curso::create(['nombre' => 'Kínder nuevo', 'anio' => 2026, 'docente_id' => $docente->id]);
     expect($nuevo->fresh()->unidades_abiertas)->toBe(['u1']);
-    DB::table('cursos')->insert(['id' => (string) Illuminate\Support\Str::ulid(), 'nombre' => 'Por SQL', 'anio' => 2026, 'docente_id' => $docente->id]);
+    DB::table('cursos')->insert(['id' => (string) Str::ulid(), 'nombre' => 'Por SQL', 'anio' => 2026, 'docente_id' => $docente->id]);
     expect(json_decode(DB::table('cursos')->where('nombre', 'Por SQL')->value('unidades_abiertas'), true))->toBe(['u1']);
 });
 
