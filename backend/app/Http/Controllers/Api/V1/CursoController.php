@@ -85,6 +85,30 @@ class CursoController extends Controller
         return response()->json($this->presentarPeriodo($periodo), 201);
     }
 
+    /** Abre o cierra las unidades de «Leer» del curso. Siempre queda al menos una abierta. */
+    public function cambiarUnidades(Request $request, string $curso): JsonResponse
+    {
+        $modelo = Curso::visiblesPara($request->user())->findOrFail($curso);
+        $datos = $request->validate([
+            'unidades' => ['required', 'array', 'min:1', 'max:5'],
+            'unidades.*' => ['string', 'in:u1,u2,u3,u4,u5', 'distinct'],
+        ], [
+            'unidades.required' => 'Deja al menos una unidad abierta.',
+            'unidades.min' => 'Deja al menos una unidad abierta.',
+            'unidades.*.in' => 'La unidad elegida no existe.',
+            'unidades.*.distinct' => 'Hay una unidad repetida.',
+        ]);
+        $nuevas = collect($datos['unidades'])->unique()->sort()->values()->all();
+
+        DB::transaction(function () use ($modelo, $nuevas, $request) {
+            $antes = $modelo->unidades_abiertas ?? ['u1'];
+            $modelo->update(['unidades_abiertas' => $nuevas]);
+            $this->registrar($request, 'curso.unidades', ['curso_id' => $modelo->id, 'antes' => $antes, 'despues' => $nuevas]);
+        });
+
+        return response()->json($this->presentarCurso($modelo->load(['docente:id,nombre', 'docentes:id,nombre'])->loadCount(['estudiantes as estudiantes_activos' => fn ($q) => $q->where('activo', true)])));
+    }
+
     public function editarPeriodo(Request $request, string $periodo): JsonResponse
     {
         $modelo = $this->periodoVisible($request->user(), $periodo);
@@ -274,6 +298,7 @@ class CursoController extends Controller
             'docente' => $c->docente ? ['id' => $c->docente->id, 'nombre' => $c->docente->nombre] : null,
             'docentes' => $c->relationLoaded('docentes') ? $c->docentes->map(fn ($d) => ['id' => $d->id, 'nombre' => $d->nombre])->values()->all() : [],
             'estudiantes_activos' => (int) ($c->estudiantes_activos ?? 0),
+            'unidades_abiertas' => $c->unidades_abiertas ?? ['u1'],
         ];
     }
 

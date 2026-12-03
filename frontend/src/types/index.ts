@@ -56,6 +56,7 @@ export interface Alumno {
   agenda?: [PasoAgenda, PasoAgenda] | null; // Agenda "Primero – Después" que dejó la docente (null = la de siempre)
   pausas?: { tienda: string | null; juegos: string | null } | null; // Opciones en pausa hasta esa hora (la docente las pone; null = sin pausa)
   fechaCreacion: string;
+  unidadesAbiertas?: string[]; // Copiado del curso (ids 'u1'…'u5'); sin valor = todo abierto
 }
 
 // 2. Niveles de Aprendizaje Pedagógico (Vocales, Consonantes M, L, S, etc.)
@@ -130,7 +131,8 @@ export interface Tablero {
 // 4. Estructura de Lectura Dual (Palabra + Pictograma + Audio)
 export interface Silaba {
 	texto: string;
-	audioUrl: string;
+	/** Sin audio grabado, se dice con la voz del dispositivo. */
+	audioUrl?: string;
 }
 
 export interface CuentoPalabra {

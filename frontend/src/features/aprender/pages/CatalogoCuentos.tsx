@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, BookOpen, ClipboardList, Play, Star, Volume2 } from 'lucide-react';
-import { obtenerNivel, useCuentosDeNivel, useProgresosDeAlumno } from '@/api';
+import { ArrowLeft, BookOpen, ClipboardList, Lock, Play, Star, Volume2 } from 'lucide-react';
+import { obtenerNivel, useAlumno, useCuentosDeNivel, useProgresosDeAlumno, useRegistrosDeAlumno } from '@/api';
 import { ROUTES } from '@/app/routes';
+import { ESTRELLAS_MAX, estrellasDeCuento } from '@/features/aprender/dominio';
+import { unidadAbierta } from '@/features/aprender/unidades';
+import { ordenDeUnidad, unidadDe } from '@/shared/config/unidades';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useTareasPendientes } from '@/features/tareas/useTareasPendientes';
 import { resolverYGuardarPictograma } from '@/features/tablero/arasaac';
@@ -53,14 +56,17 @@ const PortadaCuento: React.FC<{ cuento: Cuento }> = ({ cuento }) => {
 interface TarjetaCuentoProps {
   cuento: Cuento;
   orden: number;
-  completado: boolean;
+  /** Estrellas ganadas (0 a 3). */
+  estrellas: number;
+  /** La unidad del cuento aún no está abierta para este niño. */
+  cerrado: boolean;
   /** La docente lo dejó de tarea y todavía no lo hace. */
   tarea: boolean;
   onElegir: () => void;
 }
 
 /** Tarjeta grande de cuento: portada, título, estrella si ya se leyó y un parlante que dice el título. */
-const TarjetaCuento: React.FC<TarjetaCuentoProps> = ({ cuento, orden, completado, tarea, onElegir }) => {
+const TarjetaCuento: React.FC<TarjetaCuentoProps> = ({ cuento, orden, estrellas, cerrado, tarea, onElegir }) => {
   const hablar = useHablar();
   const reproducir = usePlayerStore((s) => s.playAudio);
   // Las actividades de una sola palabra ya tienen su audio grabado: se usa ese
@@ -71,9 +77,11 @@ const TarjetaCuento: React.FC<TarjetaCuentoProps> = ({ cuento, orden, completado
         type="button"
         onClick={() => {
           sonarToque();
-          onElegir();
+          if (cerrado) hablar('Este cuento llega pronto.', 'pronto');
+          else onElegir();
         }}
-        className="group w-full flex flex-col gap-3 p-4 rounded-card bg-surface border-2 border-borderCustom shadow-card cursor-pointer text-left transition-transform hover:-translate-y-2 hover:scale-[1.02] active:scale-95"
+        aria-label={cerrado ? `${cuento.titulo}: llega pronto` : undefined}
+        className={`group w-full flex flex-col gap-3 p-4 rounded-card bg-surface border-2 border-borderCustom shadow-card cursor-pointer text-left transition-transform hover:-translate-y-2 hover:scale-[1.02] active:scale-95 ${cerrado ? 'opacity-60' : ''}`}
       >
         <PortadaCuento cuento={cuento} />
         <span className="flex items-center justify-between gap-3">
@@ -87,7 +95,16 @@ const TarjetaCuento: React.FC<TarjetaCuentoProps> = ({ cuento, orden, completado
         </span>
       </button>
 
-      {tarea && (
+      {cerrado && (
+        <span
+          className="absolute top-6 left-6 w-14 h-14 rounded-full bg-surface text-primary border-2 border-borderStrong shadow-card flex items-center justify-center"
+          aria-hidden
+        >
+          <Lock className="w-7 h-7" />
+        </span>
+      )}
+
+      {tarea && !cerrado && (
         <span
           className="absolute top-6 left-6 inline-flex items-center gap-2 rounded-full bg-accent text-onAccent border-4 border-surface shadow-card px-4 py-1.5 text-xl font-black animate-pulso"
           role="img"
@@ -98,13 +115,15 @@ const TarjetaCuento: React.FC<TarjetaCuentoProps> = ({ cuento, orden, completado
         </span>
       )}
 
-      {completado && (
+      {!cerrado && (
         <span
-          className="absolute -top-3 -left-3 w-14 h-14 rounded-full bg-accent border-4 border-surface shadow-card flex items-center justify-center animate-flotar"
+          className="absolute -top-3 -left-3 flex gap-0.5 rounded-full bg-surface border-2 border-borderStrong shadow-card px-2 py-1"
           role="img"
-          aria-label="Ya lo leíste"
+          aria-label={`${estrellas} de ${ESTRELLAS_MAX} estrellas`}
         >
-          <Star className="w-8 h-8 fill-brand text-brand" aria-hidden />
+          {Array.from({ length: ESTRELLAS_MAX }, (_, i) => (
+            <Star key={i} aria-hidden strokeWidth={2} className={`w-7 h-7 ${i < estrellas ? 'fill-accent text-brand' : 'text-borderStrong'}`} />
+          ))}
         </span>
       )}
 
@@ -128,13 +147,17 @@ export const CatalogoCuentos: React.FC = () => {
   // `undefined` = cargando; `null` = el nivel no existe
   const nivel = useLiveQuery(() => obtenerNivel(nivelId).then((n) => n ?? null), [nivelId]);
   // Los niños solo ven los cuentos validados por la revisora
-  const cuentos = useCuentosDeNivel(nivelId)?.filter((c) => c.estado === 'publicado');
+  const cuentosDelNivel = useCuentosDeNivel(nivelId)?.filter((c) => c.estado === 'publicado');
+  // Las unidades primero en orden; dentro de cada una, el orden de siempre (el sort es estable)
+  const cuentos = cuentosDelNivel && [...cuentosDelNivel].sort((a, b) => ordenDeUnidad(unidadDe(a.id)) - ordenDeUnidad(unidadDe(b.id)));
+  const alumno = useAlumno(activeStudentId);
   const progresos = useProgresosDeAlumno(activeStudentId);
+  const registros = useRegistrosDeAlumno(activeStudentId);
   const tareas = useTareasPendientes(activeStudentId);
 
   const cargando = nivel === undefined || cuentos === undefined;
-
-  const completado = (cuentoId?: string) => !!cuentoId && !!progresos?.some((p) => p.cuentoId === cuentoId && p.completado);
+  // Un cuento que el niño ya empezó sigue abierto aunque su unidad se cierre
+  const idsConAvance = new Set<string>([...(progresos ?? []).map((p) => p.cuentoId), ...(registros ?? []).flatMap((r) => (r.cuentoId ? [r.cuentoId] : []))]);
 
   // El nivel no existe (enlace viejo o mal escrito): sin «?», se vuelve a los niveles
   if (nivel === null) {
@@ -184,7 +207,8 @@ export const CatalogoCuentos: React.FC = () => {
                 key={cuento.id}
                 cuento={cuento}
                 orden={i}
-                completado={completado(cuento.id)}
+                estrellas={cuento.id ? estrellasDeCuento(registros ?? [], cuento.id) : 0}
+                cerrado={!unidadAbierta(alumno, cuento.id, idsConAvance)}
                 tarea={tareas.some((t) => t.cuento.id === cuento.id)}
                 onElegir={() => cuento.id && navigate(ROUTES.lectura(nivelId, cuento.id))}
               />

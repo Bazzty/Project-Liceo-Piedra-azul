@@ -77,3 +77,23 @@ it('solo el admin asigna cursos', function () {
 
     $this->putJson("/api/v1/usuarios/{$docente->id}/cursos", ['curso_ids' => []])->assertForbidden();
 });
+
+it('la docente asignada ve los estudiantes del curso; si se le quita, deja de verlos', function () {
+    $admin = User::factory()->create(['rol' => 'admin']);
+    $titular = User::factory()->create(['rol' => 'docente']);
+    $pie = User::factory()->create(['rol' => 'docente']);
+    $curso = cursoDe($titular, 'Kínder A');
+    $curso->estudiantes()->create(['nombre' => 'Niño de prueba', 'activo' => true]);
+
+    Sanctum::actingAs($admin);
+    $this->putJson("/api/v1/usuarios/{$pie->id}/cursos", ['curso_ids' => [$curso->id]])->assertOk();
+
+    Sanctum::actingAs($pie);
+    $this->getJson('/api/v1/estudiantes')->assertOk()->assertJsonCount(1);
+
+    Sanctum::actingAs($admin);
+    $this->putJson("/api/v1/usuarios/{$pie->id}/cursos", ['curso_ids' => []])->assertOk();
+
+    Sanctum::actingAs($pie);
+    $this->getJson('/api/v1/estudiantes')->assertOk()->assertJsonCount(0);
+});

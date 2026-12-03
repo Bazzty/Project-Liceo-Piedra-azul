@@ -60,6 +60,7 @@ Route::prefix('v1')->group(function () {
             Route::middleware('rol:admin,docente')->group(function () {
                 Route::post('/cursos', [CursoController::class, 'store']);
                 Route::post('/cursos/{curso}/periodos', [CursoController::class, 'crearPeriodo']);
+                Route::patch('/cursos/{curso}/unidades', [CursoController::class, 'cambiarUnidades']);
                 Route::patch('/periodos/{periodo}', [CursoController::class, 'editarPeriodo']);
                 // Piden la contraseña: cupo corto para que no sirvan para adivinarla.
                 Route::post('/periodos/{periodo}/cerrar', [CursoController::class, 'cerrarPeriodo'])->middleware('throttle:confirmar-clave');

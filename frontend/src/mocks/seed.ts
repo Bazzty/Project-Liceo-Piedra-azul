@@ -4,6 +4,8 @@ import { sembrarNiveles } from '@/mocks/niveles';
 import { sembrarCuentosPalabras } from '@/mocks/cuentosPalabras';
 import { sembrarCuentosVocales } from '@/mocks/cuentosVocales';
 import { sembrarTableros } from '@/mocks/tableros';
+import { reorganizarLeer } from '@/mocks/reorganizarLeer';
+import { sembrarCuentosUnidades } from '@/mocks/cuentosUnidades';
 import { limpiarDatosDemo } from '@/mocks/limpiarDemo';
 import type { Cuento } from '@/types';
 
@@ -203,27 +205,6 @@ export async function sembrarContenido() {
 		// Cuentos asignados al Nivel B
 		const cuentosNivelB: Cuento[] = [
 			{
-				id: 'cuento-mochila',
-				nivelId: 'nivel-b',
-				titulo: 'Mi Mochila Nueva',
-				descripcion: 'Cuento corto enviado a revisión',
-				portadaUrl: '/pictogramas/arasaac/mochila.png',
-				estado: 'en_revision',
-				fechaCreacion: new Date().toISOString(),
-				paginas: [
-					{
-						numeroPagina: 1,
-						textoCompleto: 'Tengo una mochila nueva',
-						palabras: [
-							{ texto: 'Tengo' },
-							{ texto: 'una' },
-							{ texto: 'mochila', pictogramaUrl: '/pictogramas/arasaac/mochila.png', audioUrl: '/audio/pictogramas/mochila.mp3' },
-							{ texto: 'nueva' },
-						],
-					},
-				],
-			},
-			{
 				id: 'cuento-auto-ana',
 				nivelId: 'nivel-b',
 				titulo: 'El Auto de Ana',
@@ -309,6 +290,8 @@ export async function sembrarContenido() {
 	await sembrarNiveles();
 	await sembrarPalabrasNucleo();
 	await sembrarTableros();
+	await sembrarCuentosUnidades();
+	await reorganizarLeer();
 }
 
 /**

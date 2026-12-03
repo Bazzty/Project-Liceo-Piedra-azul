@@ -43,6 +43,21 @@ describe('estudiantes del servidor en el navegador', () => {
     servidor.lista = [];
   });
 
+  it('copia las unidades abiertas del curso al crear y al actualizar, sin tocar el esquema', async () => {
+    servidor.lista = [{ ...delServidor('e1', 'Luz'), unidades_abiertas: ['u1'] }];
+    await sincronizarEstudiantes();
+    expect((await db.alumnos.get('e1'))?.unidadesAbiertas).toEqual(['u1']);
+
+    servidor.lista = [{ ...delServidor('e1', 'Luz'), unidades_abiertas: ['u1', 'u2'] }];
+    await sincronizarEstudiantes();
+    expect((await db.alumnos.get('e1'))?.unidadesAbiertas).toEqual(['u1', 'u2']);
+
+    // Si la respuesta no trae el valor, no se pisa el que ya había.
+    servidor.lista = [delServidor('e1', 'Luz')];
+    await sincronizarEstudiantes();
+    expect((await db.alumnos.get('e1'))?.unidadesAbiertas).toEqual(['u1', 'u2']);
+  });
+
   it('agrega los nuevos con los datos del servidor', async () => {
     servidor.lista = [delServidor('e1', 'Luz', 'R')];
     await sincronizarEstudiantes();
