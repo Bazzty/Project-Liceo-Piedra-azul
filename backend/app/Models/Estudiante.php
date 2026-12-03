@@ -32,6 +32,7 @@ class Estudiante extends Model
         return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'tienda_pausada_hasta' => 'datetime', 'juegos_pausados_hasta' => 'datetime', 'osito' => 'array', 'calma' => 'array', 'agenda' => 'array', 'anonimizado_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Curso, $this> */
     public function curso(): BelongsTo
     {
         return $this->belongsTo(Curso::class);
