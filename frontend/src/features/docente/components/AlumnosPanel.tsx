@@ -392,7 +392,9 @@ export const AlumnosPanel: React.FC = () => {
   const [anteriorId, setAnteriorId] = useState<string | null>(null);
   const [creadoId, setCreadoId] = useState<string | null>(null);
   const anterior = cursos.find((c) => c.id === anteriorId);
-  const creado = creadoId && creadoId === cursoId ? cursos.find((c) => c.id === creadoId) : undefined;
+  // El aviso es solo de ese momento: al cambiar de curso se borra y no reaparece al volver.
+  if (creadoId && creadoId !== cursoId) setCreadoId(null);
+  const creado = creadoId ? cursos.find((c) => c.id === creadoId) : undefined;
   const [params, setParams] = useSearchParams();
   const seleccionado = params.get('alumno');
 

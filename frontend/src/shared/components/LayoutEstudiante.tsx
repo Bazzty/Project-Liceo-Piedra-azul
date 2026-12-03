@@ -53,7 +53,7 @@ export const LayoutEstudiante: React.FC<LayoutEstudianteProps> = ({ children, on
   const nombre = alumno?.nombre ?? 'amigo';
 
   return (
-    <div ref={raiz} className="relative overflow-hidden min-h-dvh bg-app text-primary flex flex-col">
+    <div ref={raiz} className="relative overflow-hidden min-h-screen supports-[height:100dvh]:min-h-dvh bg-app text-primary flex flex-col">
       <FondoPaisaje />
       {fondo === 'jardin' && <DecoracionJardin />}
 

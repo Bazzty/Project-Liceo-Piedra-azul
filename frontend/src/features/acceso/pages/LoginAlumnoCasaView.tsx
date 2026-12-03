@@ -165,9 +165,9 @@ export const LoginAlumnoCasaView: React.FC = () => {
   const claveOso: ClaveAudio = alumno ? 'hola' : aviso === 'pausa' ? 'descansemos' : aviso === 'codigo' ? 'intentemos' : 'toca_numeros';
 
   return (
-    <div className="min-h-dvh bg-app text-primary lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="min-h-screen supports-[height:100dvh]:min-h-dvh bg-app text-primary lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* Panel de marca */}
-      <aside className="relative overflow-hidden bg-brand text-onBrand px-6 py-5 lg:py-10 lg:px-12 flex flex-col items-center justify-between gap-4 lg:gap-6 lg:sticky lg:top-0 lg:h-dvh">
+      <aside className="relative overflow-hidden bg-brand text-onBrand px-6 py-5 lg:py-10 lg:px-12 flex flex-col items-center justify-between gap-4 lg:gap-6 lg:sticky lg:top-0 lg:h-screen lg:supports-[height:100dvh]:h-dvh">
         <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-onBrand/10" aria-hidden />
         <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-onBrand/10" aria-hidden />
         {ESTRELLAS.map((e, i) => (

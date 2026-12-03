@@ -39,6 +39,15 @@ const olvidarDatosDelPanel = () => {
 /** Marco del panel docente: barra lateral de papel con íconos de colores y contenido en tarjetas. */
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSection }) => {
   const [menuAbierto, setMenuAbierto] = useState(false);
+  // Con pantalla de escritorio el menú siempre está a la vista; por debajo es un cajón que, cerrado, no recibe foco.
+  const [escritorio, setEscritorio] = useState(() => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const consulta = window.matchMedia('(min-width: 1024px)');
+    const alCambiar = () => setEscritorio(consulta.matches);
+    consulta.addEventListener('change', alCambiar);
+    return () => consulta.removeEventListener('change', alCambiar);
+  }, []);
   // El cajón del menú (tablet vertical y móvil) se cierra con Escape
   useEffect(() => {
     if (!menuAbierto) return;
@@ -116,7 +125,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
 
   return (
     <QueryClientProvider client={clienteDeConsultas}>
-    <div className="min-h-dvh bg-app text-primary flex flex-col lg:flex-row">
+    <div className="min-h-screen supports-[height:100dvh]:min-h-dvh bg-app text-primary flex flex-col lg:flex-row">
       {/* Barra superior en móvil */}
       <div className="lg:hidden print:hidden bg-rail text-rail-text border-b border-rail-line px-4 py-3 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-3">
@@ -140,14 +149,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Cerrar menú"
+          aria-hidden="true"
           onClick={() => setMenuAbierto(false)}
           className="lg:hidden print:hidden fixed inset-0 z-40 bg-black/40 cursor-default"
         />
       )}
 
       <aside
-        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line overflow-y-auto overscroll-contain transition-transform duration-300 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:shrink-0 ${
+        inert={!escritorio && !menuAbierto}
+        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line overflow-y-auto overscroll-contain transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:supports-[height:100dvh]:h-dvh lg:translate-x-0 lg:shrink-0 ${
           menuAbierto ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

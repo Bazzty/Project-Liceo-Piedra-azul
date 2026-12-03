@@ -8,6 +8,8 @@ import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa'
 const destinoApi = process.env.VITE_API_PROXY ?? 'http://localhost:8000'
 const haciaLaApi = { target: destinoApi, changeOrigin: true }
 const proxy = { '/api': haciaLaApi, '/audio-generado': haciaLaApi }
+// Nombres de la red local que pueden abrir el servidor (demo en tablet). Otros, en VITE_ALLOWED_HOSTS separados por coma.
+const hostsPermitidos = process.env.VITE_ALLOWED_HOSTS?.split(',').map((h) => h.trim()).filter(Boolean) ?? ['liceo-piedraazul.local']
 
 // PWA: el shell y los recursos locales se precachean para usar la app sin conexión desde la primera visita.
 // Los datos de la app viven en IndexedDB. La API (/api/*) lleva sesión: NUNCA se cachea.
@@ -78,11 +80,11 @@ export default defineConfig({
   server: {
     watch: { usePolling: process.env.VITE_USE_POLLING === 'true' },
     proxy,
-    // Los nombres de la red local (leer.local, mi-mac.local) llegan al servidor de desarrollo, para las demos en tablet.
-    allowedHosts: ['.local'],
+    // El nombre de la demo en tablet llega al servidor de desarrollo; el resto de los nombres sigue bloqueado.
+    allowedHosts: hostsPermitidos,
   },
   // `npm run preview` (la PWA compilada) también necesita llegar a la API.
-  preview: { proxy, allowedHosts: ['.local'] },
+  preview: { proxy, allowedHosts: hostsPermitidos },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
