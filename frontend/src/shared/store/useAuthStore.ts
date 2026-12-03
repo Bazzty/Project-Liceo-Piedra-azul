@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { alVencerLaSesionDelAlumno, borrarSesionAlumno, guardarSesionAlumno, leerSesionAlumno, salir, type PasoDeAgenda } from '@/api/alumno';
+import { alVencerLaSesionDelAlumno, borrarSesionAlumno, guardarSesionAlumno, leerSesionAlumno, salir } from '@/api/alumno';
 import { olvidarSesionDelServidor } from '@/api/servidor';
 import { decir } from '@/shared/hooks/useHablar';
 
@@ -20,13 +20,6 @@ export interface User {
   revisaCuentos: boolean;
 }
 
-/** La clase abierta en el servidor, tal como la ve este computador: quién es, cuándo vence y la agenda que dejó la docente. */
-export interface SesionAulaLocal {
-  id: string;
-  expiraAt: string;
-  agenda: [PasoDeAgenda, PasoDeAgenda];
-}
-
 /** Lo que hace falta para dejar entrar a un niño después de que el servidor lo reconoció. */
 export interface EntradaDeAlumno {
   token: string;
@@ -40,10 +33,6 @@ export interface AuthState {
   /** Token del niño (no el de la docente): lo guarda también localStorage para sobrevivir a una recarga. */
   alumnoToken: string | null;
   ingresoId: string | null;
-  /** Clase abierta en el servidor, si este computador la tiene activa. */
-  sesionAula: SesionAulaLocal | null;
-  /** Dónde estaba el niño que acaba de salir (o cuya sesión venció): a dónde se vuelve. */
-  lugarAlSalir: SessionType;
   /** Tras recargar con el token de un niño guardado, se está preguntando al servidor quién es. */
   retomandoAlumno: boolean;
   /** La docente está viendo la pantalla de un niño para acompañarlo: no se registra actividad. */
@@ -53,125 +42,44 @@ export interface AuthState {
   user: User | null;
   /** Al recargar la página con un token guardado, se está preguntando al servidor de quién es: las guardas esperan. */
   retomandoSesion: boolean;
-  isClassroomSessionActive: boolean;
-  classroomSessionExpiry: string | null;
-  isSessionExpiredModalOpen: boolean;
   setActiveStudentId: (studentId: string | null) => void;
   iniciarSupervision: (alumnoId: string) => void;
   terminarSupervision: () => void;
   setRole: (role: Role) => void;
   setSessionType: (type: SessionType) => void;
-  activarSesionAula: (horas?: number) => void;
-  /** La clase quedó abierta en el servidor: este computador la refleja hasta que venza o la docente la termine. */
-  activarSesionAulaDelServidor: (sesion: SesionAulaLocal) => void;
-  desactivarSesionAula: () => void;
   /** El servidor reconoció al niño: queda como el alumno activo de esta sesión (casa o aula). */
-  entrarAlumno: (entrada: EntradaDeAlumno, sesionAula?: SesionAulaLocal | null) => void;
+  entrarAlumno: (entrada: EntradaDeAlumno) => void;
   /** El niño sale (o su token venció): se olvida de él, pero la cuenta de la docente, si la hay, sigue. */
   cerrarSesionAlumno: () => void;
-  checkClassroomStatus: () => void;
-  checkSessionTimeout: () => void;
   login: (userData: User) => void;
   /** La contraseña ya se cambió: el panel deja de pedirla. */
   marcarClaveCambiada: () => void;
   logout: () => void;
-  openSessionExpiredModal: () => void;
-  closeSessionExpiredModal: () => void;
 }
 
-const getStoredSessionStatus = (): boolean => {
-  return localStorage.getItem('isClassroomSessionActive') === 'true';
-};
-
-const getStoredSessionExpiry = (): string | null => localStorage.getItem('classroomSessionExpiry');
-
-/** Lee la sesión de aula guardada. Si figura activa pero ya venció (o no tiene una fecha válida), la deja desactivada y limpia localStorage: así una recarga de la página no revive una sesión que ya terminó. */
-const leerSesionAulaGuardada = (): { activa: boolean; expiry: string | null } => {
-  if (!getStoredSessionStatus()) return { activa: false, expiry: null };
-  const expiry = getStoredSessionExpiry();
-  const vence = expiry ? Date.parse(expiry) : NaN;
-  if (Number.isNaN(vence) || Date.now() > vence) {
-    localStorage.setItem('isClassroomSessionActive', 'false');
-    localStorage.removeItem('classroomSessionExpiry');
-    return { activa: false, expiry: null };
-  }
-  return { activa: true, expiry };
-};
-
-const sesionAulaInicial = leerSesionAulaGuardada();
-
-const CLAVE_SESION_AULA = 'sesionAula';
-
-const leerSesionAulaDelServidor = (): SesionAulaLocal | null => {
-  if (!sesionAulaInicial.activa) return null;
-  try {
-    const s = JSON.parse(localStorage.getItem(CLAVE_SESION_AULA) ?? 'null') as Partial<SesionAulaLocal> | null;
-    return s?.id && s.expiraAt && Array.isArray(s.agenda) && s.agenda.length === 2 ? (s as SesionAulaLocal) : null;
-  } catch {
-    return null;
-  }
-};
-
-const guardarSesionAulaDelServidor = (sesion: SesionAulaLocal | null) => {
-  try {
-    if (sesion) localStorage.setItem(CLAVE_SESION_AULA, JSON.stringify(sesion));
-    else localStorage.removeItem(CLAVE_SESION_AULA);
-  } catch {
-    // Sin almacenamiento: la clase vale solo mientras la página siga abierta.
-  }
-};
+// Restos de la antigua sesión de aula (laboratorio): se limpian para no dejar datos sin uso en el equipo.
+try {
+  for (const clave of ['isClassroomSessionActive', 'classroomSessionExpiry', 'sesionAula']) localStorage.removeItem(clave);
+} catch {
+  // Sin almacenamiento: no hay nada que limpiar.
+}
 
 export const useAuthStore = create<AuthState>()((set, get) => ({
   activeStudentId: null,
   alumnoToken: null,
   ingresoId: null,
-  sesionAula: leerSesionAulaDelServidor(),
-  lugarAlSalir: null,
   retomandoAlumno: false,
   supervision: false,
   role: null,
   sessionType: null,
   user: null,
   retomandoSesion: false,
-  isClassroomSessionActive: sesionAulaInicial.activa,
-  classroomSessionExpiry: sesionAulaInicial.expiry,
-  isSessionExpiredModalOpen: false,
   setActiveStudentId: (studentId) => set({ activeStudentId: studentId }),
   iniciarSupervision: (alumnoId) => set({ activeStudentId: alumnoId, supervision: true, sessionType: 'aula' }),
   terminarSupervision: () => set({ activeStudentId: null, supervision: false, sessionType: null }),
   setRole: (role) => set({ role }),
   setSessionType: (type) => set({ sessionType: type }),
-  activarSesionAula: (horas = 1.5) => {
-    const expiry = new Date(Date.now() + horas * 60 * 60 * 1000).toISOString();
-    localStorage.setItem('isClassroomSessionActive', 'true');
-    localStorage.setItem('classroomSessionExpiry', expiry);
-    window.dispatchEvent(new Event('storage'));
-    guardarSesionAulaDelServidor(null);
-    set({
-      isClassroomSessionActive: true,
-      classroomSessionExpiry: expiry,
-      sesionAula: null,
-    });
-  },
-  activarSesionAulaDelServidor: (sesion) => {
-    localStorage.setItem('isClassroomSessionActive', 'true');
-    localStorage.setItem('classroomSessionExpiry', sesion.expiraAt);
-    guardarSesionAulaDelServidor(sesion);
-    window.dispatchEvent(new Event('storage'));
-    set({ isClassroomSessionActive: true, classroomSessionExpiry: sesion.expiraAt, sesionAula: sesion });
-  },
-  desactivarSesionAula: () => {
-    localStorage.setItem('isClassroomSessionActive', 'false');
-    localStorage.removeItem('classroomSessionExpiry');
-    guardarSesionAulaDelServidor(null);
-    window.dispatchEvent(new Event('storage'));
-    set({
-      isClassroomSessionActive: false,
-      classroomSessionExpiry: null,
-      sesionAula: null,
-    });
-  },
-  entrarAlumno: (entrada, sesionAula = null) => {
+  entrarAlumno: (entrada) => {
     guardarSesionAlumno({ token: entrada.token, ingresoId: entrada.ingresoId, estudianteId: entrada.estudianteId, lugar: entrada.lugar });
     set((s) => ({
       activeStudentId: entrada.estudianteId,
@@ -181,9 +89,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // Si en este computador ya ingresó una docente, su rol no se pisa: el niño solo usa las pantallas del alumno.
       role: s.user ? s.role : 'estudiante',
       sessionType: entrada.lugar,
-      lugarAlSalir: null,
       retomandoAlumno: false,
-      ...(sesionAula ? { sesionAula } : {}),
     }));
   },
   cerrarSesionAlumno: () => {
@@ -195,23 +101,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       supervision: false,
       role: s.user ? s.role : null,
       sessionType: null,
-      lugarAlSalir: s.sessionType,
       retomandoAlumno: false,
     }));
-  },
-  checkClassroomStatus: () => {
-    const activa = getStoredSessionStatus();
-    set({ isClassroomSessionActive: activa, classroomSessionExpiry: activa ? getStoredSessionExpiry() : null });
-  },
-  checkSessionTimeout: () => {
-    const { classroomSessionExpiry, isClassroomSessionActive, desactivarSesionAula } = get();
-    if (isClassroomSessionActive && classroomSessionExpiry) {
-      if (Date.now() > Date.parse(classroomSessionExpiry)) {
-        desactivarSesionAula();
-        // Al vencer el tiempo (no al cerrarla la docente) sale el aviso «Sesión de Aula Finalizada».
-        set({ isSessionExpiredModalOpen: true });
-      }
-    }
   },
   login: (userData) => {
     set({ user: userData, role: userData.role, retomandoSesion: false });
@@ -242,11 +133,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       retomandoSesion: false,
     });
   },
-  openSessionExpiredModal: () => set({ isSessionExpiredModalOpen: true }),
-  closeSessionExpiredModal: () => set({ isSessionExpiredModalOpen: false }),
 }));
 
-// Si el servidor dice que el token del niño ya no vale, se cierra su sesión: las guardas lo llevan al inicio o al mosaico del aula.
+// Si el servidor dice que el token del niño ya no vale, se cierra su sesión: las guardas lo llevan al inicio.
 alVencerLaSesionDelAlumno(() => {
   if (useAuthStore.getState().alumnoToken) {
     // El niño no lee: se le dice con voz por qué volvió a la entrada.

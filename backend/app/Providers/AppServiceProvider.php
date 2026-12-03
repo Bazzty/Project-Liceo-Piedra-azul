@@ -88,12 +88,11 @@ class AppServiceProvider extends ServiceProvider
         // Cerrar o reabrir un semestre pide la contraseña: pocos intentos por minuto.
         RateLimiter::for('confirmar-clave', fn (Request $request) => Limit::perMinute(5)->by((string) $request->user()?->getKey()));
 
-        // Login del alumno por código: sin sesión, así que se limita por IP. Es el freno real contra adivinar códigos.
-        // Con códigos de 6 dígitos, además del cupo por minuto hay un tope diario por IP para que adivinar no compense.
-        RateLimiter::for('alumno-login', fn (Request $request) => [
-            Limit::perMinute(10)->by('min:'.$request->ip()),
-            Limit::perDay(100)->by('dia:'.$request->ip()),
-        ]);
+        // Login del alumno por código: aquí solo un freno contra inundar el servidor, y cuenta también los ingresos correctos.
+        // Es amplio porque en el liceo todas las tablets salen por la misma IP y un curso entero entra a la vez.
+        // El freno contra adivinar códigos cuenta solo los FALLOS (10 por minuto y 100 por día por IP, más el tope global):
+        // ver AlumnoAccesoController::topesDeFallosPorIp.
+        RateLimiter::for('alumno-login', fn (Request $request) => Limit::perMinute(120)->by('min:'.$request->ip()));
 
         // Tope GLOBAL de intentos fallidos (ver AlumnoAccesoController): aunque se cambie de IP, adivinar un código de 6 dígitos
         // no es práctico. Solo cuentan los fallos, así que el uso normal del liceo no lo gasta.

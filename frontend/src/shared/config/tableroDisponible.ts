@@ -4,7 +4,7 @@ const esRuta = (ruta: string, base: string) => ruta === base || ruta.startsWith(
 
 /**
  * El botón del tablero está en las vistas del niño (menú, lectura y «Mi cuento») y en el panel docente.
- * No aparece en el acceso (login, espera de aula, mosaico de alumnos).
+ * No aparece en el acceso (ingreso con código ni del personal).
  */
 export const tableroDisponible = (ruta: string): boolean => {
   if (esRuta(ruta, ROUTES.profesorLogin)) return false;

@@ -11,7 +11,10 @@ import { NuevoCurso } from '@/features/docente/components/NuevoCurso';
 import { useCursoStore } from '@/features/docente/useCursoStore';
 import { ApoyosAlumno } from '@/features/docente/components/ApoyosAlumno';
 import { CalmaAlumno } from '@/features/docente/components/CalmaAlumno';
+import { ConductaAlumno } from '@/features/docente/components/ConductaAlumno';
 import { DibujosAlumno } from '@/features/docente/components/DibujosAlumno';
+import { PausasAlumno } from '@/features/docente/components/PausasAlumno';
+import { ReconocimientosAlumno } from '@/features/docente/components/ReconocimientosAlumno';
 import { HistorialCalma } from '@/features/docente/components/HistorialCalma';
 import { BarrasPorDia } from '@/features/docente/components/BarrasPorDia';
 import { ResultadosActividades, TareasDelAlumno } from '@/features/docente/components/BloquesActividad';
@@ -308,6 +311,12 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
 
       <DibujosAlumno alumnoId={alumnoId} nombre={alumno.nombre} />
 
+      <PausasAlumno alumnoId={alumnoId} nombre={alumno.nombre} />
+
+      <ReconocimientosAlumno alumnoId={alumnoId} nombre={alumno.nombre} />
+
+      <ConductaAlumno alumnoId={alumnoId} nombre={alumno.nombre} />
+
       {errorAjustes && <p role="alert" className="text-sm font-semibold text-statusDanger">{errorAjustes}</p>}
 
       <Hoja aria-label="Preferencias del niño" className="grid gap-6 md:grid-cols-2">
@@ -376,6 +385,7 @@ export const AlumnosPanel: React.FC = () => {
   const nombreCurso = useEtiquetaCurso();
   const { libro, error: errorLibro, reintentar: reintentarLibro } = useLibroCurso();
   const puedeAgregar = useAuthStore((st) => st.user?.role === 'admin' || st.user?.role === 'docente');
+  const esAdmin = useAuthStore((st) => st.user?.role === 'admin');
   const { cursos, cursoId, cargado } = useCursoStore();
   const [nuevoCurso, setNuevoCurso] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -415,7 +425,7 @@ export const AlumnosPanel: React.FC = () => {
       ) : (
         <LibroDelCurso filas={libro.filas} titulo="Estudiantes del curso" />
       )}
-      {cursos.length > 0 && <EstudiantesDeBaja key={cursoId} cursoId={cursoId} puedeReactivar={puedeAgregar} />}
+      {cursos.length > 0 && <EstudiantesDeBaja key={cursoId} cursoId={cursoId} puedeReactivar={puedeAgregar} puedeBorrarDatos={esAdmin} />}
     </>
   );
 };

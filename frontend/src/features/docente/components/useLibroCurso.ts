@@ -166,7 +166,7 @@ export function useLibroCurso() {
     const gravedad: Record<EstadoAlumno, number> = { sin_actividad: 0, atencion: 1, al_dia: 2, nuevo: 3 };
     const CONSEJOS: Record<EstadoAlumno, string> = {
       sin_actividad: 'Revisa si tiene su tarjeta o conversa con su familia.',
-      atencion: 'Acompaña su sesión en el laboratorio para retomar el ritmo.',
+      atencion: 'Acompáñalo en su próxima sesión para retomar el ritmo.',
       al_dia: '',
       nuevo: '',
     };

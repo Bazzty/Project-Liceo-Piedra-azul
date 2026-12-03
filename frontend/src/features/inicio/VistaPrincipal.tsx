@@ -4,7 +4,7 @@ import { BookOpen, ClipboardList, LogOut, MessageCircle, PencilLine, Star, Volum
 import { useAlumno } from '@/api';
 import { sonarToque } from '@/shared/audio/sonidos';
 import type { ClaveAudio } from '@/shared/config/audiosInterfaz';
-import type { PasoAgenda } from '@/shared/store/useAjustesStore';
+import type { PasoAgenda } from '@/types';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { terminarSesionDelAlumno } from '@/features/acceso/sesionAlumno';
@@ -18,6 +18,8 @@ import { AgendaVisual } from '@/shared/components/AgendaVisual';
 import { LayoutEstudiante } from '@/shared/components/LayoutEstudiante';
 import { OsoBurbuja } from '@/shared/components/OsoBurbuja';
 import { useHablar } from '@/shared/hooks/useHablar';
+import { useEnPausa } from '@/shared/pausas';
+import { useCelebrarReconocimientos } from '@/features/inicio/useCelebrarReconocimientos';
 import { Modal } from '@/shared/ui';
 
 const ESTILOS_GLOBO = {
@@ -108,13 +110,14 @@ const MiCuentoEntrada: React.FC = () => {
   );
 };
 
-/** Entrada a la tienda del osito, con las monedas que tiene. La docente puede ocultarla (apoyo «Sin tienda»). */
+/** Entrada a la tienda del osito, con las monedas que tiene. La docente puede ocultarla (apoyo «Sin tienda») o dejarla en pausa un rato. */
 const TiendaEntrada: React.FC<{ alumnoId: string | null }> = ({ alumnoId }) => {
   const navigate = useNavigate();
   const hablar = useHablar();
   const alumno = useAlumno(alumnoId);
   const monedas = useMonedas(alumnoId);
-  if (!alumno || alumno.apoyos?.sinTienda?.activo) return null;
+  const enPausa = useEnPausa(alumnoId, 'tienda');
+  if (!alumno || alumno.apoyos?.sinTienda?.activo || enPausa) return null;
   const saldo = monedas?.saldo ?? 0;
 
   return (
@@ -193,6 +196,7 @@ export const VistaPrincipal: React.FC = () => {
   const nombre = alumno?.nombre ?? 'amigo';
 
   const hablar = useHablar();
+  const regalo = useCelebrarReconocimientos(activeStudentId, supervision);
 
   // Al llegar al menú (también al volver de leer o jugar) se trae lo último del servidor: tareas, estrellas y tablero.
   useEffect(() => {
@@ -206,10 +210,8 @@ export const VistaPrincipal: React.FC = () => {
       return;
     }
     hablar('Hasta pronto', 'despedida');
-    // En el laboratorio se vuelve al mosaico para que entre el siguiente niño (la clase de la docente sigue abierta); en casa, al inicio.
-    const vuelveAlMosaico = useAuthStore.getState().sessionType === 'aula' && useAuthStore.getState().isClassroomSessionActive;
     terminarSesionDelAlumno();
-    navigate(vuelveAlMosaico ? ROUTES.aulaAlumnos : ROUTES.inicio);
+    navigate(ROUTES.inicio);
   };
 
   const irAPaso = (paso: PasoAgenda) => {
@@ -220,7 +222,7 @@ export const VistaPrincipal: React.FC = () => {
   };
 
   return (
-    <LayoutEstudiante fondo="jardin" centro={<AgendaVisual onElegir={irAPaso} />}>
+    <LayoutEstudiante fondo="jardin" centro={<AgendaVisual agenda={alumno?.agenda} onElegir={irAPaso} />}>
       <main className="relative flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-6 flex flex-col items-center justify-between sm:portrait:justify-center sm:portrait:gap-[4vh] gap-4">
         <h1 className="sr-only">Menú de {nombre}</h1>
 
@@ -243,7 +245,11 @@ export const VistaPrincipal: React.FC = () => {
           <TareaDeLaProfe alumnoId={activeStudentId} />
         </div>
 
-        <OsoBurbuja mensaje={`¡Hola, ${nombre}!`} voz={`Hola ${nombre}. ¿Qué quieres hacer?`} clave="hola" size="xl" />
+        {regalo ? (
+          <OsoBurbuja mensaje={regalo} size="xl" hablarAlAparecer />
+        ) : (
+          <OsoBurbuja mensaje={`¡Hola, ${nombre}!`} voz={`Hola ${nombre}. ¿Qué quieres hacer?`} clave="hola" size="xl" />
+        )}
       </main>
 
       {/* Puerta para salir: pequeña y apartada para que no se toque sin querer */}

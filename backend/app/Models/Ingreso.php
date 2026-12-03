@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Cada vez que un niño entra (en casa con su tarjeta, o en el liceo dentro de una sesión de aula). */
+/** Cada vez que un niño entra con su tarjeta. */
 class Ingreso extends Model
 {
     use HasUlids;
@@ -15,7 +15,7 @@ class Ingreso extends Model
 
     protected $table = 'ingresos';
 
-    protected $fillable = ['estudiante_id', 'lugar', 'sesion_aula_id', 'inicio_at', 'fin_at'];
+    protected $fillable = ['estudiante_id', 'lugar', 'inicio_at', 'fin_at'];
 
     protected function casts(): array
     {
@@ -26,11 +26,5 @@ class Ingreso extends Model
     public function estudiante(): BelongsTo
     {
         return $this->belongsTo(Estudiante::class);
-    }
-
-    /** @return BelongsTo<SesionAula, $this> */
-    public function sesionAula(): BelongsTo
-    {
-        return $this->belongsTo(SesionAula::class);
     }
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, Leaf, Lightbulb, Play, Star, Volume2 } from 'lucide-react';
 import { crearRegistro, useCuento, useCuentos, useRegistrosDeAlumno } from '@/api';
 import { ROUTES } from '@/app/routes';
@@ -17,6 +17,7 @@ import { useAjustesStore } from '@/shared/store/useAjustesStore';
 import { useCalmaStore } from '@/shared/store/useCalmaStore';
 import { usePlayerStore } from '@/shared/store/usePlayerStore';
 import { useGuideStore } from '@/shared/store/useGuideStore';
+import { useEnPausa } from '@/shared/pausas';
 import { Button } from '@/shared/ui';
 import type { CuentoPalabra } from '@/types';
 import { CierreActividades } from './CierreActividades';
@@ -521,6 +522,7 @@ export const ActividadesView: React.FC = () => {
 	const pocasOpciones = useAjustesStore((s) => s.pocasOpciones);
 	const abrirCalma = useCalmaStore((s) => s.abrir);
 	const registrosPropios = useRegistrosDeAlumno(activeStudentId);
+	const juegosEnPausa = useEnPausa(activeStudentId, 'juegos');
 
 	// Las palabras que a este niño le cuestan (de todos sus juegos) se trabajan primero
 	const cuestan = cuentos && registrosPropios ? palabrasDificiles(resultadosDeRegistros(registrosPropios, cuentos), 8).map((d) => d.palabra) : [];
@@ -597,6 +599,9 @@ export const ActividadesView: React.FC = () => {
 		setHuboDescanso(false);
 		setTerminado(false);
 	};
+
+	// Los juegos en pausa (la docente los apagó un rato): se vuelve a los cuentos sin ningún aviso
+	if (juegosEnPausa) return <Navigate to={ROUTES.catalogo(nivelId)} replace />;
 
 	if (cuento === null) {
 		return (

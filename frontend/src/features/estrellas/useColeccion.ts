@@ -12,7 +12,7 @@ export function useColeccion(alumnoId: string | null) {
 
   return useMemo(() => {
     const orden = alumnoId ? ordenDeStickers(alumnoId) : [];
-    const cuentosConActividad = new Set((registros ?? []).filter((r) => r.tipo === 'actividad' && r.cuentoId).map((r) => r.cuentoId as string));
+    const cuentosConActividad = new Set((registros ?? []).filter((r) => r.tipo === 'actividad' && r.cuentoId && (r.aciertos ?? 0) > 0).map((r) => r.cuentoId as string));
     const ganados = Math.min(contarCompletados(progresos) + cuentosConActividad.size, STICKERS.length);
     return {
       cargado: !!progresos && !!registros,

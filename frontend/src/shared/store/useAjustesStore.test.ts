@@ -3,7 +3,7 @@ import { useAjustesStore } from '@/shared/store/useAjustesStore';
 
 describe('useAjustesStore por alumno', () => {
   beforeEach(() => {
-    useAjustesStore.setState({ alumnoId: null, porAlumno: {}, agendaClase: ['leer', 'hablar'], sonido: true, barridoVelocidad: 'normal', agenda: ['leer', 'hablar'] });
+    useAjustesStore.setState({ alumnoId: null, porAlumno: {}, sonido: true, barridoVelocidad: 'normal' });
   });
 
   it('el sonido y la velocidad del barrido de un niño no pasan al siguiente', () => {
@@ -21,22 +21,12 @@ describe('useAjustesStore por alumno', () => {
     expect(useAjustesStore.getState().barridoVelocidad).toBe('lento');
   });
 
-  it('la agenda que deja la docente (sin niño activo) es la de partida de todos', () => {
-    useAjustesStore.getState().setAgenda(['estrellas', 'leer']);
-
-    useAjustesStore.getState().cargarAlumno('ana');
-
-    expect(useAjustesStore.getState().agenda).toEqual(['estrellas', 'leer']);
-  });
-
-  it('la agenda que deja la docente no se guarda a nombre del último niño que usó el equipo', () => {
-    const { cargarAlumno, setAgenda } = useAjustesStore.getState();
-    cargarAlumno('ana'); // la docente entra en el mismo equipo sin que se descargue a Ana
-    setAgenda(['hablar', 'estrellas']);
-
-    expect(useAjustesStore.getState().agendaClase).toEqual(['hablar', 'estrellas']);
-    expect(useAjustesStore.getState().porAlumno['ana']).toBeUndefined();
-    cargarAlumno('beto');
-    expect(useAjustesStore.getState().agenda).toEqual(['hablar', 'estrellas']);
+  it('al actualizar la app se descarta la agenda que antes se guardaba en el equipo (ahora llega con cada niño)', async () => {
+    const migrar = useAjustesStore.persist.getOptions().migrate!;
+    const v1 = { sonido: false, agenda: ['estrellas', 'leer'], agendaClase: ['estrellas', 'leer'], porAlumno: {} };
+    const migrado = (await migrar(v1, 1)) as unknown as Record<string, unknown>;
+    expect(migrado).not.toHaveProperty('agenda');
+    expect(migrado).not.toHaveProperty('agendaClase');
+    expect(migrado.sonido).toBe(false);
   });
 });

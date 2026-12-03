@@ -42,4 +42,23 @@ describe('calcularMonedas', () => {
   it('el saldo nunca queda negativo', () => {
     expect(calcularMonedas('ana', [], [], 0, ['color-cafe']).saldo).toBe(0);
   });
+
+  it('las monedas extra de la profesora suman a lo ganado y quedan para gastar', () => {
+    const c = calcularMonedas('ana', [progreso('c1')], [], 0, ['lentes-redondos'], 4);
+    expect(c).toMatchObject({ cuentos: 1, extras: 4, ganadas: 3 + 4, gastadas: 6, saldo: 1 });
+  });
+
+  it('sin extras, o con un valor no válido o negativo, no suman ni restan', () => {
+    for (const extras of [undefined, 0, -3, NaN, Infinity]) {
+      const c = calcularMonedas('ana', [progreso('c1')], [], 0, [], extras);
+      expect(c).toMatchObject({ extras: 0, ganadas: 3, saldo: 3 });
+    }
+  });
+
+  it('una pausa no quita nada: lo ganado y lo comprado no dependen de ella', () => {
+    const antes = calcularMonedas('ana', [progreso('c1'), progreso('c2')], [juegos('c1')], 1, ['lentes-redondos'], 2);
+    const despues = calcularMonedas('ana', [progreso('c1'), progreso('c2')], [juegos('c1')], 1, ['lentes-redondos'], 2);
+    expect(despues).toEqual(antes);
+    expect(despues.ganadas).toBe(2 * 3 + 2 + 2 + 2);
+  });
 });

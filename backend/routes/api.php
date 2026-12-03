@@ -10,7 +10,6 @@ use App\Http\Controllers\Api\V1\CurriculoController;
 use App\Http\Controllers\Api\V1\CursoController;
 use App\Http\Controllers\Api\V1\DibujoController;
 use App\Http\Controllers\Api\V1\EstudianteController;
-use App\Http\Controllers\Api\V1\SesionAulaController;
 use App\Http\Controllers\Api\V1\TemaController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use Illuminate\Support\Facades\Route;
@@ -52,6 +51,9 @@ Route::prefix('v1')->group(function () {
             Route::patch('/estudiantes/{estudiante}', [EstudianteController::class, 'update'])->middleware('rol:admin,docente');
             Route::get('/estudiantes/{estudiante}/dibujos', [DibujoController::class, 'delEstudiante'])->middleware('rol:admin,docente')->whereUlid('estudiante');
             Route::post('/estudiantes/{estudiante}/codigo', [EstudianteController::class, 'codigo'])->middleware('rol:admin,docente');
+            // Borrar los datos de un niño dado de baja (petición del apoderado): solo admin y con su contraseña.
+            Route::delete('/estudiantes/{estudiante}/datos', [EstudianteController::class, 'anonimizar'])
+                ->middleware(['rol:admin', 'throttle:confirmar-clave'])->whereUlid('estudiante');
 
             Route::get('/cursos', [CursoController::class, 'index'])->middleware('rol:admin,docente');
             Route::get('/cursos/{curso}/calendario', [CursoController::class, 'calendario'])->middleware('rol:admin,docente');
@@ -62,10 +64,6 @@ Route::prefix('v1')->group(function () {
                 // Piden la contraseña: cupo corto para que no sirvan para adivinarla.
                 Route::post('/periodos/{periodo}/cerrar', [CursoController::class, 'cerrarPeriodo'])->middleware('throttle:confirmar-clave');
                 Route::post('/periodos/{periodo}/reabrir', [CursoController::class, 'reabrirPeriodo'])->middleware('throttle:confirmar-clave');
-                Route::post('/cursos/{curso}/sesion-aula', [SesionAulaController::class, 'abrir']);
-                Route::get('/cursos/{curso}/sesion-aula', [SesionAulaController::class, 'vigente']);
-                Route::post('/sesiones-aula/{sesion}/ingresos', [SesionAulaController::class, 'ingreso']);
-                Route::post('/sesiones-aula/{sesion}/cerrar', [SesionAulaController::class, 'cerrar']);
                 Route::post('/cursos/{curso}/fechas', [CursoController::class, 'crearFecha']);
                 Route::delete('/fechas/{fecha}', [CursoController::class, 'borrarFecha']);
             });

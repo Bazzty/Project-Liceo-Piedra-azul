@@ -1,9 +1,10 @@
-import { progresos, tablero, tareas, yo, type ProgresoDelServidor } from '@/api/alumno';
+import { progresos, reconocimientos, tablero, tareas, yo, type ProgresoDelServidor } from '@/api/alumno';
 import { sincronizarCuentosPublicados } from '@/api/cuentosServidor';
 import { db } from '@/db/db';
 import { aplicarPreferencias, guardarEstudianteLocal } from '@/features/acceso/sesionAlumno';
 import { enviarPendientes } from '@/sync/colaAlumno';
 import { aTablerosLocales } from '@/sync/tableroDelServidor';
+import { useReconocimientosDelServidor } from '@/sync/reconocimientosDelServidor';
 import { useTareasDelServidor } from '@/sync/tareasDelServidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 
@@ -66,7 +67,7 @@ export async function refrescarCuentosSiHaceFalta(ahora = Date.now()): Promise<v
 const enCurso = new Map<string, Promise<void>>();
 
 /**
- * Trae del servidor lo del niño que está usando la tablet: progreso, tareas y tablero; y, como mucho cada 5 minutos,
+ * Trae del servidor lo del niño que está usando la tablet: progreso, tareas, monedas extra de su profesora y tablero; y, como mucho cada 5 minutos,
  * los cuentos publicados. Antes manda lo pendiente, para que las tareas y estrellas ya reflejen lo último que hizo.
  * Sin conexión no cambia nada: la app sigue con lo último que guardó. Sin `forzar`, no repite antes de 15 segundos.
  */
@@ -81,7 +82,7 @@ export function refrescarDatosDelAlumno(forzar = false, ahora = Date.now()): Pro
 
   const promesa = (async () => {
     await enviarPendientes();
-    const [prog, tar, tab, quien] = await Promise.all([progresos(), tareas(), tablero(), yo()]);
+    const [prog, tar, tab, quien, rec] = await Promise.all([progresos(), tareas(), tablero(), yo(), reconocimientos()]);
     if (useAuthStore.getState().activeStudentId !== alumnoId) return; // mientras tanto salió o entró otro niño
     // Color, voz y apoyos: si la docente los cambió durante la sesión, llegan sin volver a entrar.
     if (quien.ok && quien.datos.estudiante.id === alumnoId) {
@@ -90,6 +91,7 @@ export function refrescarDatosDelAlumno(forzar = false, ahora = Date.now()): Pro
     }
     if (prog.ok) await fusionarProgresos(alumnoId, prog.datos);
     if (tar.ok) useTareasDelServidor.getState().guardar(alumnoId, tar.datos);
+    if (rec.ok) useReconocimientosDelServidor.getState().guardar(alumnoId, rec.datos);
     if (tab.ok) await guardarTableroDelServidor(alumnoId, tab.datos);
     await refrescarCuentosSiHaceFalta(ahora);
   })()

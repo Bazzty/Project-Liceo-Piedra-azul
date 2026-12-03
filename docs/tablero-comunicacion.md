@@ -1,7 +1,7 @@
 # Tablero de comunicación editable (estilo Asterics Grid)
 
 **Historia Jira:** PLPA-109 «Mejorar el tablero de comunicaciones con referencia a características de Asterics Grid».
-**Estado:** análisis y decisiones cerradas; implementación en curso: **T1 a T7 hechas; T8 solo en esquema**. **No se crearán subtareas en Jira**: el trabajo avanza según las tareas T1–T8 de este documento y **todos los commits usan `PLPA-109`**.
+**Estado:** análisis y decisiones cerradas; implementación en curso: **T1 a T8 hechas** (T8: el tablero vive en el servidor desde PLPA-117). **No se crearán subtareas en Jira**: el trabajo avanza según las tareas T1–T8 de este documento y **todos los commits usan `PLPA-109`**.
 **Origen:** pedido del cliente (la profesora): que el tablero se parezca a los de Asterics Grid, que ella pueda editar lo que ve cada niño y que exista un teclado para escribir.
 
 ## Cómo está hoy (antes del cambio)
@@ -52,7 +52,7 @@
 ### Botón global
 | # | Decisión |
 |---|---|
-| 18 | El botón del encabezado aparece en las **vistas del niño y el panel docente**, no en el login ni en la espera de aula. |
+| 18 | El botón del encabezado aparece en las **vistas del niño y el panel docente**, no en el login. |
 | 19 | Sin alumno activo (profesor), abre la **plantilla general**. |
 | 20 | La **frase se conserva** al cambiar de página y al cerrar el tablero, hasta que el niño la borre o termine la sesión. Por eso el estado vive en un store y no dentro del componente. |
 
@@ -118,8 +118,8 @@ TABLERO PRINCIPAL                      AL TOCAR «Comida»
   - **Atribución de ARASAAC (licencia CC BY-NC-SA):** se muestra el componente `Creditos` **junto a los dibujos de ARASAAC del selector y al pie de la página del editor**, además del login que ya lo tenía.
   - `esDelCatalogoBase` deja fuera `arasaac-*` y `foto-*` al restablecer la plantilla de fábrica.
 - **Audio de las palabras nuevas (T6, hecho):** cada celda guarda `audioUrl` y `audioTexto` (el texto para el que se generó); si la docente cambia lo que dice, el audio deja de valer solo (`audioDeCeldas.ts`). Al **guardar una palabra o carpeta** sin grabación en la app, el editor pide el audio al servidor (`POST /api/v1/audio`, la misma ruta de los cuentos) y lo guarda en la celda. Si falla (sin sesión con el servidor, sin internet), la celda se guarda igual y suena con la voz del navegador; un aviso lo explica. El botón **«Generar audios que faltan (N)»** reintenta todo lo pendiente, incluidos los **nombres de las carpetas**. El tablero del niño usa ese audio (también al tocar una carpeta). El formulario avisa «no escribas nombres de niños» porque el texto sale a un servicio de voz.
-- **Servidor (T8, solo el esquema):** se crearon las migraciones de `tableros`, `tablero_celdas` y el color de las categorías, con reglas en la propia base y pruebas (`TablerosTest`); detalle en [modelo-datos.md](modelo-datos.md#tablero-de-comunicación-plpa-109). Se eligieron **tablas normalizadas**, como pedía el modelo, porque `estudiantes` y `pictogramas` ya existen en el servidor.
-  - **⚠ No está conectado con la app:** no hay modelos ni API de tableros, y la app sigue guardando todo en el navegador. Conectarlo exige antes sincronizar estudiantes y pictogramas, subir las fotos propias, y que los niños inicien sesión contra la API. El esquema puede necesitar ajustes entonces.
+- **Servidor (T8, hecho):** se crearon las migraciones de `tableros`, `tablero_celdas` y el color de las categorías, con reglas en la propia base y pruebas (`TablerosTest`); detalle en [modelo-datos.md](modelo-datos.md#tablero-de-comunicación-plpa-109). Se eligieron **tablas normalizadas**, como pedía el modelo, porque `estudiantes` y `pictogramas` ya existen en el servidor.
+  - **Conectado (PLPA-117):** `TableroController` y `routes/api/tablero.php` guardan el tablero de cada niño y la plantilla general; la tablet del niño lo trae al entrar con su código y lo guarda en el navegador para usarlo sin conexión.
 - **Accesibilidad:** cada acción tiene un único control con nombre propio («Mover «agua» antes», «Quitar «agua»»…); el arrastre tiene su alternativa con botones; los avisos van en una región `aria-live`. «Probar el tablero» abre el tablero real.
 - **Accesibilidad:** el tablero es un `role="dialog"`; el editor debe usarse solo con teclado; todo pictograma o imagen lleva texto alternativo; no depender solo del color para distinguir carpetas.
 

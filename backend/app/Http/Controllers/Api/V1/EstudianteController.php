@@ -10,12 +10,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Estudiantes del curso. La docente ve y gestiona los de sus cursos; el admin ve todos.
  * Solo datos mínimos (nombre e inicial del apellido). No hay borrado: se desactiva y su historial queda.
+ * A petición del apoderado, el admin puede anonimizar a un niño dado de baja (ver `anonimizar`).
  */
 class EstudianteController extends Controller
 {
@@ -25,6 +27,9 @@ class EstudianteController extends Controller
 
     /** Actividades de la zona de calma que la docente puede dejar disponibles para un niño. */
     public const ACTIVIDADES_CALMA = ['respirar', 'burbujas', 'luciernagas', 'dibujar', 'sonidos'];
+
+    /** Pasos de la agenda "Primero – Después" del menú del niño. */
+    public const PASOS_AGENDA = ['leer', 'hablar', 'estrellas'];
 
     /** Voces que la app sabe usar (VozId del frontend). */
     private const VOCES = ['catalina-cl'];
@@ -73,7 +78,7 @@ class EstudianteController extends Controller
         $apoyos = $datos['apoyos'] ?? null;
         unset($datos['apoyos']);
         // Solo los nombres de lo que cambió; el texto de la nota y los motivos no van al registro.
-        $camposAjustes = array_values(array_intersect(['tema_visual', 'personaje', 'voz', 'calma', 'nota_docente', 'apoyos'], [...array_keys($datos), ...($apoyos !== null ? ['apoyos'] : [])]));
+        $camposAjustes = array_values(array_intersect(['tema_visual', 'personaje', 'voz', 'calma', 'agenda', 'nota_docente', 'apoyos'], [...array_keys($datos), ...($apoyos !== null ? ['apoyos'] : [])]));
 
         DB::transaction(function () use ($modelo, $datos, $apoyos, $camposAjustes, $request) {
             $modelo->update($datos);
@@ -128,13 +133,67 @@ class EstudianteController extends Controller
     }
 
     /**
+     * Borra los datos de un niño dado de baja, a petición de su apoderado (Ley 21.719). Solo el admin, con su contraseña.
+     * Se borra todo lo suyo (avance, ingresos, dibujos, conducta, monedas, tablero, apoyos, código) y la fila queda vacía,
+     * sin nombre, porque la auditoría (de solo inserción) la referencia. No se puede deshacer.
+     */
+    public function anonimizar(Request $request, string $estudiante): JsonResponse
+    {
+        $modelo = $this->visibles($request->user())->findOrFail($estudiante);
+        $this->confirmarClave($request);
+        if ($modelo->activo) {
+            throw ValidationException::withMessages(['estudiante' => 'Primero hay que dar de baja al estudiante.']);
+        }
+
+        DB::transaction(function () use ($modelo, $request) {
+            // ingresos arrastra lecturas, juegos, momentos de calma y usos del tablero (cascada).
+            foreach (['estudiante_apoyos', 'tarea_estudiante', 'progresos', 'dibujos', 'ingresos', 'registros_conducta', 'reconocimientos', 'periodo_bajas'] as $tabla) {
+                DB::table($tabla)->where('estudiante_id', $modelo->id)->delete();
+            }
+            // El tablero propio del niño (sus carpetas caen en cascada).
+            DB::table('tableros')->where('estudiante_id', $modelo->id)->delete();
+            $modelo->tokens()->delete();
+
+            $modelo->forceFill([
+                'nombre' => 'Estudiante eliminado',
+                'inicial_apellido' => null,
+                'personaje' => null,
+                'voz' => null,
+                'osito' => null,
+                'calma' => null,
+                'agenda' => null,
+                'nota_docente' => null,
+                'codigo_acceso_hash' => null,
+                'intentos_fallidos' => 0,
+                'bloqueado_hasta' => null,
+                'tienda_pausada_hasta' => null,
+                'juegos_pausados_hasta' => null,
+                'anonimizado_at' => now(),
+            ])->save();
+            $this->registrar($request, 'estudiante.anonimizar', $modelo);
+        });
+
+        return response()->json(null, 204);
+    }
+
+    /** Un 422 y no un 401: la sesión es válida, lo que falla es la confirmación. */
+    private function confirmarClave(Request $request): void
+    {
+        $clave = $request->validate(['clave' => ['required', 'string']], ['clave.required' => 'Escribe tu contraseña.'])['clave'];
+        if (! Hash::check($clave, $request->user()->getAuthPassword())) {
+            throw ValidationException::withMessages(['clave' => 'La contraseña no es correcta.']);
+        }
+    }
+
+    /**
      * La docente solo alcanza a los estudiantes de sus cursos; el admin, a todos.
      *
      * @return Builder<Estudiante>
      */
     private function visibles(User $usuario): Builder
     {
-        $consulta = Estudiante::query();
+        // Un niño anonimizado ya no existe para el panel: no se lista ni se edita.
+        $consulta = Estudiante::query()->whereNull('anonimizado_at');
         if ($usuario->rol === 'docente') {
             // Cursos asignados (curso_docente), no solo los que creó.
             $consulta->whereIn('curso_id', Curso::visiblesPara($usuario)->select('id'));
@@ -206,6 +265,8 @@ class EstudianteController extends Controller
             'calma.actividades' => ['required_with:calma', 'array', 'min:1', 'max:5'],
             'calma.actividades.*' => ['string', 'distinct', 'in:'.implode(',', self::ACTIVIDADES_CALMA)],
             'calma.sugerida' => ['nullable', 'string', 'in_array:calma.actividades.*'],
+            'agenda' => ['sometimes', 'nullable', 'array', 'size:2'],
+            'agenda.*' => ['string', 'distinct', 'in:'.implode(',', self::PASOS_AGENDA)],
             'nota_docente' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'apoyos' => ['sometimes', 'array', 'max:5'],
             'apoyos.*.apoyo' => ['required', 'in:'.implode(',', self::APOYOS)],
@@ -224,12 +285,18 @@ class EstudianteController extends Controller
             'calma.actividades.min' => 'Deja al menos una actividad de calma.',
             'calma.actividades.*.in' => 'La actividad de calma elegida no es válida.',
             'calma.sugerida.in_array' => 'La actividad sugerida debe estar entre las elegidas.',
+            'agenda.size' => 'La agenda lleva dos pasos: primero y después.',
+            'agenda.*.distinct' => 'Los dos pasos de la agenda deben ser distintos.',
+            'agenda.*.in' => 'El paso de la agenda no es válido.',
             'nota_docente.max' => 'La nota no puede pasar de 2000 caracteres.',
             'apoyos.*.apoyo.in' => 'El apoyo elegido no es válido.',
             'activo.boolean' => 'El valor de activo no es válido.',
         ]);
 
         // La configuración de calma se guarda solo con sus dos claves; null la restablece (todas, sin sugerencia).
+        if (isset($datos['agenda'])) {
+            $datos['agenda'] = array_values($datos['agenda']);
+        }
         if (isset($datos['calma'])) {
             $datos['calma'] = [
                 'actividades' => array_values($datos['calma']['actividades']),
@@ -256,8 +323,10 @@ class EstudianteController extends Controller
             'voz' => $e->voz,
             'osito' => $e->osito,
             'calma' => $e->calma,
+            'agenda' => $e->agenda,
             'nota_docente' => $e->nota_docente,
             'apoyos' => (object) $apoyos,
+            'pausas' => $e->pausas(),
             'activo' => $e->activo,
             'creado' => $e->created_at?->toIso8601String(),
         ];

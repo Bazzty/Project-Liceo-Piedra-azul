@@ -10,7 +10,6 @@ export const AUDIOS_INTERFAZ = {
   hola: '/audio/personaje/bienvenida.mp3',
   felicitaciones: '/audio/personaje/felicitaciones.mp3',
   despedida: '/audio/personaje/despedida.mp3',
-  espera: '/audio/personaje/esperando_profesora.mp3',
 
   // Por grabar (public/audio/interfaz/<clave>.mp3)
   toca_numeros: '/audio/interfaz/toca_numeros.mp3',

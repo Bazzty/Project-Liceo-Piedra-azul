@@ -13,6 +13,9 @@ use Laravel\Sanctum\HasApiTokens;
  * Datos mínimos de un menor: nombre e inicial del apellido. El código de acceso solo se guarda como HMAC.
  *
  * @property Carbon|null $bloqueado_hasta
+ * @property Carbon|null $tienda_pausada_hasta
+ * @property Carbon|null $juegos_pausados_hasta
+ * @property Carbon|null $anonimizado_at
  */
 class Estudiante extends Model
 {
@@ -20,13 +23,13 @@ class Estudiante extends Model
 
     protected $table = 'estudiantes';
 
-    protected $fillable = ['curso_id', 'nombre', 'inicial_apellido', 'tema_visual', 'personaje', 'voz', 'calma', 'nota_docente', 'activo'];
+    protected $fillable = ['curso_id', 'nombre', 'inicial_apellido', 'tema_visual', 'personaje', 'voz', 'calma', 'agenda', 'nota_docente', 'activo'];
 
     protected $hidden = ['codigo_acceso_hash', 'intentos_fallidos', 'bloqueado_hasta', 'nota_docente'];
 
     protected function casts(): array
     {
-        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'osito' => 'array', 'calma' => 'array'];
+        return ['activo' => 'boolean', 'bloqueado_hasta' => 'datetime', 'tienda_pausada_hasta' => 'datetime', 'juegos_pausados_hasta' => 'datetime', 'osito' => 'array', 'calma' => 'array', 'agenda' => 'array', 'anonimizado_at' => 'datetime'];
     }
 
     public function curso(): BelongsTo
@@ -58,8 +61,22 @@ class Estudiante extends Model
             'voz' => $this->voz,
             'osito' => $this->osito,
             'calma' => $this->calma,
+            'agenda' => $this->agenda,
             'apoyos' => $this->apoyosActivos(),
+            'pausas' => $this->pausas(),
         ];
+    }
+
+    /**
+     * Pausas vigentes de la tienda y de los juegos (ISO 8601), o null si no hay o ya vencieron.
+     *
+     * @return array{tienda: string|null, juegos: string|null}
+     */
+    public function pausas(): array
+    {
+        $vigente = fn (?Carbon $hasta) => $hasta !== null && $hasta->isFuture() ? $hasta->toIso8601String() : null;
+
+        return ['tienda' => $vigente($this->tienda_pausada_hasta), 'juegos' => $vigente($this->juegos_pausados_hasta)];
     }
 
     /** Apoyos activos como flags {vozLenta: true}. Sin motivos: eso es solo para el personal. @return array<string, bool> */

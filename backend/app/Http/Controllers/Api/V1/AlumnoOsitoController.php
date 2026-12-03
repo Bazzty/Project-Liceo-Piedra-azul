@@ -44,6 +44,19 @@ class AlumnoOsitoController extends Controller
             return response()->json(['message' => 'No se pueden quitar artículos ya comprados.', 'errors' => ['compradas' => ['No se pueden quitar artículos ya comprados.']]], 422);
         }
 
+        // Con la tienda en pausa (la docente la apagó un rato) no se compra nada nuevo; cambiarse de ropa ya comprada sí.
+        if ($alumno->tienda_pausada_hasta?->isFuture() && array_diff($datos['compradas'], $guardadas) !== []) {
+            return response()->json(['message' => 'La tienda está en pausa por un rato.', 'errors' => ['compradas' => ['La tienda está en pausa por un rato.']]], 423);
+        }
+
+        // Cada prenda puesta tiene que estar comprada (el color celeste de base es gratis).
+        foreach (['color', 'gorro', 'lentes', 'polera', 'zapatillas'] as $ranura) {
+            $id = ! empty($datos['look'][$ranura]) ? "{$ranura}-{$datos['look'][$ranura]}" : null;
+            if ($id && $id !== 'color-celeste' && ! in_array($id, $datos['compradas'], true)) {
+                return response()->json(['message' => 'Ese artículo no está comprado.', 'errors' => ['look' => ['Ese artículo no está comprado.']]], 422);
+            }
+        }
+
         $look = ['color' => $datos['look']['color']];
         foreach (['gorro', 'lentes', 'polera', 'zapatillas'] as $ranura) {
             if (! empty($datos['look'][$ranura])) {

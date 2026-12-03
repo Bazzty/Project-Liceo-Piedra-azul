@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   listarEstudiantes: vi.fn(),
   crearFecha: vi.fn(),
   crearPeriodo: vi.fn(),
+  editarPeriodo: vi.fn(),
   borrarFecha: vi.fn(),
   sincronizarEstudiantes: vi.fn(),
 }));
@@ -46,6 +47,35 @@ describe('CalendarioCurso', () => {
     render(<CalendarioCurso />);
 
     expect(await screen.findByText('Define el semestre')).toBeInTheDocument();
+  });
+
+  it('la docente corrige el nombre y la fecha de término del semestre en curso', async () => {
+    const periodo = { id: 'p1', curso_id: 'c1', nombre: 'Primer semestre', inicio: enDias(-30), fin: enDias(60), cerrado: false };
+    api.obtenerCalendario.mockResolvedValue({ periodos: [periodo], fechas: [] });
+    api.editarPeriodo.mockResolvedValue({ ...periodo, fin: enDias(70) });
+    render(<CalendarioCurso />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar el primer semestre' }));
+    expect(screen.getByText('Corrige el semestre')).toBeInTheDocument();
+    const fin = screen.getByLabelText('Fin');
+    await userEvent.clear(fin);
+    await userEvent.type(fin, enDias(70));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar semestre' }));
+
+    await waitFor(() => expect(api.editarPeriodo).toHaveBeenCalledWith('p1', { nombre: 'Primer semestre', inicio: enDias(-30), fin: enDias(70) }));
+    expect(api.crearPeriodo).not.toHaveBeenCalled();
+  });
+
+  it('un revisor no ve cómo editar el semestre', async () => {
+    useAuthStore.setState({ user: { id: 'u2', nombre: 'Rita', role: 'revisor' } as never });
+    api.obtenerCalendario.mockResolvedValue({
+      periodos: [{ id: 'p1', curso_id: 'c1', nombre: 'Primer semestre', inicio: enDias(-30), fin: enDias(60), cerrado: false }],
+      fechas: [],
+    });
+    render(<CalendarioCurso />);
+
+    expect(await screen.findByText('Primer semestre:')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar el primer semestre' })).not.toBeInTheDocument();
   });
 
   it('cerca del fin avisa, y cierra solo tras revisar el resumen y escribir la contraseña', async () => {

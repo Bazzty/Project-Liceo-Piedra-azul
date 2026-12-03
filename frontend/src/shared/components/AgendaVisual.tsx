@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, BookOpen, MessageCircle, Star } from 'lucide-react';
-import { useAjustesStore, type PasoAgenda } from '@/shared/store/useAjustesStore';
+import { AGENDA_POR_DEFECTO, type PasoAgenda } from '@/types';
 
 const PASOS: Record<PasoAgenda, { nombre: string; icono: React.ReactNode; color: string }> = {
   leer: { nombre: 'Leer', icono: <BookOpen className="w-6 h-6" aria-hidden />, color: 'bg-btnAprender-bg text-btnAprender-text' },
@@ -10,14 +10,14 @@ const PASOS: Record<PasoAgenda, { nombre: string; icono: React.ReactNode; color:
 
 /**
  * Agenda visual "Primero – Después": predecible para niños con TEA.
- * La docente define los dos pasos; el niño los toca para ir.
+ * La docente define los dos pasos en los apoyos de cada niño; el niño los toca para ir.
  */
-export const AgendaVisual: React.FC<{ onElegir: (paso: PasoAgenda) => void }> = ({ onElegir }) => {
-  const agenda = useAjustesStore((s) => s.agenda);
+export const AgendaVisual: React.FC<{ agenda?: readonly PasoAgenda[] | null; onElegir: (paso: PasoAgenda) => void }> = ({ agenda, onElegir }) => {
+  const pasos = agenda?.length === 2 ? agenda : AGENDA_POR_DEFECTO;
 
   return (
     <div className="flex items-center gap-2 sm:gap-3 rounded-full bg-app border-2 border-borderStrong px-2 sm:px-3 py-1" role="group" aria-label="Primero y después">
-      {agenda.map((paso, i) => {
+      {pasos.map((paso, i) => {
         const { nombre, icono, color } = PASOS[paso];
         return (
           <React.Fragment key={i}>

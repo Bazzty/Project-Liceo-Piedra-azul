@@ -14,6 +14,7 @@ import { OsoBurbuja } from '@/shared/components/OsoBurbuja';
 import { useGuideStore } from '@/shared/store/useGuideStore';
 import { getPersonajeAudio } from '@/shared/config/audioConfig';
 import { callar, useHablar } from '@/shared/hooks/useHablar';
+import { useEnPausa } from '@/shared/pausas';
 import { useAjustesStore } from '@/shared/store/useAjustesStore';
 import { Button } from '@/shared/ui';
 import '@/styles/lectura.css';
@@ -38,6 +39,7 @@ export const LecturaView: React.FC = () => {
   const coleccion = useColeccion(activeStudentId);
   const cuento = useCuento(cuentoId);
   const hablar = useHablar();
+  const juegosEnPausa = useEnPausa(activeStudentId, 'juegos');
 
   const [paginaActual, setPaginaActual] = useState(0);
   const [completada, setCompletada] = useState(false);
@@ -302,10 +304,12 @@ export const LecturaView: React.FC = () => {
             )}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <Button variant="accent" size="xl" onClick={() => navigate(ROUTES.actividades(nivelId, cuento.id ?? ''))}>
-              <Gamepad2 className="w-8 h-8" aria-hidden />
-              Jugar
-            </Button>
+            {!juegosEnPausa && (
+              <Button variant="accent" size="xl" onClick={() => navigate(ROUTES.actividades(nivelId, cuento.id ?? ''))}>
+                <Gamepad2 className="w-8 h-8" aria-hidden />
+                Jugar
+              </Button>
+            )}
             <Button variant="secondary" size="xl" onClick={volverAlCatalogo}>
               <BookOpen className="w-8 h-8" aria-hidden />
               Otro cuento

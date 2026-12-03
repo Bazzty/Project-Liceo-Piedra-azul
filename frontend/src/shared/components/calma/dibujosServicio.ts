@@ -8,7 +8,16 @@ export interface DibujoDeGaleria extends DibujoDelServidor {
   pendiente?: boolean;
 }
 
-const tokenActual = (): string | null => leerSesionAlumno()?.token ?? useAuthStore.getState().alumnoToken;
+/** Token de la sesión abierta, solo si es la de ese niño: un dibujo nunca se sube con la sesión de otro. */
+const tokenDe = (alumnoId: string): string | null => {
+  const guardada = leerSesionAlumno();
+  if (guardada) return guardada.estudianteId === alumnoId ? guardada.token : null;
+  const { activeStudentId, alumnoToken } = useAuthStore.getState();
+  return activeStudentId === alumnoId ? alumnoToken : null;
+};
+
+/** Días tras los cuales un dibujo cuyo token ya no sirve se descarta. */
+const DIAS_DE_GRACIA = 14;
 
 export type ResultadoDeGuardado = 'subido' | 'pendiente' | 'error';
 
@@ -18,7 +27,7 @@ export type ResultadoDeGuardado = 'subido' | 'pendiente' | 'error';
  */
 export async function guardarDibujoDelNino(alumnoId: string, imagen: string): Promise<ResultadoDeGuardado> {
   const id = ulid();
-  const token = tokenActual();
+  const token = tokenDe(alumnoId);
   const r = await guardarDibujo(id, imagen, token);
   if (r.ok) return 'subido';
   if (r.definitivo) return 'error';
@@ -38,8 +47,21 @@ export function enviarDibujosPendientes(): Promise<number> {
     let subidos = 0;
     try {
       const lista = await db.dibujosPendientes.orderBy('creado').toArray();
+      const sinSesion = new Set<string>();
       for (const d of lista) {
-        const r = await guardarDibujo(d.id, d.imagen, d.token || tokenActual());
+        const token = d.token || tokenDe(d.alumnoId);
+        const caducado = Date.now() - new Date(d.creado).getTime() > DIAS_DE_GRACIA * 86_400_000;
+        // Sin token propio (o con uno que ya falló) este dibujo espera; no frena a los de otros niños
+        if (!token || sinSesion.has(token)) {
+          if (caducado) await db.dibujosPendientes.delete(d.id);
+          continue;
+        }
+        const r = await guardarDibujo(d.id, d.imagen, token);
+        if (!r.ok && r.sinSesion) {
+          sinSesion.add(token);
+          if (caducado) await db.dibujosPendientes.delete(d.id);
+          continue;
+        }
         if (r.ok || r.definitivo) {
           if (!r.ok) console.warn('El servidor rechazó un dibujo guardado; se descarta', d.id);
           await db.dibujosPendientes.delete(d.id);

@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Estudiante;
 use App\Models\Ingreso;
-use App\Models\SesionAula;
-use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -19,7 +17,7 @@ use Laravel\Sanctum\TransientToken;
  *
  * El código identifica al niño, así que un intento fallido no se puede atribuir a ningún niño en concreto:
  * `intentos_fallidos` y `bloqueado_hasta` solo se LEEN aquí (la docente puede bloquear a un niño). El freno
- * real contra adivinar códigos son el límite `alumno-login` (por IP) y el tope global de fallos (300 por hora, sin importar la IP), que al superarse
+ * real contra adivinar códigos son los topes de fallos por IP (10 por minuto, 100 por día) y el tope global de fallos (300 por hora, sin importar la IP), que al superarse
  * solo deja pasar a las IP con un ingreso correcto en los últimos 30 días.
  */
 class AlumnoAccesoController extends Controller
@@ -41,6 +39,30 @@ class AlumnoAccesoController extends Controller
         return 'alumno-login:ip-conocida:'.hash('sha256', (string) $request->ip());
     }
 
+    /** Fallos por hora que se le toleran a una IP conocida mientras el tope global está superado (la tablet de siempre no necesita más). */
+    public const MAX_FALLOS_IP_CONOCIDA = 20;
+
+    private static function claveFallosDeIp(Request $request): string
+    {
+        return 'alumno-login:fallos-ip:'.hash('sha256', (string) $request->ip());
+    }
+
+    /**
+     * Topes de FALLOS por IP: [clave, máximo, ventana en segundos]. Solo cuentan los códigos equivocados,
+     * así un curso entero entrando a la vez desde la IP compartida del liceo no se queda afuera.
+     *
+     * @return list<array{string, int, int}>
+     */
+    public static function topesDeFallosPorIp(Request $request): array
+    {
+        $ip = hash('sha256', (string) $request->ip());
+
+        return [
+            ['alumno-login:fallos-min:'.$ip, 10, 60],
+            ['alumno-login:fallos-dia:'.$ip, 100, 86400],
+        ];
+    }
+
     private static function ipConocida(Request $request): bool
     {
         return Cache::has(self::claveIpConocida($request));
@@ -53,11 +75,22 @@ class AlumnoAccesoController extends Controller
         }
 
         // Con el tope global superado solo entran las IP desde las que ya hubo un ingreso correcto (la tablet de siempre);
-        // así un ataque no deja sin ingreso a todos los niños. Esas IP siguen sujetas al límite por IP `alumno-login`.
-        if (! self::ipConocida($request) && RateLimiter::tooManyAttempts(self::CLAVE_FALLOS, self::MAX_FALLOS)) {
-            $segundos = RateLimiter::availableIn(self::CLAVE_FALLOS);
+        // así un ataque no deja sin ingreso a todos los niños. Esas IP siguen sujetas a los topes de fallos por IP.
+        // Y aun así con su propio tope de fallos: una IP compartida no puede adivinar códigos sin freno.
+        $globalSuperado = RateLimiter::tooManyAttempts(self::CLAVE_FALLOS, self::MAX_FALLOS);
+        $ipSuperada = self::ipConocida($request) && RateLimiter::tooManyAttempts(self::claveFallosDeIp($request), self::MAX_FALLOS_IP_CONOCIDA);
+        if ($globalSuperado && (! self::ipConocida($request) || $ipSuperada)) {
+            $segundos = RateLimiter::availableIn($ipSuperada ? self::claveFallosDeIp($request) : self::CLAVE_FALLOS);
 
             return response()->json(['message' => 'Hay demasiados intentos. Intenta más tarde.', 'segundos' => $segundos], 429, ['Retry-After' => $segundos]);
+        }
+
+        foreach (self::topesDeFallosPorIp($request) as [$clave, $maximo]) {
+            if (RateLimiter::tooManyAttempts($clave, $maximo)) {
+                $segundos = RateLimiter::availableIn($clave);
+
+                return response()->json(['message' => 'Hay demasiados intentos. Intenta más tarde.', 'segundos' => $segundos], 429, ['Retry-After' => $segundos]);
+            }
         }
 
         $datos = $request->validate(['codigo' => ['required', 'string', 'regex:/^\d{6}$/']], [
@@ -70,6 +103,10 @@ class AlumnoAccesoController extends Controller
         // Mismo mensaje si no existe o está dado de baja: no se revela cuál fue.
         if (! $alumno || ! $alumno->activo) {
             RateLimiter::hit(self::CLAVE_FALLOS, self::VENTANA_FALLOS);
+            RateLimiter::hit(self::claveFallosDeIp($request), self::VENTANA_FALLOS);
+            foreach (self::topesDeFallosPorIp($request) as [$clave, , $ventana]) {
+                RateLimiter::hit($clave, $ventana);
+            }
 
             return response()->json(['message' => 'No pudimos entrar con ese código.'], 422);
         }
@@ -89,25 +126,17 @@ class AlumnoAccesoController extends Controller
         return response()->json(self::abrirIngreso($alumno, 'casa'));
     }
 
-    /** Quién es el alumno del token y, si está en el liceo, la sesión de aula vigente. */
+    /** Quién es el alumno del token y dónde entró. */
     public function yo(Request $request): JsonResponse
     {
         /** @var Estudiante $alumno */
         $alumno = $request->user();
-        $ingreso = Ingreso::with('sesionAula')->find(self::ingresoDelToken($request));
-
-        $sesion = $ingreso?->lugar === 'liceo' && $ingreso->sesionAula?->vigente() ? $ingreso->sesionAula : null;
+        $ingreso = Ingreso::find(self::ingresoDelToken($request));
 
         return response()->json([
             'estudiante' => $alumno->paraAlumno(),
             'ingreso_id' => $ingreso?->id,
             'lugar' => $ingreso?->lugar,
-            'sesion_aula' => $sesion ? [
-                'id' => $sesion->id,
-                'agenda_primero' => $sesion->agenda_primero,
-                'agenda_despues' => $sesion->agenda_despues,
-                'expira_at' => $sesion->expira_at->toIso8601String(),
-            ] : null,
         ]);
     }
 
@@ -124,23 +153,19 @@ class AlumnoAccesoController extends Controller
 
     /**
      * Crea el ingreso y el token del alumno (habilidad `alumno`, nombre «ingreso:{id}»).
-     * El token vence a las 8 h o antes si se indica `$venceAntes` (p. ej. cuando termina la sesión de aula).
+     * El token vence a las 8 h.
      *
      * @return array<string, mixed>
      */
-    public static function abrirIngreso(Estudiante $alumno, string $lugar, ?SesionAula $sesion = null, ?CarbonInterface $venceAntes = null): array
+    public static function abrirIngreso(Estudiante $alumno, string $lugar): array
     {
         $ingreso = Ingreso::create([
             'estudiante_id' => $alumno->id,
             'lugar' => $lugar,
-            'sesion_aula_id' => $sesion?->id,
             'inicio_at' => now(),
         ]);
 
         $vence = now()->addHours(self::HORAS_TOKEN);
-        if ($venceAntes && $venceAntes->lessThan($vence)) {
-            $vence = $venceAntes;
-        }
 
         // Los tokens vencidos de este alumno se borran aquí en vez de acumularse.
         $alumno->tokens()->where('expires_at', '<', now())->delete();

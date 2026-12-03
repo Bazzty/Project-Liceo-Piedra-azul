@@ -1,11 +1,9 @@
 import React, { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { RequireAdmin, RequireAlumno, RequirePersonal, RequireSesionAula } from './guards';
+import { RequireAdmin, RequireAlumno, RequirePersonal } from './guards';
 import { ROUTES } from './routes';
 import { LoginProfesorView } from '@/features/acceso/pages/LoginProfesorView';
 import { LoginAlumnoCasaView } from '@/features/acceso/pages/LoginAlumnoCasaView';
-import { EsperaAulaView } from '@/features/acceso/pages/EsperaAulaView';
-import { MosaicoAlumnos } from '@/features/acceso/pages/MosaicoAlumnos';
 import { VistaPrincipal } from '@/features/inicio/VistaPrincipal';
 import { NivelesView } from '@/features/aprender/pages/NivelesView';
 import { CatalogoCuentos } from '@/features/aprender/pages/CatalogoCuentos';
@@ -20,7 +18,6 @@ import { TableroGlobal } from '@/features/tablero/components/TableroGlobal';
 const ActividadesPage = lazy(() => import('@/features/docente/pages/ActividadesPage').then((m) => ({ default: m.ActividadesPage })));
 const CurriculoPage = lazy(() => import('@/features/docente/pages/CurriculoPage').then((m) => ({ default: m.CurriculoPage })));
 const InformePage = lazy(() => import('@/features/docente/pages/InformePage').then((m) => ({ default: m.InformePage })));
-const ControlAulaView = lazy(() => import('@/features/docente/pages/ControlAulaView').then((m) => ({ default: m.ControlAulaView })));
 const AdminDashboard = lazy(() => import('@/features/docente/pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const CuentosPage = lazy(() => import('@/features/docente/pages/CuentosPage').then((m) => ({ default: m.CuentosPage })));
 const TarjetasPage = lazy(() => import('@/features/docente/pages/TarjetasPage').then((m) => ({ default: m.TarjetasPage })));
@@ -42,11 +39,9 @@ export const App: React.FC = () => (
     {/* Acceso */}
     <Route path={ROUTES.inicio} element={<LoginAlumnoCasaView />} />
     <Route path={ROUTES.profesorLogin} element={<LoginProfesorView />} />
-    <Route path={ROUTES.aulaEspera} element={<EsperaAulaView />} />
 
     {/* Docente */}
     <Route element={<RequirePersonal />}>
-      <Route path={ROUTES.profesorAula} element={<ControlAulaView />} />
       <Route path={ROUTES.profesorPanel} element={<AdminDashboard />} />
       <Route path={ROUTES.profesorEstudiantes} element={<EstudiantesPage />} />
       <Route path={ROUTES.profesorActividades} element={<ActividadesPage />} />
@@ -59,11 +54,6 @@ export const App: React.FC = () => (
       <Route element={<RequireAdmin />}>
         <Route path={ROUTES.profesorUsuarios} element={<UsuariosPage />} />
       </Route>
-    </Route>
-
-    {/* Aula */}
-    <Route element={<RequireSesionAula />}>
-      <Route path={ROUTES.aulaAlumnos} element={<MosaicoAlumnos />} />
     </Route>
 
     {/* Alumno */}

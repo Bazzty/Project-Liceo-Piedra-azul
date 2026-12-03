@@ -108,6 +108,25 @@ describe('TiendaView', () => {
     expect(screen.getByRole('button', { name: 'Comprar Café por 10 monedas' })).toBeDisabled();
   });
 
+  it('con la tienda en pausa vuelve al menú, y con la pausa vencida se ve normal', () => {
+    datos.alumno = { ...datos.alumno, pausas: { tienda: new Date(Date.now() + 3_600_000).toISOString(), juegos: null } } as Alumno;
+    const { unmount } = renderTienda();
+    expect(screen.getByText('Menú')).toBeInTheDocument();
+    unmount();
+
+    datos.alumno = { ...datos.alumno, pausas: { tienda: new Date(Date.now() - 1000).toISOString(), juegos: null } } as Alumno;
+    renderTienda();
+    expect(screen.queryByText('Menú')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Comprar Café por 10 monedas' })).toBeInTheDocument();
+  });
+
+  it('una pausa de los juegos no cierra la tienda', () => {
+    datos.alumno = { ...datos.alumno, pausas: { tienda: null, juegos: new Date(Date.now() + 3_600_000).toISOString() } } as Alumno;
+    renderTienda();
+    expect(screen.queryByText('Menú')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Comprar Café por 10 monedas' })).toBeInTheDocument();
+  });
+
   it('con el apoyo «Sin tienda» vuelve al menú', () => {
     datos.alumno = { ...datos.alumno, apoyos: { sinTienda: { activo: true } } } as Alumno;
     renderTienda();

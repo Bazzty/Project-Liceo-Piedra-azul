@@ -12,7 +12,7 @@ let aplicado: string | null = null;
 
 /** Al entrar un niño, sus ajustes parten de los apoyos y el color que dejó la docente del PIE. */
 export const useAplicarApoyos = (alumno: Alumno | undefined) => {
-  // Sonido, agenda y velocidad del barrido son de cada niño: al cambiar de niño se cargan los suyos (o los de partida)
+  // Sonido y velocidad del barrido son de cada niño: al cambiar de niño se cargan los suyos (o los de partida)
   const activeStudentId = useAuthStore((s) => s.activeStudentId);
   useEffect(() => {
     useAjustesStore.getState().cargarAlumno(activeStudentId);

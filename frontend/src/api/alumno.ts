@@ -6,15 +6,12 @@
  * el código del panel. Quien necesite reaccionar a un token vencido se registra con `alVencerLaSesionDelAlumno`.
  */
 
-import type { CalmaDelAlumno, OsitoDelAlumno } from '@/types';
+import type { CalmaDelAlumno, OsitoDelAlumno, PasoAgenda } from '@/types';
 
 const BASE = '/api/v1';
 const CLAVE_SESION_ALUMNO = 'alumno.sesion';
-/** Mismo lugar donde `servidor.ts` guarda el token de la docente (solo se lee: la entrada desde el aula lo necesita). */
-const CLAVE_TOKEN_DOCENTE = 'servidor.token';
 
 export type LugarDeIngreso = 'casa' | 'aula';
-export type PasoDeAgenda = 'leer' | 'hablar' | 'estrellas';
 
 // --- Sesión guardada del niño ---
 
@@ -53,14 +50,6 @@ export const borrarSesionAlumno = (): void => {
   }
 };
 
-const leerTokenDocente = (): string | null => {
-  try {
-    return sessionStorage.getItem(CLAVE_TOKEN_DOCENTE);
-  } catch {
-    return null;
-  }
-};
-
 /** Quien escucha cuando el servidor dice que el token del niño ya no vale (vencido o revocado). */
 let alVencer: (() => void) | null = null;
 export const alVencerLaSesionDelAlumno = (fn: (() => void) | null) => {
@@ -81,17 +70,12 @@ export interface EstudianteAlumno {
   osito?: OsitoDelAlumno | null;
   /** Actividades de calma que le dejó la docente y la sugerida (null = todas, sin sugerencia). */
   calma?: CalmaDelAlumno | null;
+  /** Agenda "Primero – Después" que dejó la docente (null = la de siempre). */
+  agenda?: [PasoAgenda, PasoAgenda] | null;
+  /** Opciones en pausa que dejó la docente: hasta esa hora no se ven (null = sin pausa). */
+  pausas?: { tienda: string | null; juegos: string | null } | null;
   /** Solo los apoyos activos, como banderas: el niño nunca recibe motivos ni notas. */
   apoyos?: Partial<Record<'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones', boolean>>;
-}
-
-export interface SesionAulaServidor {
-  id: string;
-  curso_id: string;
-  agenda_primero: PasoDeAgenda;
-  agenda_despues: PasoDeAgenda;
-  inicio_at: string;
-  expira_at: string;
 }
 
 export interface IngresoDelAlumno {
@@ -105,15 +89,10 @@ export type ResultadoDeLogin =
   | { ok: false; motivo: 'codigo' | 'demasiados' | 'sin-conexion' }
   | { ok: false; motivo: 'pausa'; segundos: number };
 
-export type ResultadoDeEntradaDesdeAula =
-  | ({ ok: true } & IngresoDelAlumno)
-  | { ok: false; motivo: 'sin-sesion' | 'sin-conexion' | 'docente' };
-
 export interface YoDelAlumno {
   estudiante: EstudianteAlumno;
   ingreso_id: string;
   lugar: string;
-  sesion_aula: SesionAulaServidor | null;
 }
 
 export interface ProgresoDelServidor {
@@ -130,6 +109,13 @@ export interface TareaDelServidor {
   limite: string | null;
   nota: string | null;
   hecha: boolean;
+}
+
+/** Monedas extra que le dio su profesora. */
+export interface ReconocimientoDelServidor {
+  id: string;
+  monedas: number;
+  creado: string;
 }
 
 export interface CeldaDelServidor {
@@ -273,66 +259,6 @@ export async function loginConCodigo(codigo: string): Promise<ResultadoDeLogin> 
   return { ok: false, motivo: 'sin-conexion' };
 }
 
-/** En el laboratorio la docente tiene la clase abierta y el niño toca su cara: el ingreso se pide con el token de la docente. */
-export async function entrarDesdeAula(sesionId: string, estudianteId: string): Promise<ResultadoDeEntradaDesdeAula> {
-  const docente = leerTokenDocente();
-  if (!docente) return { ok: false, motivo: 'docente' };
-  const r = await pedir<unknown>(`/sesiones-aula/${encodeURIComponent(sesionId)}/ingresos`, {
-    metodo: 'POST',
-    cuerpo: { estudiante_id: estudianteId },
-    token: docente,
-    esDelAlumno: false,
-  });
-  if (r.estado === 200 || r.estado === 201) {
-    return esIngreso(r.datos) ? { ok: true, ...aIngreso(r.datos) } : { ok: false, motivo: 'sin-conexion' };
-  }
-  if (r.estado === 404 || r.estado === 409) return { ok: false, motivo: 'sin-sesion' };
-  if (r.estado === 401 || r.estado === 403) return { ok: false, motivo: 'docente' };
-  return { ok: false, motivo: 'sin-conexion' };
-}
-
-// --- Sesión de aula (con el token de la docente) ---
-
-export type ResultadoDeSesionAula = { ok: true; sesion: SesionAulaServidor | null } | { ok: false };
-
-/** La sesión de aula vigente del curso, o `sesion: null` si no hay (404). */
-export async function sesionAulaVigente(cursoId: string): Promise<ResultadoDeSesionAula> {
-  const docente = leerTokenDocente();
-  if (!docente) return { ok: false };
-  const r = await pedir<SesionAulaServidor>(`/cursos/${encodeURIComponent(cursoId)}/sesion-aula`, { token: docente, esDelAlumno: false });
-  if (r.estado === 200 && r.datos?.id) return { ok: true, sesion: r.datos };
-  if (r.estado === 404) return { ok: true, sesion: null };
-  return { ok: false };
-}
-
-export type ResultadoDeAbrirAula = { ok: true; sesion: SesionAulaServidor } | { ok: false; mensaje: string };
-
-export async function abrirSesionAula(
-  cursoId: string,
-  datos: { agendaPrimero: PasoDeAgenda; agendaDespues: PasoDeAgenda; minutos: number },
-): Promise<ResultadoDeAbrirAula> {
-  const docente = leerTokenDocente();
-  if (!docente) return { ok: false, mensaje: 'Vuelve a ingresar con tu cuenta de docente.' };
-  const r = await pedir<SesionAulaServidor & { message?: string }>(`/cursos/${encodeURIComponent(cursoId)}/sesion-aula`, {
-    metodo: 'POST',
-    cuerpo: { agenda_primero: datos.agendaPrimero, agenda_despues: datos.agendaDespues, minutos: datos.minutos },
-    token: docente,
-    esDelAlumno: false,
-  });
-  if ((r.estado === 200 || r.estado === 201) && r.datos?.id) return { ok: true, sesion: r.datos };
-  if (r.estado === 0 || r.estado >= 500) return { ok: false, mensaje: 'No hay conexión con el servidor.' };
-  if (r.estado === 401) return { ok: false, mensaje: 'Tu sesión venció. Vuelve a ingresar.' };
-  return { ok: false, mensaje: r.datos?.message ?? 'No se pudo abrir la clase.' };
-}
-
-/** Termina la clase en el servidor. Devuelve false si no se pudo (sin conexión o sin permiso). */
-export async function cerrarSesionAula(sesionId: string): Promise<boolean> {
-  const docente = leerTokenDocente();
-  if (!docente) return false;
-  const r = await pedir<unknown>(`/sesiones-aula/${encodeURIComponent(sesionId)}/cerrar`, { metodo: 'POST', token: docente, esDelAlumno: false });
-  return r.estado >= 200 && r.estado < 300;
-}
-
 // --- Con el token del niño ---
 
 /** Guarda el osito del niño en el servidor (para verlo en otra tablet). `false` si no se pudo guardar. */
@@ -354,6 +280,7 @@ async function leerDelAlumno<T>(ruta: string, esValido: (d: T) => boolean): Prom
 export const yo = () => leerDelAlumno<YoDelAlumno>('/alumno/yo', (d) => !!d.estudiante?.id);
 export const progresos = () => leerDelAlumno<ProgresoDelServidor[]>('/alumno/progresos', Array.isArray);
 export const tareas = () => leerDelAlumno<TareaDelServidor[]>('/alumno/tareas', Array.isArray);
+export const reconocimientos = () => leerDelAlumno<ReconocimientoDelServidor[]>('/alumno/reconocimientos', Array.isArray);
 export const tablero = () => leerDelAlumno<TableroDelServidor>('/alumno/tablero', (d) => Array.isArray(d.celdas));
 
 /** Cierra el ingreso del niño en el servidor (revoca su token). Sin conexión no se insiste: el token vence solo. */
@@ -391,14 +318,14 @@ export interface DibujoDelServidor {
 export type ResultadoDeGuardarDibujo =
   | { ok: true; dibujo: DibujoDelServidor }
   /** `definitivo`: 400/413/422, reintentar no ayuda. Sin eso (sin red, 5xx, 401) conviene reintentar más tarde. */
-  | { ok: false; definitivo: boolean };
+  | { ok: false; definitivo: boolean; sinSesion?: boolean };
 
 /** Sube un dibujo (webp en base64). El id es un ULID: reenviarlo no lo duplica. */
 export async function guardarDibujo(id: string, imagen: string, token: string | null = tokenDelAlumno()): Promise<ResultadoDeGuardarDibujo> {
   if (!token) return { ok: false, definitivo: false };
   const r = await pedir<DibujoDelServidor>('/alumno/dibujos', { metodo: 'POST', cuerpo: { id, imagen }, token });
   if ((r.estado === 200 || r.estado === 201) && r.datos?.id) return { ok: true, dibujo: r.datos };
-  return { ok: false, definitivo: r.estado === 400 || r.estado === 413 || r.estado === 422 };
+  return { ok: false, definitivo: r.estado === 400 || r.estado === 413 || r.estado === 422, ...(r.estado === 401 ? { sinSesion: true } : {}) };
 }
 
 /** Los dibujos del niño, el más nuevo primero. */

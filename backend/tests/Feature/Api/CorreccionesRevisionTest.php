@@ -3,7 +3,6 @@
 use App\Http\Controllers\Api\V1\AlumnoAccesoController;
 use App\Models\Cuento;
 use App\Models\Estudiante;
-use App\Models\SesionAula;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -79,43 +78,10 @@ it('sin TRUSTED_PROXIES se ignora X-Forwarded-For', function () {
     actComoDocente($this, $docente);
 
     $this->withHeader('X-Forwarded-For', '198.51.100.9')
-        ->postJson("/api/v1/cursos/{$curso->id}/sesion-aula", ['agenda_primero' => 'leer', 'agenda_despues' => 'hablar'])->assertCreated();
+        ->postJson('/api/v1/estudiantes', ['curso_id' => $curso->id, 'nombre' => 'Sol'])->assertCreated();
 
-    expect(DB::table('audit_logs')->where('accion', 'sesion_aula.abrir')->value('ip'))->not->toBe('198.51.100.9');
+    expect(DB::table('audit_logs')->where('accion', 'estudiante.crear')->value('ip'))->not->toBe('198.51.100.9');
 });
-
-// ---- 2. Sesión de aula: abrir/cerrar sin 500
-
-it('abrir dos veces seguidas deja una sola sesión vigente', function () {
-    [$docente, $curso] = actEscenario();
-    actComoDocente($this, $docente);
-    $cuerpo = ['agenda_primero' => 'leer', 'agenda_despues' => 'hablar'];
-
-    $primera = $this->postJson("/api/v1/cursos/{$curso->id}/sesion-aula", $cuerpo)->assertCreated()->json('id');
-    $this->postJson("/api/v1/cursos/{$curso->id}/sesion-aula", $cuerpo)->assertOk()->assertJsonPath('id', $primera);
-
-    expect(SesionAula::where('curso_id', $curso->id)->count())->toBe(1);
-});
-
-it('cerrar una sesión ya vencida es posible aunque haya otra más nueva, y cerrar de nuevo es idempotente', function () {
-    [$docente, $curso] = actEscenario();
-    $vencida = SesionAula::create([
-        'curso_id' => $curso->id, 'abierta_por' => $docente->id, 'agenda_primero' => 'leer', 'agenda_despues' => 'hablar',
-        'inicio_at' => now()->subHours(3), 'expira_at' => now()->subHour(),
-    ]);
-    SesionAula::create([
-        'curso_id' => $curso->id, 'abierta_por' => $docente->id, 'agenda_primero' => 'leer', 'agenda_despues' => 'hablar',
-        'inicio_at' => now()->subMinutes(5), 'expira_at' => now()->addHour(),
-    ]);
-    actComoDocente($this, $docente);
-
-    $r = $this->postJson("/api/v1/sesiones-aula/{$vencida->id}/cerrar")->assertOk();
-    expect($r->json('cerrada_at'))->toBe($vencida->expira_at->toIso8601String());
-    $this->postJson("/api/v1/sesiones-aula/{$vencida->id}/cerrar")->assertOk();
-    expect(DB::table('audit_logs')->where('accion', 'sesion_aula.cerrar')->count())->toBe(1);
-});
-
-// ---- 3. Tope de imágenes data:
 
 it('las imágenes data: de pictogramas se limitan a 150 000 caracteres', function () {
     actComoDocente($this, User::factory()->create(['rol' => 'docente']));
@@ -201,4 +167,24 @@ it('desactivar es el único camino que borra tokens: reactivar no toca los del n
     $this->patchJson("/api/v1/estudiantes/{$alumno->id}", ['nombre' => 'Luz M'])->assertOk();
 
     expect(Estudiante::find($alumno->id)->tokens()->count())->toBe(1);
+});
+
+it('superado el tope global, una IP conocida tiene su propio tope de fallos', function () {
+    [$docente, , $alumno] = actEscenario();
+    actComoDocente($this, $docente);
+    $codigo = $this->postJson("/api/v1/estudiantes/{$alumno->id}/codigo")->assertOk()->json('codigo');
+    app('auth')->forgetGuards();
+    $this->flushHeaders();
+
+    $conocida = ['REMOTE_ADDR' => '198.51.100.30'];
+    $this->withServerVariables($conocida)->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk();
+
+    for ($i = 0; $i < AlumnoAccesoController::MAX_FALLOS; $i++) {
+        RateLimiter::hit(AlumnoAccesoController::CLAVE_FALLOS, AlumnoAccesoController::VENTANA_FALLOS);
+    }
+    for ($i = 0; $i < AlumnoAccesoController::MAX_FALLOS_IP_CONOCIDA; $i++) {
+        RateLimiter::hit('alumno-login:fallos-ip:'.hash('sha256', $conocida['REMOTE_ADDR']), AlumnoAccesoController::VENTANA_FALLOS);
+    }
+
+    $this->withServerVariables($conocida)->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertStatus(429);
 });

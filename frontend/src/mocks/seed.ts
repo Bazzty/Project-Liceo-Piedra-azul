@@ -327,7 +327,6 @@ export async function seedDatabase() {
 		// Se borran los alumnos ficticios que dejaron versiones anteriores con datos de demostración en este navegador.
 		await limpiarDatosDemo();
 
-		console.log('✅ Base de datos inicializada correctamente.');
 	} catch (error) {
 		console.error('❌ Error al inicializar la base de datos:', error);
 	}

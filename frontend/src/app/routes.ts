@@ -10,13 +10,9 @@ export const ROUTES = {
   profesorActividades: '/profesor/actividades',
   profesorInforme: (alumnoId: string) => `/profesor/informe/${alumnoId}`,
   profesorTarjetas: '/profesor/tarjetas',
-  profesorAula: '/profesor/aula',
   profesorTablero: '/profesor/tablero',
   profesorUsuarios: '/profesor/usuarios',
   profesorCambiarClave: '/profesor/cambiar-clave',
-
-  aulaEspera: '/aula/espera',
-  aulaAlumnos: '/aula/alumnos',
 
   menu: '/menu',
   miCuento: '/mi-cuento',

@@ -51,7 +51,7 @@ it('la docente genera el código y el niño entra con él: token y lugar casa', 
     conTokenAlumno($this, $login->json('token'))->getJson('/api/v1/alumno/yo')->assertOk()
         ->assertJsonPath('lugar', 'casa')
         ->assertJsonPath('ingreso_id', $login->json('ingreso_id'))
-        ->assertJsonPath('sesion_aula', null);
+        ->assertJsonMissingPath('sesion_aula');
 
     expect(DB::table('audit_logs')->where('accion', 'estudiante.codigo')->count())->toBe(1);
 });
@@ -102,12 +102,11 @@ it('un token de docente no sirve en las rutas del alumno', function () {
     $this->postJson('/api/v1/alumno/salir')->assertForbidden();
 });
 
-it('una docente de otro curso no puede generar código ni abrir sesión de aula', function () {
+it('una docente de otro curso no puede generar código', function () {
     [, $curso, $alumno] = aulaConDocente();
     Sanctum::actingAs(User::factory()->create(['rol' => 'docente']));
 
     $this->postJson("/api/v1/estudiantes/{$alumno->id}/codigo")->assertNotFound()->assertJsonMissing(['codigo']);
-    $this->postJson("/api/v1/cursos/{$curso->id}/sesion-aula", ['agenda_primero' => 'leer', 'agenda_despues' => 'hablar'])->assertNotFound();
     expect(Estudiante::find($alumno->id)->codigo_acceso_hash)->toBeNull();
 });
 
@@ -118,61 +117,6 @@ it('sin la clave del servidor, los endpoints de código responden 503', function
 
     $this->postJson("/api/v1/estudiantes/{$alumno->id}/codigo")->assertStatus(503)->assertJsonStructure(['message']);
     $this->postJson('/api/v1/alumno/login', ['codigo' => '123456'])->assertStatus(503);
-});
-
-it('sesión de aula: abre, ingresa, reabre la misma y al cerrar el token deja de servir', function () {
-    [$docente, $curso, $alumno] = aulaConDocente();
-    Sanctum::actingAs($docente);
-
-    $sesion = $this->postJson("/api/v1/cursos/{$curso->id}/sesion-aula", ['agenda_primero' => 'leer', 'agenda_despues' => 'estrellas', 'minutos' => 60])
-        ->assertCreated()->json();
-    $this->postJson("/api/v1/cursos/{$curso->id}/sesion-aula", ['agenda_primero' => 'hablar', 'agenda_despues' => 'leer'])
-        ->assertOk()->assertJsonPath('id', $sesion['id']);
-    $this->getJson("/api/v1/cursos/{$curso->id}/sesion-aula")->assertOk()->assertJsonPath('id', $sesion['id']);
-
-    $ingreso = $this->postJson("/api/v1/sesiones-aula/{$sesion['id']}/ingresos", ['estudiante_id' => $alumno->id])
-        ->assertCreated()->assertJsonStructure(['token', 'ingreso_id', 'estudiante']);
-
-    // El token no dura más que la sesión.
-    $vence = DB::table('personal_access_tokens')->where('name', 'ingreso:'.$ingreso->json('ingreso_id'))->value('expires_at');
-    expect(abs(strtotime($vence) - strtotime($sesion['expira_at'])))->toBeLessThan(2);
-
-    conTokenAlumno($this, $ingreso->json('token'))->getJson('/api/v1/alumno/yo')->assertOk()
-        ->assertJsonPath('lugar', 'liceo')
-        ->assertJsonPath('sesion_aula.agenda_primero', 'leer')
-        ->assertJsonPath('sesion_aula.agenda_despues', 'estrellas');
-
-    app('auth')->forgetGuards();
-    Sanctum::actingAs($docente);
-    $this->postJson("/api/v1/sesiones-aula/{$sesion['id']}/cerrar")->assertOk();
-    $this->getJson("/api/v1/cursos/{$curso->id}/sesion-aula")->assertNotFound();
-
-    expect(Ingreso::find($ingreso->json('ingreso_id'))->fin_at)->not->toBeNull()
-        ->and(DB::table('personal_access_tokens')->count())->toBe(0);
-
-    $this->app['auth']->forgetGuards();
-    $this->flushHeaders();
-    conTokenAlumno($this, $ingreso->json('token'))->getJson('/api/v1/alumno/yo')->assertUnauthorized();
-
-    expect(DB::table('audit_logs')->whereIn('accion', ['sesion_aula.abrir', 'sesion_aula.ingreso', 'sesion_aula.cerrar'])->count())->toBe(3);
-});
-
-it('el ingreso a la sesión valida estudiante activo del curso y sesión vigente', function () {
-    [$docente, $curso, $alumno] = aulaConDocente();
-    $ajeno = Estudiante::create([
-        'curso_id' => Curso::create(['nombre' => 'Otro', 'anio' => (int) now()->year, 'docente_id' => $docente->id])->id,
-        'nombre' => 'Ana',
-    ]);
-    Sanctum::actingAs($docente);
-    $sesion = $this->postJson("/api/v1/cursos/{$curso->id}/sesion-aula", ['agenda_primero' => 'leer', 'agenda_despues' => 'hablar'])->json();
-
-    $this->postJson("/api/v1/sesiones-aula/{$sesion['id']}/ingresos", ['estudiante_id' => $ajeno->id])->assertUnprocessable();
-    $alumno->update(['activo' => false]);
-    $this->postJson("/api/v1/sesiones-aula/{$sesion['id']}/ingresos", ['estudiante_id' => $alumno->id])->assertUnprocessable();
-
-    $alumno->update(['activo' => true]);
-    DB::table('sesiones_aula')->where('id', $sesion['id'])->update(['inicio_at' => now()->subHours(3), 'expira_at' => now()->subHour()]);
-    $this->postJson("/api/v1/sesiones-aula/{$sesion['id']}/ingresos", ['estudiante_id' => $alumno->id])->assertStatus(409);
 });
 
 it('regenerar el código revoca los tokens previos y el código viejo ya no entra', function () {
@@ -197,6 +141,30 @@ it('limita el login a 10 por minuto por IP', function () {
         $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(422);
     }
     $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(429);
+});
+
+it('un curso entero entra a la vez desde la IP compartida del liceo: los ingresos correctos no gastan el tope', function () {
+    [$docente, , $alumno] = aulaConDocente();
+    $codigo = emitirCodigo($this, $docente, $alumno);
+    app('auth')->forgetGuards();
+
+    foreach (range(1, 35) as $i) {
+        $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk();
+    }
+    // Y unos pocos errores de tipeo en medio tampoco bloquean al resto.
+    foreach (range(1, 5) as $i) {
+        $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(422);
+    }
+    $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk();
+});
+
+it('el tope diario de fallos por IP sigue frenando a quien adivina despacio', function () {
+    foreach (range(1, 100) as $i) {
+        $this->travel(61)->seconds();
+        $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(422);
+    }
+    $this->travel(61)->seconds();
+    $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(429)->assertHeader('Retry-After');
 });
 
 it('salir deja fin_at y el token deja de servir', function () {

@@ -4,7 +4,6 @@ import { useAlumno } from '@/api';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
-import { AvisoSesionVencida } from '@/shared/components/AvisoSesionVencida';
 import { BotonHablar } from '@/shared/components/BotonHablar';
 import { AjustesEstudiante } from '@/shared/components/AjustesEstudiante';
 import { BarridoUnBoton } from '@/shared/components/BarridoUnBoton';
@@ -36,7 +35,7 @@ export interface LayoutEstudianteProps {
 
 /**
  * Marco común de las pantallas del estudiante: barra con su nombre, calma y ajustes,
- * y fondo con paisaje. El aviso de inactividad (AvisoInactividad) está desactivado por ahora.
+ * y fondo con paisaje. AvisoInactividad (cerrar sesión tras un rato sin uso) existe pero está apagado: decisión de bajo estímulo.
  */
 export const LayoutEstudiante: React.FC<LayoutEstudianteProps> = ({ children, onVolver, centro, fondo = 'paisaje', osito }) => {
   useAplicarTema();
@@ -118,7 +117,6 @@ export const LayoutEstudiante: React.FC<LayoutEstudianteProps> = ({ children, on
       <AjustesEstudiante isOpen={ajustesAbierto} onClose={() => setAjustesAbierto(false)} />
       <CalmaOverlay abierto={calmaAbierta} onCerrar={cerrarCalma} />
       {barrido && <BarridoUnBoton raiz={raiz} />}
-      <AvisoSesionVencida />
     </div>
   );
 };

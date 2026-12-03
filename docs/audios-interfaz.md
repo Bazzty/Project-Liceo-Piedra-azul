@@ -40,7 +40,6 @@ Los audios de `frontend/scripts/audios.manifest.json` (interfaz, cuentos, pictog
 | `hola` | `audio/personaje/bienvenida.mp3` | Saludo del osito en el menú y al entrar |
 | `felicitaciones` | `audio/personaje/felicitaciones.mp3` | Al terminar un cuento |
 | `despedida` | `audio/personaje/despedida.mp3` | Al salir o cerrar la sesión |
-| `espera` | `audio/personaje/esperando_profesora.mp3` | Espera en el laboratorio |
 
 ## Por grabar (15 frases cortas)
 
