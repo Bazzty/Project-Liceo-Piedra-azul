@@ -6,6 +6,10 @@ import { UsuariosPage } from '@/features/docente/pages/UsuariosPage';
 import { ErrorDeServidor, type UsuarioAdministrado } from '@/api/servidor';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 
+// El panel pregunta con su propio diálogo (confirmar), no con window.confirm: aquí se decide la respuesta.
+const confirmar = vi.hoisted(() => vi.fn<(mensaje: string, opciones?: object) => Promise<boolean>>(async () => true));
+vi.mock('@/shared/ui/confirmar', () => ({ confirmar, cancelarConfirmaciones: vi.fn() }));
+
 const api = vi.hoisted(() => ({
   listarUsuarios: vi.fn(),
   crearUsuario: vi.fn(),
@@ -39,7 +43,7 @@ describe('UsuariosPage', () => {
       { id: 'c2', nombre: 'Kínder B', anio: 2026, docente: null, estudiantes_activos: 0 },
     ]);
     useAuthStore.setState({ user: { id: '1', nombre: 'Admin Principal', email: 'admin@liceo.cl', role: 'admin', debeCambiarClave: false, revisaCuentos: false }, role: 'admin' });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmar.mockReset().mockResolvedValue(true);
     window.print = vi.fn();
   });
   afterEach(() => vi.restoreAllMocks());
@@ -85,20 +89,20 @@ describe('UsuariosPage', () => {
 
     await userEvent.click(screen.getByRole('switch', { name: 'Revisa cuentos: Ana Docente' }));
 
-    expect(window.confirm).toHaveBeenCalledWith('¿Dar a Ana Docente el permiso de revisar cuentos?');
+    expect(confirmar).toHaveBeenCalledWith('¿Dar a Ana Docente el permiso de revisar cuentos?');
     expect(api.cambiarPermisoRevision).toHaveBeenCalledWith('2', true);
     expect(await screen.findByRole('switch', { name: 'Revisa cuentos: Ana Docente' })).toBeChecked();
   });
 
   it('si no se confirma no cambia el permiso, y si falla muestra el error', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    confirmar.mockResolvedValueOnce(false);
     await renderPagina();
     await userEvent.click(screen.getByRole('switch', { name: 'Revisa cuentos: Ana Docente' }));
     expect(api.cambiarPermisoRevision).not.toHaveBeenCalled();
 
     api.cambiarPermisoRevision.mockRejectedValue(new ErrorDeServidor('No se pudo cambiar el permiso.', 500));
     await userEvent.click(screen.getByRole('switch', { name: 'Revisa cuentos: Luis Docente' }));
-    expect(window.confirm).toHaveBeenLastCalledWith('¿Quitar a Luis Docente el permiso de revisar cuentos?');
+    expect(confirmar).toHaveBeenLastCalledWith('¿Quitar a Luis Docente el permiso de revisar cuentos?');
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar el permiso.');
   });
 
@@ -126,13 +130,13 @@ describe('UsuariosPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Restablecer clave de Ana Docente' }));
 
-    expect(window.confirm).toHaveBeenCalled();
+    expect(confirmar).toHaveBeenCalled();
     expect(api.restablecerClave).toHaveBeenCalledWith('2');
     expect(await screen.findByRole('status')).toHaveTextContent('Restablecida-55');
   });
 
   it('si no se confirma no se restablece nada', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    confirmar.mockResolvedValue(false);
     await renderPagina();
     await userEvent.click(screen.getByRole('button', { name: 'Restablecer clave de Ana Docente' }));
     expect(api.restablecerClave).not.toHaveBeenCalled();
@@ -146,7 +150,7 @@ describe('UsuariosPage', () => {
     expect(api.cambiarActivo).toHaveBeenCalledWith('2', false);
     await userEvent.click(screen.getByRole('button', { name: 'Activar a Luis Docente' }));
     expect(api.cambiarActivo).toHaveBeenCalledWith('3', true);
-    expect(window.confirm).toHaveBeenCalledTimes(2);
+    expect(confirmar).toHaveBeenCalledTimes(2);
   });
 
   it('la cuenta propia no tiene botones de acción', async () => {

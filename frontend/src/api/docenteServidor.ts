@@ -3,7 +3,7 @@
  * tablero de comunicación y catálogo de pictogramas. Usa la sesión de la docente (ver `pedirConSesion`) y trae
  * hooks de React Query, con claves por curso y por estudiante, que se invalidan al cambiar algo.
  */
-import { keepPreviousData, QueryClient, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { ErrorDeServidor, listarEstudiantes, pedirConSesion } from '@/api/servidor';
 import type { Pictograma } from '@/types';
 
@@ -163,9 +163,13 @@ export interface DibujoDelServidor {
   imagen: string;
 }
 
-export const obtenerDibujos = (estudianteId: string): Promise<DibujoDelServidor[]> =>
+/** Dibujos por página: cada imagen pesa mucho, el servidor nunca los manda todos. */
+export const DIBUJOS_POR_PAGINA = 12;
+
+/** Una página de dibujos, el más nuevo primero; `antes` = id del último de la página anterior. */
+export const obtenerDibujos = (estudianteId: string, antes?: string): Promise<DibujoDelServidor[]> =>
   pedirConSesion<DibujoDelServidor[]>(
-    `/estudiantes/${ruta(estudianteId)}/dibujos`,
+    `/estudiantes/${ruta(estudianteId)}/dibujos?limite=${DIBUJOS_POR_PAGINA}${antes ? `&antes=${encodeURIComponent(antes)}` : ''}`,
     undefined,
     accion('ver los dibujos', 'No se pudieron cargar los dibujos del estudiante.'),
     Array.isArray,
@@ -598,8 +602,15 @@ export const useActividadDeEstudiante = (estudianteId: string | null, desde?: st
     enabled: Boolean(estudianteId),
   });
 
+/** Dibujos del niño por páginas: `data.pages` en orden; hay más mientras la última vino llena. */
 export const useDibujosDeEstudiante = (estudianteId: string | null) =>
-  useQuery({ queryKey: claves.dibujos(estudianteId ?? ''), queryFn: () => obtenerDibujos(estudianteId as string), enabled: Boolean(estudianteId) });
+  useInfiniteQuery({
+    queryKey: claves.dibujos(estudianteId ?? ''),
+    queryFn: ({ pageParam }) => obtenerDibujos(estudianteId as string, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (ultima) => (ultima.length < DIBUJOS_POR_PAGINA ? undefined : ultima[ultima.length - 1]?.id),
+    enabled: Boolean(estudianteId),
+  });
 
 const combinarActividades = (resultados: UseQueryResult<ActividadDelServidor>[]) => ({
   /** En el mismo orden que los ids; `undefined` mientras ese niño no llega. */

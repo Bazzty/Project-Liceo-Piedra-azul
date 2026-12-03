@@ -13,7 +13,7 @@ import { EncabezadoPagina, Hoja } from '@/features/docente/components/Hoja';
 import { NivelesPanel } from '@/features/docente/components/NivelesPanel';
 import { PictoImg } from '@/features/docente/components/widgets';
 import { formatearFecha } from '@/features/docente/components/format';
-import { Button } from '@/shared/ui';
+import { Button, confirmar } from '@/shared/ui';
 import type { Cuento } from '@/types';
 
 type Filtro = 'todos' | Cuento['estado'];
@@ -243,7 +243,7 @@ export const GestionCuentos: React.FC = () => {
     if (!c.id) return;
     setErrorDeAccion('');
     if (c.origen === 'servidor') {
-      if (!window.confirm(`¿Eliminar «${c.titulo}»? No se puede deshacer.`)) return;
+      if (!(await confirmar(`¿Eliminar «${c.titulo}»? No se puede deshacer.`, { aceptar: 'Eliminar', peligro: true }))) return;
       try {
         await borrarCuento(c.id);
       } catch (e) {
@@ -251,7 +251,7 @@ export const GestionCuentos: React.FC = () => {
       }
       return;
     }
-    if (!window.confirm(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`)) return;
+    if (!(await confirmar(`¿Eliminar «${c.titulo}»? También se borrará el avance de los alumnos en este cuento.`, { aceptar: 'Eliminar', peligro: true }))) return;
     await eliminarCuento(c.id);
   };
 
@@ -280,7 +280,7 @@ export const GestionCuentos: React.FC = () => {
   };
 
   const volverAEditar = async (c: Cuento) => {
-    if (!c.id || !window.confirm('Dejará de verse para los niños hasta que se apruebe de nuevo. ¿Continuar?')) return;
+    if (!c.id || !(await confirmar('Dejará de verse para los niños hasta que se apruebe de nuevo. ¿Continuar?'))) return;
     setErrorDeAccion('');
     try {
       await reabrirEdicion(c.id);
@@ -350,7 +350,7 @@ export const GestionCuentos: React.FC = () => {
       )}
 
       {pestana === 'cuentos' && !formulario && (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <Hoja className="overflow-x-auto">
             <div role="tablist" aria-label="Filtrar por estado" className="flex flex-wrap gap-1.5 mb-3">
               {FILTROS.map((f) => (
@@ -402,9 +402,9 @@ export const GestionCuentos: React.FC = () => {
                 <tr className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-secondary">
                   <th className="py-2 pr-3 font-semibold">Título</th>
                   <th className="py-2 pr-3 font-semibold">Nivel</th>
-                  <th className="py-2 pr-3 font-semibold">Páginas</th>
+                  <th className="hidden xl:table-cell py-2 pr-3 font-semibold">Páginas</th>
                   <th className="py-2 pr-3 font-semibold">Estado</th>
-                  <th className="py-2 pr-3 font-semibold">Cambio</th>
+                  <th className="hidden xl:table-cell py-2 pr-3 font-semibold">Cambio</th>
                   <th className="py-2 font-semibold">
                     <span className="sr-only">Acciones</span>
                   </th>
@@ -432,13 +432,13 @@ export const GestionCuentos: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-3 pr-3 text-sm font-semibold">{codigoNivel(c.nivelId)}</td>
-                    <td className="py-3 pr-3 text-sm">{c.paginas.length}</td>
+                    <td className="hidden xl:table-cell py-3 pr-3 text-sm">{c.paginas.length}</td>
                     <td className="py-3 pr-3">
                       <EstadoCuento estado={c.estado} />
                     </td>
-                    <td className="py-3 pr-3 text-xs text-secondary whitespace-nowrap">{formatearFecha(c.fechaCambio ?? c.fechaCreacion)}</td>
+                    <td className="hidden xl:table-cell py-3 pr-3 text-xs text-secondary whitespace-nowrap">{formatearFecha(c.fechaCambio ?? c.fechaCreacion)}</td>
                     <td className="py-3">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
                         {accionesDe(c).incluido && <span className="text-xs text-secondary">Incluido en la app</span>}
                         {esCuentoPorSubir(c) && (
                           <Button variant="secondary" size="sm" onClick={() => void subir([c])} disabled={subiendo} aria-label={`Subir ${c.titulo} al servidor`}>

@@ -41,7 +41,9 @@ const dibujarTrazo = () => {
   fireEvent.pointerMove(lienzo, { clientX: 80, clientY: 30, pointerId: 1 });
   fireEvent.pointerUp(lienzo, { clientX: 80, clientY: 30, pointerId: 1 });
 };
-const llamadasA = (ruta: string, metodo: string) => fetchFalso.mock.calls.filter(([url, init]) => String(url).endsWith(ruta) && (init?.method ?? 'GET') === metodo);
+/** La ruta sin la consulta (?limite=…&antes=…). */
+const rutaDe = (url: unknown) => String(url).split('?')[0];
+const llamadasA = (ruta: string, metodo: string) => fetchFalso.mock.calls.filter(([url, init]) => rutaDe(url).endsWith(ruta) && (init?.method ?? 'GET') === metodo);
 
 describe('Dibujar: herramientas', () => {
   it('ofrece ocho colores, tres pinceles, goma, deshacer, borrar todo y cambio de fondo; todos de al menos 64 px', () => {
@@ -164,7 +166,7 @@ describe('Mis dibujos', () => {
   it('muestra la galería, abre uno a pantalla completa y lo borra con confirmación', async () => {
     fetchFalso.mockImplementation((url: string, init?: RequestInit) => {
       if (init?.method === 'DELETE') return json(204);
-      if (String(url).endsWith('/alumno/dibujos')) return json(200, dibujos);
+      if (rutaDe(url).endsWith('/alumno/dibujos')) return json(200, dibujos);
       return json(404, {});
     });
     const usuario = userEvent.setup();
@@ -193,7 +195,7 @@ describe('Mis dibujos', () => {
 
   it('un dibujo que espera conexión aparece en la galería y se borra solo de Dexie', async () => {
     await db.dibujosPendientes.add({ id: 'p1', alumnoId: 'est-1', imagen: 'data:image/webp;base64,UA==', creado: '2026-12-03T10:00:00Z', token: 'tok-nino' });
-    fetchFalso.mockImplementation((url: string) => (String(url).endsWith('/alumno/dibujos') ? json(503, {}) : json(404, {})));
+    fetchFalso.mockImplementation((url: string) => (rutaDe(url).endsWith('/alumno/dibujos') ? json(503, {}) : json(404, {})));
     const usuario = userEvent.setup();
     render(<DibujarConLuz />);
     await usuario.click(screen.getByRole('button', { name: 'Mis dibujos' }));
@@ -203,6 +205,25 @@ describe('Mis dibujos', () => {
     await usuario.click(screen.getByRole('button', { name: 'Sí, borrar' }));
     await waitFor(async () => expect(await db.dibujosPendientes.count()).toBe(0));
     expect(llamadasA('/alumno/dibujos/p1', 'DELETE')).toHaveLength(0);
+  });
+
+  it('pide de a 12; con una página llena ofrece ver más y trae la siguiente desde el último', async () => {
+    const pagina = (desde: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `d${desde + i}`, creado: `2026-11-${String(28 - desde - i).padStart(2, '0')}T10:00:00Z`, imagen: 'data:image/webp;base64,MQ==' }));
+    fetchFalso.mockImplementation((url: string) => {
+      if (!rutaDe(url).endsWith('/alumno/dibujos')) return json(404, {});
+      return json(200, String(url).includes('antes=d11') ? pagina(12, 3) : pagina(0, 12));
+    });
+    const usuario = userEvent.setup();
+    render(<DibujarConLuz />);
+    await usuario.click(screen.getByRole('button', { name: 'Mis dibujos' }));
+    expect(await screen.findAllByRole('button', { name: /Abrir mi dibujo/ })).toHaveLength(12);
+    expect(String(llamadasA('/alumno/dibujos', 'GET')[0][0])).toContain('limite=12');
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver más dibujos' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Abrir mi dibujo/ })).toHaveLength(15));
+    // La última página vino incompleta: no hay más
+    expect(screen.queryByRole('button', { name: 'Ver más dibujos' })).not.toBeInTheDocument();
   });
 
   it('en supervisión no se puede borrar', async () => {

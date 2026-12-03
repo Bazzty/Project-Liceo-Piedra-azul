@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { cancelarConfirmaciones } from '@/shared/ui/confirmar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BookOpen, CreditCard, KeyRound, GraduationCap, LayoutGrid, ListChecks, Menu, MessageSquare, Users, X, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/app/routes';
@@ -53,6 +54,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
   useEffect(() => {
     terminarSupervision();
   }, [terminarSupervision]);
+
+  // Un diálogo de confirmación abierto no sobrevive a un cambio de página ni a la salida del panel (p. ej. sesión vencida)
+  const { pathname } = useLocation();
+  useEffect(() => cancelarConfirmaciones, [pathname]);
 
   // Los cursos y sus estudiantes viven en el servidor: al abrir el panel se traen a este navegador.
   const { cursos, cursoId, cargado, cargadoPara, cargar, refrescar, elegir } = useCursoStore();
@@ -123,7 +128,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
       </div>
 
       <aside
-        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line transition-transform duration-300 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-rail text-rail-text flex flex-col justify-between py-5 border-r border-rail-line overflow-y-auto overscroll-contain transition-transform duration-300 md:sticky md:top-0 md:h-screen md:translate-x-0 md:shrink-0 ${
           menuAbierto ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -191,7 +196,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
           </nav>
         </div>
 
-        <div className="px-4 flex flex-col gap-3">
+        <div className="px-4 pt-4 flex flex-col gap-3">
           <div className="pt-4 border-t border-rail-line">
             <p className="text-xs text-rail-muted">Sesión</p>
             <p className="mt-1 text-base font-medium text-primary truncate">{user?.nombre}</p>

@@ -11,13 +11,14 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\TransientToken;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Entrada del niño con el código de su tarjeta (6 dígitos), sin cuenta ni contraseña.
  *
  * El código identifica al niño, así que un intento fallido no se puede atribuir a ningún niño en concreto:
  * `intentos_fallidos` y `bloqueado_hasta` solo se LEEN aquí (la docente puede bloquear a un niño). El freno
- * real contra adivinar códigos son los topes de fallos por IP (10 por minuto, 100 por día) y el tope global de fallos (300 por hora, sin importar la IP), que al superarse
+ * real contra adivinar códigos son los topes de fallos por IP (10 por minuto y 100 por día; más amplios para una IP conocida) y el tope global de fallos (300 por hora, sin importar la IP), que al superarse
  * solo deja pasar a las IP con un ingreso correcto en los últimos 30 días.
  */
 class AlumnoAccesoController extends Controller
@@ -50,16 +51,19 @@ class AlumnoAccesoController extends Controller
     /**
      * Topes de FALLOS por IP: [clave, máximo, ventana en segundos]. Solo cuentan los códigos equivocados,
      * así un curso entero entrando a la vez desde la IP compartida del liceo no se queda afuera.
+     * Una IP conocida (la del liceo, por donde salen todas las tablets) tolera más: si no, un día de
+     * errores de tipeo de muchos niños la dejaría bloqueada hasta el día siguiente. El tope global sigue rigiendo.
      *
      * @return list<array{string, int, int}>
      */
     public static function topesDeFallosPorIp(Request $request): array
     {
         $ip = hash('sha256', (string) $request->ip());
+        $conocida = self::ipConocida($request);
 
         return [
-            ['alumno-login:fallos-min:'.$ip, 10, 60],
-            ['alumno-login:fallos-dia:'.$ip, 100, 86400],
+            ['alumno-login:fallos-min:'.$ip, $conocida ? 30 : 10, 60],
+            ['alumno-login:fallos-dia:'.$ip, $conocida ? 1000 : 100, 86400],
         ];
     }
 
@@ -123,7 +127,16 @@ class AlumnoAccesoController extends Controller
 
         Cache::put(self::claveIpConocida($request), true, now()->addDays(self::DIAS_IP_CONOCIDA));
 
-        return response()->json(self::abrirIngreso($alumno, 'casa'));
+        return response()->json(self::abrirIngreso($alumno, self::lugarDe($request)));
+    }
+
+    /** 'liceo' si la IP está en LICEO_IPS (IP o rangos CIDR, separados por coma); si no, 'casa'. */
+    public static function lugarDe(Request $request): string
+    {
+        $redes = array_values(array_filter(array_map('trim', explode(',', (string) config('app.liceo_ips', '')))));
+        $ip = (string) $request->ip();
+
+        return $redes !== [] && $ip !== '' && IpUtils::checkIp($ip, $redes) ? 'liceo' : 'casa';
     }
 
     /** Quién es el alumno del token y dónde entró. */
@@ -173,6 +186,7 @@ class AlumnoAccesoController extends Controller
         return [
             'token' => $alumno->createToken('ingreso:'.$ingreso->id, ['alumno'], $vence)->plainTextToken,
             'ingreso_id' => $ingreso->id,
+            'lugar' => $lugar,
             'estudiante' => $alumno->paraAlumno(),
         ];
     }

@@ -82,6 +82,8 @@ export interface IngresoDelAlumno {
   token: string;
   ingresoId: string;
   estudiante: EstudianteAlumno;
+  /** Dónde entró, según la red (el servidor lo decide por la IP del liceo). */
+  lugar: LugarDeIngreso;
 }
 
 export type ResultadoDeLogin =
@@ -236,10 +238,11 @@ const esIngreso = (d: unknown): d is { token: string; ingreso_id: string; estudi
   return typeof x?.token === 'string' && !!x.estudiante?.id && x.ingreso_id !== undefined;
 };
 
-const aIngreso = (d: { token: string; ingreso_id: string; estudiante: EstudianteAlumno }): IngresoDelAlumno => ({
+const aIngreso = (d: { token: string; ingreso_id: string; estudiante: EstudianteAlumno; lugar?: unknown }): IngresoDelAlumno => ({
   token: d.token,
   ingresoId: String(d.ingreso_id),
   estudiante: { ...d.estudiante, id: String(d.estudiante.id) },
+  lugar: d.lugar === 'liceo' ? 'aula' : 'casa',
 });
 
 // --- Entrar ---
@@ -328,8 +331,15 @@ export async function guardarDibujo(id: string, imagen: string, token: string | 
   return { ok: false, definitivo: r.estado === 400 || r.estado === 413 || r.estado === 422, ...(r.estado === 401 ? { sinSesion: true } : {}) };
 }
 
-/** Los dibujos del niño, el más nuevo primero. */
-export const dibujos = () => leerDelAlumno<DibujoDelServidor[]>('/alumno/dibujos', Array.isArray);
+/** Dibujos que trae cada página (el servidor manda de a pocos: cada imagen pesa mucho). */
+export const DIBUJOS_POR_PAGINA = 12;
+
+/** Una página de dibujos del niño, el más nuevo primero; `antes` = id del último de la página anterior. */
+export const dibujos = (antes?: string) =>
+  leerDelAlumno<DibujoDelServidor[]>(
+    `/alumno/dibujos?limite=${DIBUJOS_POR_PAGINA}${antes ? `&antes=${encodeURIComponent(antes)}` : ''}`,
+    Array.isArray,
+  );
 
 /** Borra un dibujo del niño. `true` también si ya no existía (404). */
 export async function borrarDibujo(id: string): Promise<boolean> {

@@ -18,6 +18,10 @@ return [
     // Nombre del curso que se crea para cada docente al agregar su primer estudiante (p. ej. "Kínder A").
     'nombre_curso' => env('NOMBRE_CURSO', ''),
 
+    // IP públicas (o rangos CIDR) por donde sale la red del liceo, separadas por coma. Un ingreso desde ellas
+    // queda como «liceo» en los informes; desde cualquier otra, como «casa». Sin valor, todo cuenta como «casa».
+    'liceo_ips' => env('LICEO_IPS', ''),
+
     // Clave del HMAC con que se guarda el código de la tarjeta del alumno (nunca el código en claro).
     'codigo_acceso_clave' => env('CODIGO_ACCESO_CLAVE'),
 

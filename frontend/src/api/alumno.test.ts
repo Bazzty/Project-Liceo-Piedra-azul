@@ -24,11 +24,16 @@ describe('loginConCodigo', () => {
   it('200: devuelve el token, el ingreso y el estudiante, y manda el código', async () => {
     fetchFalso.mockReturnValue(respuesta(200, ingreso));
     const r = await loginConCodigo('123450');
-    expect(r).toMatchObject({ ok: true, token: 'tok-1', ingresoId: '01JABCDEFGHJKMNPQRSTVWXYZ0', estudiante: { id: 'est-1', nombre: 'Sofía' } });
+    expect(r).toMatchObject({ ok: true, token: 'tok-1', ingresoId: '01JABCDEFGHJKMNPQRSTVWXYZ0', estudiante: { id: 'est-1', nombre: 'Sofía' }, lugar: 'casa' });
     const [url, init] = fetchFalso.mock.calls[0];
     expect(url).toBe('/api/v1/alumno/login');
     expect(JSON.parse(init.body)).toEqual({ codigo: '123450' });
     expect(init.headers.Authorization).toBeUndefined();
+  });
+
+  it('el servidor dice si entró desde la red del liceo: queda como sesión de aula', async () => {
+    fetchFalso.mockReturnValue(respuesta(200, { ...ingreso, lugar: 'liceo' }));
+    expect(await loginConCodigo('123450')).toMatchObject({ ok: true, lugar: 'aula' });
   });
 
   it('422: el código no existe', async () => {
@@ -175,7 +180,8 @@ describe('dibujos del niño', () => {
   it('dibujos: GET con la lista; borrarDibujo: DELETE 204 → true, 404 → true, 500 → false', async () => {
     fetchFalso.mockReturnValue(respuesta(200, [{ id: 'a', creado: 'x', imagen: 'y' }]));
     expect(await dibujos()).toEqual({ ok: true, datos: [{ id: 'a', creado: 'x', imagen: 'y' }] });
-    expect(fetchFalso.mock.calls[0][0]).toBe('/api/v1/alumno/dibujos');
+    // Siempre por páginas: nunca se piden todas las imágenes de una vez
+    expect(fetchFalso.mock.calls[0][0]).toBe('/api/v1/alumno/dibujos?limite=12');
 
     fetchFalso.mockReturnValueOnce(respuesta(204));
     expect(await borrarDibujo('a')).toBe(true);

@@ -17,7 +17,7 @@ import { estadoParaPantalla } from '@/features/docente/components/tareas';
 import { useActividadesDelCurso, useDesdeDeActividad } from '@/features/docente/components/useActividadesDelCurso';
 import { formatearLimite } from '@/features/tareas/estadoTarea';
 import { UnidadesDeLeer } from '@/features/docente/components/UnidadesDeLeer';
-import { Button } from '@/shared/ui';
+import { Button, confirmar } from '@/shared/ui';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useCursoStore, useEtiquetaCurso } from '@/features/docente/useCursoStore';
 import type { Cuento } from '@/types';
@@ -392,7 +392,9 @@ export const ActividadesPanel: React.FC = () => {
                       <p className="text-sm font-semibold text-primary">{hechas} de {t.estudiantes.length} hechas</p>
                       <button
                         type="button"
-                        onClick={() => window.confirm(`¿Quitar la tarea «${titulo}»? Los niños ya no la verán.`) && void quitar(t.id)}
+                        onClick={async () => {
+                          if (await confirmar(`¿Quitar la tarea «${titulo}»? Los niños ya no la verán.`, { aceptar: 'Quitar tarea', peligro: true })) void quitar(t.id);
+                        }}
                         disabled={borrarTarea.isPending}
                         aria-label={`Quitar la tarea ${titulo}`}
                         className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-control text-secondary hover:text-statusDanger hover:bg-statusDanger-bg cursor-pointer disabled:opacity-50"

@@ -43,18 +43,19 @@ class SeguimientoTest extends EsquemaTestCase
         $this->assertRechaza('progresos_pagina_positiva', fn () => $this->fila('progresos', ['estudiante_id' => $estudiante, 'cuento_id' => $this->cuento(), 'pagina_actual' => 0]));
     }
 
-    public function test_en_el_liceo_se_entra_con_sesion_de_aula_y_en_casa_sin_ella(): void
+    public function test_un_ingreso_en_casa_no_lleva_sesion_de_aula_y_en_el_liceo_ya_no_la_exige(): void
     {
         $curso = $this->curso();
         $estudiante = $this->estudiante(['curso_id' => $curso]);
         $sesion = $this->sesionAula($curso, '2026-11-02 10:00-03', '2026-11-02 11:30-03');
 
-        $this->assertRechaza('ingresos_sesion_segun_lugar', fn () => $this->fila('ingresos', ['estudiante_id' => $estudiante, 'lugar' => 'liceo']));
-        $this->assertRechaza('ingresos_sesion_segun_lugar', fn () => $this->fila('ingresos', ['estudiante_id' => $estudiante, 'lugar' => 'casa', 'sesion_aula_id' => $sesion]));
+        $this->assertRechaza('ingresos_casa_sin_sesion', fn () => $this->fila('ingresos', ['estudiante_id' => $estudiante, 'lugar' => 'casa', 'sesion_aula_id' => $sesion]));
 
+        // Sin sesión de aula, «liceo» lo decide la red (LICEO_IPS); los ingresos antiguos con sesión siguen valiendo.
+        $this->fila('ingresos', ['estudiante_id' => $estudiante, 'lugar' => 'liceo']);
         $this->fila('ingresos', ['estudiante_id' => $estudiante, 'lugar' => 'liceo', 'sesion_aula_id' => $sesion]);
         $this->ingresoEnCasa($estudiante);
-        $this->assertSame(2, DB::table('ingresos')->count());
+        $this->assertSame(3, DB::table('ingresos')->count());
     }
 
     public function test_en_el_liceo_se_entra_solo_con_una_sesion_del_propio_curso(): void

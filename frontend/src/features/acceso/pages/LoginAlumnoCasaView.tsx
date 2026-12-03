@@ -150,7 +150,7 @@ export const LoginAlumnoCasaView: React.FC = () => {
 
   const empezar = async () => {
     if (!ingreso) return;
-    await entrarComoAlumno(ingreso, 'casa');
+    await entrarComoAlumno(ingreso, ingreso.lugar);
     navigate(ROUTES.menu);
   };
 
