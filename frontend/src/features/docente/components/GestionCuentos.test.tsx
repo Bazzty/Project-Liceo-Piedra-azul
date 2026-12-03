@@ -8,7 +8,7 @@ import type { Cuento } from '@/types';
 
 // El panel pregunta con su propio diálogo (confirmar), no con window.confirm: aquí se decide la respuesta.
 const confirmar = vi.hoisted(() => vi.fn<(mensaje: string, opciones?: object) => Promise<boolean>>(async () => true));
-vi.mock('@/shared/ui/confirmar', () => ({ confirmar }));
+vi.mock('@/shared/ui/confirmar', () => ({ confirmar, cancelarConfirmaciones: vi.fn() }));
 
 const { subirCuentoLocal } = vi.hoisted(() => ({ subirCuentoLocal: vi.fn() }));
 vi.mock('@/api/cuentosServidor', async (original) => ({

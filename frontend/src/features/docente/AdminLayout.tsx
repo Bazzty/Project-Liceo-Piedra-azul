@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { cancelarConfirmaciones } from '@/shared/ui/confirmar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BookOpen, CreditCard, KeyRound, Gauge, GraduationCap, LayoutGrid, ListChecks, Menu, MessageSquare, Users, X, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/app/routes';
@@ -54,6 +55,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, activeSectio
   useEffect(() => {
     terminarSupervision();
   }, [terminarSupervision]);
+
+  // Un diálogo de confirmación abierto no sobrevive a un cambio de página ni a la salida del panel (p. ej. sesión vencida)
+  const { pathname } = useLocation();
+  useEffect(() => cancelarConfirmaciones, [pathname]);
 
   // Los cursos y sus estudiantes viven en el servidor: al abrir el panel se traen a este navegador.
   const { cursos, cursoId, cargado, cargadoPara, cargar, refrescar, elegir } = useCursoStore();

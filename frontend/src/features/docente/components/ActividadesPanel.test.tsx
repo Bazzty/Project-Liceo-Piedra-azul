@@ -9,7 +9,7 @@ import { useAuthStore } from '@/shared/store/useAuthStore';
 
 // El panel pregunta con su propio diálogo (confirmar), no con window.confirm: aquí se decide la respuesta.
 const confirmar = vi.hoisted(() => vi.fn<(mensaje: string, opciones?: object) => Promise<boolean>>(async () => true));
-vi.mock('@/shared/ui/confirmar', () => ({ confirmar }));
+vi.mock('@/shared/ui/confirmar', () => ({ confirmar, cancelarConfirmaciones: vi.fn() }));
 
 const servidor = vi.hoisted(() => ({
   tareas: { data: [] as unknown[], isPending: false, error: null as Error | null, refetch: vi.fn() },

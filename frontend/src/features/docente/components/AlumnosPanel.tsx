@@ -69,7 +69,7 @@ const FichaAlumno: React.FC<{ alumnoId: string; onVolver: () => void }> = ({ alu
   };
 
   const regenerarCodigo = async () => {
-    if (!(await confirmar(`Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`))) return;
+    if (!(await confirmar(`Se creará un código nuevo para ${alumno.nombre}. El anterior dejará de funcionar. ¿Continuar?`, { aceptar: 'Crear código nuevo', peligro: true }))) return;
     setGenerando(true);
     setErrorCodigo(null);
     try {

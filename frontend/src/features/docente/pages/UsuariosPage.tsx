@@ -151,7 +151,7 @@ export const UsuariosPage: React.FC = () => {
   };
 
   const restablecer = async (u: UsuarioAdministrado) => {
-    if (!(await confirmar(`Se creará una clave temporal nueva para ${u.nombre}. La anterior dejará de funcionar. ¿Continuar?`))) return;
+    if (!(await confirmar(`Se creará una clave temporal nueva para ${u.nombre}. La anterior dejará de funcionar. ¿Continuar?`, { aceptar: 'Restablecer clave', peligro: true }))) return;
     setError('');
     try {
       const r = await restablecerClave(u.id);
@@ -166,7 +166,8 @@ export const UsuariosPage: React.FC = () => {
     const pregunta = u.activo
       ? `${u.nombre} no podrá ingresar mientras la cuenta esté desactivada. ¿Desactivar?`
       : `${u.nombre} podrá volver a ingresar. ¿Activar la cuenta?`;
-    if (!(await confirmar(pregunta))) return;
+    const opciones = u.activo ? { aceptar: 'Desactivar', peligro: true } : { aceptar: 'Activar' };
+    if (!(await confirmar(pregunta, opciones))) return;
     setError('');
     setAvisoCursos('');
     try {
