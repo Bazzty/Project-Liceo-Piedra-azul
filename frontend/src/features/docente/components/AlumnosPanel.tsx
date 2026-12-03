@@ -8,7 +8,7 @@ import { useAuthStore } from '@/shared/store/useAuthStore';
 import { AgregarEstudiante } from '@/features/docente/components/AgregarEstudiante';
 import { EstudiantesDeBaja } from '@/features/docente/components/EstudiantesDeBaja';
 import { NuevoCurso } from '@/features/docente/components/NuevoCurso';
-import { useCursoStore } from '@/features/docente/useCursoStore';
+import { etiquetaDeCurso, useCursoStore } from '@/features/docente/useCursoStore';
 import { ApoyosAlumno } from '@/features/docente/components/ApoyosAlumno';
 import { CalmaAlumno } from '@/features/docente/components/CalmaAlumno';
 import { ConductaAlumno } from '@/features/docente/components/ConductaAlumno';
@@ -386,8 +386,13 @@ export const AlumnosPanel: React.FC = () => {
   const { libro, error: errorLibro, reintentar: reintentarLibro } = useLibroCurso();
   const puedeAgregar = useAuthStore((st) => st.user?.role === 'admin' || st.user?.role === 'docente');
   const esAdmin = useAuthStore((st) => st.user?.role === 'admin');
-  const { cursos, cursoId, cargado } = useCursoStore();
+  const { cursos, cursoId, cargado, elegir } = useCursoStore();
   const [nuevoCurso, setNuevoCurso] = useState(false);
+  // Al crear un curso el panel pasa a mirarlo: se avisa y se ofrece volver al que se estaba viendo.
+  const [anteriorId, setAnteriorId] = useState<string | null>(null);
+  const [creadoId, setCreadoId] = useState<string | null>(null);
+  const anterior = cursos.find((c) => c.id === anteriorId);
+  const creado = creadoId && creadoId === cursoId ? cursos.find((c) => c.id === creadoId) : undefined;
   const [params, setParams] = useSearchParams();
   const seleccionado = params.get('alumno');
 
@@ -407,13 +412,48 @@ export const AlumnosPanel: React.FC = () => {
         <div className="flex flex-wrap items-start gap-3">
           <AgregarEstudiante key={cursoId} cursoId={cursoId} />
           {!nuevoCurso && (
-            <Button type="button" variant="ghost" onClick={() => setNuevoCurso(true)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setAnteriorId(cursoId);
+                setCreadoId(null);
+                setNuevoCurso(true);
+              }}
+            >
               Nuevo curso
             </Button>
           )}
         </div>
       )}
-      {nuevoCurso && <NuevoCurso onListo={() => setNuevoCurso(false)} />}
+      {nuevoCurso && (
+        <NuevoCurso
+          onListo={(curso) => {
+            setNuevoCurso(false);
+            setCreadoId(curso.id);
+          }}
+        />
+      )}
+      {creado && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-tinte-azul px-5 py-4 text-sm font-medium text-primary">
+          <p>
+            Creaste el curso «{etiquetaDeCurso(creado)}» y ahora lo estás viendo.
+            {anterior && ` «${etiquetaDeCurso(anterior)}» y sus estudiantes siguen guardados.`} Para cambiar de curso, usa «Curso» en el menú.
+          </p>
+          {anterior && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                elegir(anterior.id);
+                setCreadoId(null);
+              }}
+            >
+              Volver a {etiquetaDeCurso(anterior)}
+            </Button>
+          )}
+        </div>
+      )}
       {errorLibro ? (
         <ErrorDeCarga mensaje={errorLibro} onReintentar={reintentarLibro} />
       ) : !libro ? (

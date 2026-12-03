@@ -1,13 +1,14 @@
 import React, { useId, useState } from 'react';
 import { Hoja } from '@/features/docente/components/Hoja';
 import { useCursoStore } from '@/features/docente/useCursoStore';
+import type { CursoDelServidor } from '@/api/servidor';
 import { NOMBRE_CURSO } from '@/shared/config/curso';
 import { Button } from '@/shared/ui';
 
 const CAMPO = 'min-h-12 w-full rounded-control border border-borderStrong bg-surface px-4 text-base text-primary focus-visible:border-brand';
 
 /** Crea un curso (nombre y año) para separar a los estudiantes de cada curso y de cada año. */
-export const NuevoCurso: React.FC<{ primero?: boolean; onListo?: () => void }> = ({ primero = false, onListo }) => {
+export const NuevoCurso: React.FC<{ primero?: boolean; onListo?: (curso: CursoDelServidor) => void }> = ({ primero = false, onListo }) => {
   const crear = useCursoStore((s) => s.crear);
   const [nombre, setNombre] = useState(primero ? NOMBRE_CURSO : '');
   const [anio, setAnio] = useState(String(new Date().getFullYear()));
@@ -21,8 +22,8 @@ export const NuevoCurso: React.FC<{ primero?: boolean; onListo?: () => void }> =
     setTrabajando(true);
     setError(null);
     try {
-      await crear({ nombre: nombre.trim(), anio: Number(anio) });
-      onListo?.();
+      const curso = await crear({ nombre: nombre.trim(), anio: Number(anio) });
+      onListo?.(curso);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear el curso.');
     } finally {

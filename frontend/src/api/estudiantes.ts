@@ -8,6 +8,10 @@ import {
   type AjustesParaServidor,
   type EstudianteDelServidor,
 } from './servidor';
+import { clienteDeConsultas } from './docenteServidor';
+
+/** El libro del curso sale del resumen del servidor: tras sumar o quitar a un niño se vuelve a pedir. */
+const refrescarResumenes = () => clienteDeConsultas.invalidateQueries({ queryKey: ['docente', 'resumen'] });
 
 /**
  * Los estudiantes viven en el servidor (así los ven todos los equipos). El resto de la app los lee de IndexedDB,
@@ -86,6 +90,7 @@ export async function agregarEstudiante(datos: { nombre: string; inicialApellido
     ...(datos.inicialApellido ? { inicial_apellido: datos.inicialApellido } : {}),
   });
   await copiarAlNavegador([creado], false);
+  void refrescarResumenes();
   return nuevoAlumnoLocal(creado);
 }
 
@@ -119,12 +124,14 @@ export async function guardarAjustesEstudiante(id: string, cambios: Partial<Alum
 export async function darDeBajaEstudiante(id: string): Promise<void> {
   await cambiarEstadoEstudiante(id, false);
   await db.alumnos.delete(id);
+  void refrescarResumenes();
 }
 
 /** Vuelve a dejar activo a un estudiante dado de baja; si es del curso que se mira, aparece de inmediato. */
 export async function reactivarEstudiante(id: string, cursoActual: string | null): Promise<void> {
   const estudiante = await cambiarEstadoEstudiante(id, true);
   if (!cursoActual || estudiante.curso_id === cursoActual) await copiarAlNavegador([estudiante], false);
+  void refrescarResumenes();
 }
 
 let ultimaSincronizacion = 0;
