@@ -1,4 +1,4 @@
-import { borrarDibujo, dibujos, guardarDibujo, leerSesionAlumno, type DibujoDelServidor } from '@/api/alumno';
+import { borrarDibujo, DIBUJOS_POR_PAGINA, dibujos, guardarDibujo, leerSesionAlumno, type DibujoDelServidor } from '@/api/alumno';
 import { db } from '@/db/db';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { ulid } from '@/sync/ulid';
@@ -78,21 +78,28 @@ export function enviarDibujosPendientes(): Promise<number> {
   return enCurso;
 }
 
-/** Los dibujos del niño, el más nuevo primero: los pendientes de este equipo y los del servidor. `delServidor` = false si no se pudo leer. */
-export async function cargarDibujos(alumnoId: string): Promise<{ dibujos: DibujoDeGaleria[]; delServidor: boolean }> {
-  await enviarDibujosPendientes();
-  const pendientes = (await db.dibujosPendientes.where('alumnoId').equals(alumnoId).toArray()).map<DibujoDeGaleria>((d) => ({
-    id: d.id,
-    creado: d.creado,
-    imagen: d.imagen,
-    pendiente: true,
-  }));
-  const r = await dibujos();
+/**
+ * Una página de los dibujos del niño, el más nuevo primero. La primera (sin `antes`) suma los pendientes de este equipo;
+ * las siguientes traen solo del servidor, desde el dibujo `antes`. `delServidor` = false si no se pudo leer;
+ * `hayMas` = el servidor mandó una página llena y puede haber más.
+ */
+export async function cargarDibujos(
+  alumnoId: string,
+  antes?: string,
+): Promise<{ dibujos: DibujoDeGaleria[]; delServidor: boolean; hayMas: boolean }> {
+  const pendientes: DibujoDeGaleria[] = [];
+  if (!antes) {
+    await enviarDibujosPendientes();
+    for (const d of await db.dibujosPendientes.where('alumnoId').equals(alumnoId).toArray()) {
+      pendientes.push({ id: d.id, creado: d.creado, imagen: d.imagen, pendiente: true });
+    }
+  }
+  const r = await dibujos(antes);
   const delServidor = r.ok;
   const ids = new Set(pendientes.map((d) => d.id));
   const todos = [...pendientes, ...(r.ok ? r.datos.filter((d) => !ids.has(d.id)) : [])];
   todos.sort((a, b) => (a.creado < b.creado ? 1 : a.creado > b.creado ? -1 : 0));
-  return { dibujos: todos, delServidor };
+  return { dibujos: todos, delServidor, hayMas: r.ok && r.datos.length >= DIBUJOS_POR_PAGINA };
 }
 
 /** Borra un dibujo (de la base local si aún esperaba conexión; si no, del servidor). `true` si ya no está. */

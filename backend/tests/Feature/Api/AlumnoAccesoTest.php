@@ -167,6 +167,35 @@ it('el tope diario de fallos por IP sigue frenando a quien adivina despacio', fu
     $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(429)->assertHeader('Retry-After');
 });
 
+it('desde la IP conocida del liceo, un día de errores de tipeo no deja a todos afuera', function () {
+    [$docente, , $alumno] = aulaConDocente();
+    $codigo = emitirCodigo($this, $docente, $alumno);
+    app('auth')->forgetGuards();
+    $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk(); // la IP queda conocida
+
+    foreach (range(1, 150) as $i) {
+        $this->travel(61)->seconds();
+        $this->postJson('/api/v1/alumno/login', ['codigo' => '000000'])->assertStatus(422);
+    }
+    $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk();
+});
+
+it('desde una IP del liceo (LICEO_IPS) el ingreso queda como «liceo»; desde otra, «casa»', function () {
+    [$docente, , $alumno] = aulaConDocente();
+    $codigo = emitirCodigo($this, $docente, $alumno);
+    app('auth')->forgetGuards();
+
+    config(['app.liceo_ips' => '10.0.0.0/8, 127.0.0.1']);
+    $login = $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk()->assertJsonPath('lugar', 'liceo');
+    expect(Ingreso::find($login->json('ingreso_id'))->lugar)->toBe('liceo');
+
+    config(['app.liceo_ips' => '10.0.0.0/8']);
+    $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk()->assertJsonPath('lugar', 'casa');
+
+    config(['app.liceo_ips' => '']);
+    $this->postJson('/api/v1/alumno/login', ['codigo' => $codigo])->assertOk()->assertJsonPath('lugar', 'casa');
+});
+
 it('salir deja fin_at y el token deja de servir', function () {
     [$docente, , $alumno] = aulaConDocente();
     $codigo = emitirCodigo($this, $docente, $alumno);

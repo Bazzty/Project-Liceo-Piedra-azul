@@ -132,6 +132,28 @@ it('la lista va del más nuevo al más antiguo', function () {
     expect(actComoAlumno($this, $token)->getJson('/api/v1/alumno/dibujos')->json('*.id'))->toBe([$b['id'], $a['id']]);
 });
 
+it('la lista va por páginas: 12 por defecto, `antes` sigue desde el último y `limite` tiene tope', function () {
+    [$docente, , $alumno, $token] = actEscenario();
+    $ids = [];
+    for ($i = 0; $i < 15; $i++) {
+        // Dos con la misma hora: el id desempata y ninguno se repite ni se salta
+        $ids[] = $id = sprintf('01J00000000000000000000B%02d', $i);
+        DB::table('dibujos')->insert(['id' => $id, 'estudiante_id' => $alumno->id, 'imagen' => PNG, 'created_at' => now()->subMinutes(min($i, 13))]);
+    }
+    $esperado = array_merge(array_slice($ids, 0, 13), [$ids[14], $ids[13]]);
+
+    $primera = actComoAlumno($this, $token)->getJson('/api/v1/alumno/dibujos')->assertOk()->assertJsonCount(12)->json('*.id');
+    $segunda = actComoAlumno($this, $token)->getJson('/api/v1/alumno/dibujos?antes='.end($primera))->assertOk()->assertJsonCount(3)->json('*.id');
+    expect([...$primera, ...$segunda])->toBe($esperado);
+
+    actComoAlumno($this, $token)->getJson('/api/v1/alumno/dibujos?limite=31')->assertUnprocessable();
+    actComoAlumno($this, $token)->getJson('/api/v1/alumno/dibujos?limite=5')->assertJsonCount(5);
+    // Un ancla que ya no está (o es de otro niño) no rompe nada: lista vacía
+    actComoAlumno($this, $token)->getJson('/api/v1/alumno/dibujos?antes='.actUlid())->assertOk()->assertJsonCount(0);
+
+    actComoDocente($this, $docente)->getJson("/api/v1/estudiantes/{$alumno->id}/dibujos")->assertOk()->assertJsonCount(12);
+});
+
 it('con 60 dibujos, el siguiente borra el más antiguo', function () {
     [, , $alumno, $token] = actEscenario();
     $ids = [];
