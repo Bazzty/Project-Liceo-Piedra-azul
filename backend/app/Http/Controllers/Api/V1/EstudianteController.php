@@ -258,6 +258,7 @@ class EstudianteController extends Controller
             'calma' => $e->calma,
             'nota_docente' => $e->nota_docente,
             'apoyos' => (object) $apoyos,
+            'pausas' => $e->pausas(),
             'activo' => $e->activo,
             'creado' => $e->created_at?->toIso8601String(),
         ];

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RequireAdmin, RequireAlumno, RequirePersonal, RequireSesionAula } from '@/app/guards';
+import { RequireAdmin, RequireAlumno, RequirePersonal } from '@/app/guards';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore, type User } from '@/shared/store/useAuthStore';
 
@@ -18,14 +18,10 @@ const renderEn = (ruta: string) =>
             <Route path={ROUTES.profesorUsuarios} element={<p>Cuentas</p>} />
           </Route>
         </Route>
-        <Route element={<RequireSesionAula />}>
-          <Route path={ROUTES.aulaAlumnos} element={<p>Mosaico</p>} />
-        </Route>
         <Route element={<RequireAlumno />}>
           <Route path={ROUTES.menu} element={<p>Menú</p>} />
         </Route>
         <Route path={ROUTES.profesorLogin} element={<p>Login</p>} />
-        <Route path={ROUTES.aulaEspera} element={<p>Espera</p>} />
         <Route path={ROUTES.inicio} element={<p>Inicio</p>} />
       </Routes>
     </MemoryRouter>,
@@ -35,7 +31,7 @@ const iniciar = (u: User) => useAuthStore.setState({ user: u, role: u.role });
 
 describe('guardas de ruta', () => {
   beforeEach(() => {
-    useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, isClassroomSessionActive: false, retomandoSesion: false, retomandoAlumno: false, lugarAlSalir: null });
+    useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, retomandoSesion: false, retomandoAlumno: false });
   });
 
   it.each(['admin', 'docente'] as const)('RequirePersonal deja pasar a %s', (rol) => {
@@ -86,18 +82,6 @@ describe('guardas de ruta', () => {
     expect(screen.getByText('Panel')).toBeInTheDocument();
   });
 
-  it('RequireSesionAula rechaza el acceso desde casa sin sesión de aula', () => {
-    useAuthStore.setState({ sessionType: 'casa' });
-    renderEn(ROUTES.aulaAlumnos);
-    expect(screen.getByText('Espera')).toBeInTheDocument();
-  });
-
-  it('RequireSesionAula acepta con la sesión de aula activa', () => {
-    useAuthStore.setState({ isClassroomSessionActive: true });
-    renderEn(ROUTES.aulaAlumnos);
-    expect(screen.getByText('Mosaico')).toBeInTheDocument();
-  });
-
   it('RequireAlumno exige un alumno elegido', () => {
     renderEn(ROUTES.menu);
     expect(screen.getByText('Inicio')).toBeInTheDocument();
@@ -114,17 +98,5 @@ describe('guardas de ruta', () => {
     renderEn(ROUTES.menu);
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.queryByText('Inicio')).not.toBeInTheDocument();
-  });
-
-  it('si la sesión del niño se cierra en el aula con la clase abierta, vuelve al mosaico', () => {
-    useAuthStore.setState({ lugarAlSalir: 'aula', isClassroomSessionActive: true });
-    renderEn(ROUTES.menu);
-    expect(screen.getByText('Mosaico')).toBeInTheDocument();
-  });
-
-  it('si la sesión del niño se cierra en casa (o la clase ya terminó), vuelve al inicio', () => {
-    useAuthStore.setState({ lugarAlSalir: 'casa', isClassroomSessionActive: true });
-    renderEn(ROUTES.menu);
-    expect(screen.getByText('Inicio')).toBeInTheDocument();
   });
 });

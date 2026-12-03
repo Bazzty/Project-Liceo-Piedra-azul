@@ -4,7 +4,6 @@ import { useAlumno } from '@/api';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/app/routes';
 import { useAuthStore } from '@/shared/store/useAuthStore';
-import { AvisoSesionVencida } from '@/shared/components/AvisoSesionVencida';
 import { BotonHablar } from '@/shared/components/BotonHablar';
 import { AjustesEstudiante } from '@/shared/components/AjustesEstudiante';
 import { BarridoUnBoton } from '@/shared/components/BarridoUnBoton';
@@ -118,7 +117,6 @@ export const LayoutEstudiante: React.FC<LayoutEstudianteProps> = ({ children, on
       <AjustesEstudiante isOpen={ajustesAbierto} onClose={() => setAjustesAbierto(false)} />
       <CalmaOverlay abierto={calmaAbierta} onCerrar={cerrarCalma} />
       {barrido && <BarridoUnBoton raiz={raiz} />}
-      <AvisoSesionVencida />
     </div>
   );
 };

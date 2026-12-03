@@ -1,10 +1,6 @@
 import React, { useEffect } from 'react';
 import { Header } from '@/app/layouts/Header';
 import { useThemeStore } from '@/shared/store/useThemeStore';
-import { useSessionTimeout } from '@/features/acceso/useSessionTimeout';
-import { SessionTimeoutModal } from '@/features/acceso/SessionTimeoutModal';
-import { useNavigate } from 'react-router-dom';
-import { ROUTES } from '@/app/routes';
 
 export interface MainLayoutProps {
 	children: React.ReactNode;
@@ -16,10 +12,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 	allowScroll = false,
 }) => {
 	const { currentTheme, showCharacterBackground } = useThemeStore();
-	const navigate = useNavigate();
-
-	// Activa el temporizador de sesión de laboratorio de 1.5 horas
-	useSessionTimeout();
 
 	// Aplica el tema cromático seleccionado en el atributo data-theme global
 	useEffect(() => {
@@ -47,12 +39,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 					</div>
 				</div>
 			)}
-
-			{/* Modal de Expiración de Sesión de Aula */}
-			<SessionTimeoutModal
-				onContinuar={() => navigate(ROUTES.aulaAlumnos)}
-				onClose={() => navigate(ROUTES.aulaAlumnos)}
-			/>
 		</div>
 	);
 };

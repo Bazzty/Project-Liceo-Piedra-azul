@@ -5,16 +5,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LecturaView } from '@/features/aprender/pages/LecturaView';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 
-const { registrarProgreso, crearRegistro, cuentoDePrueba } = vi.hoisted(() => ({
+const { registrarProgreso, crearRegistro, cuentoDePrueba, alumnoDePrueba } = vi.hoisted(() => ({
   registrarProgreso: vi.fn(),
   crearRegistro: vi.fn(),
   cuentoDePrueba: { paginas: [] as unknown[] },
+  alumnoDePrueba: { valor: {} as Record<string, unknown> },
 }));
 
 // Sin base local: un cuento de dos páginas.
 vi.mock('@/api', async (original) => ({
   ...(await original<typeof import('@/api')>()),
-  useAlumno: () => ({ id: 'ana', nombre: 'Ana' }),
+  useAlumno: () => alumnoDePrueba.valor,
   useCuento: () => ({ id: 'cuento-1', titulo: 'El sol', paginas: cuentoDePrueba.paginas }),
   usePictogramaPorPalabra: () => undefined,
   registrarProgreso,
@@ -36,6 +37,7 @@ describe('LecturaView', () => {
   beforeEach(() => {
     registrarProgreso.mockClear();
     crearRegistro.mockClear();
+    alumnoDePrueba.valor = { id: 'ana', nombre: 'Ana' };
     cuentoDePrueba.paginas = [{ palabras: [{ texto: 'sol', clave: 'sol' }] }, { palabras: [{ texto: 'luna', clave: 'luna' }] }];
     useAuthStore.setState({ activeStudentId: 'ana', role: 'estudiante', sessionType: 'casa', supervision: false });
   });
@@ -76,6 +78,30 @@ describe('LecturaView', () => {
 
     expect(await screen.findByText('¡Muy bien!')).toBeInTheDocument();
     expect(registrarProgreso).toHaveBeenCalledWith(expect.objectContaining({ alumnoId: 'ana', cuentoId: 'cuento-1', completado: true }));
+    reloj.mockRestore();
+  });
+
+  it('con los juegos en pausa, al terminar el cuento no se ofrece «Jugar»', async () => {
+    const reloj = conCalma();
+    alumnoDePrueba.valor = { id: 'ana', nombre: 'Ana', pausas: { tienda: null, juegos: new Date(Date.now() + 3_600_000).toISOString() } };
+    renderLectura();
+    await userEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar' }));
+
+    expect(await screen.findByText('¡Muy bien!')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Jugar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Otro cuento/ })).toBeInTheDocument();
+    reloj.mockRestore();
+  });
+
+  it('con la pausa de juegos ya vencida, al terminar el cuento se puede jugar', async () => {
+    const reloj = conCalma();
+    alumnoDePrueba.valor = { id: 'ana', nombre: 'Ana', pausas: { tienda: null, juegos: new Date(Date.now() - 1000).toISOString() } };
+    renderLectura();
+    await userEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar' }));
+
+    expect(await screen.findByRole('button', { name: /Jugar/ })).toBeInTheDocument();
     reloj.mockRestore();
   });
 

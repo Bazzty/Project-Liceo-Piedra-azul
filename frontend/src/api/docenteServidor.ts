@@ -4,7 +4,7 @@
  * hooks de React Query, con claves por curso y por estudiante, que se invalidan al cambiar algo.
  */
 import { keepPreviousData, QueryClient, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { ErrorDeServidor, pedirConSesion } from '@/api/servidor';
+import { ErrorDeServidor, listarEstudiantes, pedirConSesion } from '@/api/servidor';
 import type { Pictograma } from '@/types';
 
 const BASE = '/api/v1';
@@ -446,12 +446,112 @@ export async function listarNivelesDelServidor(): Promise<NivelDelServidor[]> {
   return lista;
 }
 
+// --- Pausas, conducta y reconocimientos de un niño ---
+
+export interface PausasDelServidor {
+  /** ISO hasta cuándo no ve la tienda; null = sin pausa. */
+  tienda: string | null;
+  juegos: string | null;
+}
+
+export type SeccionPausable = keyof PausasDelServidor;
+
+/** Pausa la sección por `minutos` (5 a 1440) o la quita con null. Solo viajan las secciones indicadas. */
+export const guardarPausas = (estudianteId: string, cambios: Partial<Record<SeccionPausable, number | null>>): Promise<PausasDelServidor> =>
+  pedirConSesion<PausasDelServidor>(
+    `/estudiantes/${ruta(estudianteId)}/pausas`,
+    cambios,
+    accion('pausar secciones', 'No se pudo guardar la pausa.'),
+    (p) => typeof p === 'object' && p !== null && 'tienda' in p && 'juegos' in p,
+    undefined,
+    'PUT',
+  );
+
+/** Pausas vigentes de un niño: vienen en el listado de estudiantes. */
+export const obtenerPausas = async (estudianteId: string): Promise<PausasDelServidor> => {
+  const estudiante = (await listarEstudiantes()).find((e) => e.id === estudianteId);
+  if (!estudiante) throw new ErrorDeServidor('No se encontró al estudiante en el servidor.', 404);
+  return { tienda: estudiante.pausas?.tienda ?? null, juegos: estudiante.pausas?.juegos ?? null };
+};
+
+export interface RegistroDeConducta {
+  id: string;
+  /** ISO de cuándo ocurrió. */
+  ocurrido_at: string;
+  que_paso: string;
+  que_ayudo: string | null;
+  autor: string | null;
+  /** True si la cuenta que consulta lo escribió: solo así puede borrarlo. */
+  propio: boolean;
+}
+
+export interface DatosDeConducta {
+  ocurrido_at: string;
+  que_paso: string;
+  que_ayudo?: string | null;
+}
+
+export const listarConducta = (estudianteId: string): Promise<RegistroDeConducta[]> =>
+  pedirConSesion<RegistroDeConducta[]>(
+    `/estudiantes/${ruta(estudianteId)}/conducta`,
+    undefined,
+    accion('ver el registro de conducta', 'No se pudo cargar el registro.'),
+    Array.isArray,
+    undefined,
+    'GET',
+  );
+
+export const crearConducta = (estudianteId: string, datos: DatosDeConducta): Promise<RegistroDeConducta> =>
+  pedirConSesion<RegistroDeConducta>(
+    `/estudiantes/${ruta(estudianteId)}/conducta`,
+    datos,
+    accion('guardar el registro de conducta', 'No se pudo guardar el registro.'),
+    (r) => Boolean(r.id),
+  );
+
+export const borrarConducta = (id: string): Promise<void> =>
+  pedirConSesion<void>(`/conducta/${ruta(id)}`, undefined, accion('borrar el registro', 'No se pudo borrar el registro.', 'quien lo escribió'), () => true, undefined, 'DELETE');
+
+export interface Reconocimiento {
+  id: string;
+  monedas: number;
+  motivo: string | null;
+  /** ISO de cuándo se dio. */
+  creado: string;
+  autor: string | null;
+  propio: boolean;
+}
+
+export const listarReconocimientos = (estudianteId: string): Promise<Reconocimiento[]> =>
+  pedirConSesion<Reconocimiento[]>(
+    `/estudiantes/${ruta(estudianteId)}/reconocimientos`,
+    undefined,
+    accion('ver los reconocimientos', 'No se pudieron cargar los reconocimientos.'),
+    Array.isArray,
+    undefined,
+    'GET',
+  );
+
+export const crearReconocimiento = (estudianteId: string, datos: { monedas: number; motivo?: string | null }): Promise<Reconocimiento> =>
+  pedirConSesion<Reconocimiento>(
+    `/estudiantes/${ruta(estudianteId)}/reconocimientos`,
+    datos,
+    accion('dar un reconocimiento', 'No se pudo dar el reconocimiento.'),
+    (r) => Boolean(r.id),
+  );
+
+export const deshacerReconocimiento = (id: string): Promise<void> =>
+  pedirConSesion<void>(`/reconocimientos/${ruta(id)}`, undefined, accion('deshacer el reconocimiento', 'No se pudo deshacer el reconocimiento.', 'quien lo dio'), () => true, undefined, 'DELETE');
+
 // --- Hooks de React Query ---
 
 export const claves = {
   tareas: (cursoId: string) => ['docente', 'tareas', cursoId] as const,
   actividad: (estudianteId: string, desde?: string) => ['docente', 'actividad', estudianteId, desde ?? null] as const,
   dibujos: (estudianteId: string) => ['docente', 'dibujos', estudianteId] as const,
+  pausas: (estudianteId: string) => ['docente', 'pausas', estudianteId] as const,
+  conducta: (estudianteId: string) => ['docente', 'conducta', estudianteId] as const,
+  reconocimientos: (estudianteId: string) => ['docente', 'reconocimientos', estudianteId] as const,
   resumen: (cursoId: string, dias: number) => ['docente', 'resumen', cursoId, dias] as const,
   resumenes: (cursoId: string) => ['docente', 'resumen', cursoId] as const,
   tableroDelNino: (estudianteId: string) => ['docente', 'tablero', 'nino', estudianteId] as const,
@@ -575,3 +675,12 @@ export const useCrearPictograma = () => {
 };
 
 export const useNivelesDelServidor = () => useQuery({ queryKey: claves.niveles(), queryFn: listarNivelesDelServidor, staleTime: 5 * 60_000 });
+
+export const usePausasDeEstudiante = (estudianteId: string | null) =>
+  useQuery({ queryKey: claves.pausas(estudianteId ?? ''), queryFn: () => obtenerPausas(estudianteId as string), enabled: Boolean(estudianteId) });
+
+export const useConductaDeEstudiante = (estudianteId: string | null) =>
+  useQuery({ queryKey: claves.conducta(estudianteId ?? ''), queryFn: () => listarConducta(estudianteId as string), enabled: Boolean(estudianteId) });
+
+export const useReconocimientosDeEstudiante = (estudianteId: string | null) =>
+  useQuery({ queryKey: claves.reconocimientos(estudianteId ?? ''), queryFn: () => listarReconocimientos(estudianteId as string), enabled: Boolean(estudianteId) });

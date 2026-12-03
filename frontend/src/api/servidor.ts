@@ -456,6 +456,8 @@ export interface EstudianteDelServidor {
   apoyos: Partial<Record<'vozLenta' | 'sinMovimiento' | 'barrido' | 'pocasOpciones', { activo: boolean; motivo: string | null; desde: string | null }>>;
   /** Zona de calma de este niño: null o ausente = todas las actividades. */
   calma?: ConfigDeCalma | null;
+  /** Pausas de la docente: hasta cuándo (ISO) el niño no ve la tienda o los juegos; null = sin pausa. */
+  pausas?: { tienda: string | null; juegos: string | null } | null;
   activo: boolean;
   /** Fecha de alta (ISO). */
   creado: string | null;

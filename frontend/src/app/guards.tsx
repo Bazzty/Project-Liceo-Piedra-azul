@@ -27,22 +27,13 @@ export const RequireAdmin: React.FC = () => {
   return role === 'admin' ? <Outlet /> : <Navigate to={ROUTES.profesorPanel} replace />;
 };
 
-/** El mosaico del aula requiere una sesión de aula activa. */
-export const RequireSesionAula: React.FC = () => {
-  const isClassroomSessionActive = useAuthStore((s) => s.isClassroomSessionActive);
-  return isClassroomSessionActive ? <Outlet /> : <Navigate to={ROUTES.aulaEspera} replace />;
-};
-
 /**
  * Pantallas del alumno: requieren haber elegido un alumno. Tras recargar espera a saber de quién es el token guardado.
- * Si la sesión del niño se cierra (por ejemplo, el servidor ya no reconoce su token), vuelve al mosaico si estaba en el aula
- * y la clase sigue abierta; si no, al inicio.
+ * Si la sesión del niño se cierra (por ejemplo, el servidor ya no reconoce su token), vuelve al inicio.
  */
 export const RequireAlumno: React.FC = () => {
   const activeStudentId = useAuthStore((s) => s.activeStudentId);
   const retomando = useAuthStore((s) => s.retomandoAlumno);
-  const lugarAlSalir = useAuthStore((s) => s.lugarAlSalir);
-  const claseAbierta = useAuthStore((s) => s.isClassroomSessionActive);
   if (activeStudentId) return <Outlet />;
   if (retomando) {
     return (
@@ -51,5 +42,5 @@ export const RequireAlumno: React.FC = () => {
       </p>
     );
   }
-  return <Navigate to={lugarAlSalir === 'aula' && claseAbierta ? ROUTES.aulaAlumnos : ROUTES.inicio} replace />;
+  return <Navigate to={ROUTES.inicio} replace />;
 };

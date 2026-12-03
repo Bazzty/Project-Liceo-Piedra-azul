@@ -47,6 +47,7 @@ export interface Alumno {
   apoyos?: Partial<Record<ApoyoId, Apoyo>>; // Apoyos del PIE: se aplican solos cuando el niño entra
   osito?: OsitoDelAlumno; // Color y ropa del osito, comprados en la tienda con sus monedas
   calma?: CalmaDelAlumno | null; // Actividades de calma permitidas y la sugerida (null o sin valor = todas)
+  pausas?: { tienda: string | null; juegos: string | null } | null; // Opciones en pausa hasta esa hora (la docente las pone; null = sin pausa)
   fechaCreacion: string;
 }
 

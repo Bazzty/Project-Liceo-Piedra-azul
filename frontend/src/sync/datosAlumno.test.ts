@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/shared/store/useAuthStore';
+import { useReconocimientosDelServidor } from '@/sync/reconocimientosDelServidor';
 import { useTareasDelServidor } from '@/sync/tareasDelServidor';
 import type { TableroDelServidor } from '@/api/alumno';
 import { db } from '@/db/db';
@@ -97,5 +98,35 @@ describe('refrescarDatosDelAlumno por niño', () => {
     soltar();
     await primero;
     useAuthStore.setState({ activeStudentId: null, alumnoToken: null });
+  });
+});
+
+describe('refrescarDatosDelAlumno y las monedas extra', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    useAuthStore.setState({ activeStudentId: null, alumnoToken: null });
+  });
+
+  const respuestaDe = (cuerpo: unknown) => Promise.resolve(new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+  it('trae los reconocimientos del niño y, si falla, conserva lo último guardado', async () => {
+    let falla = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/alumno/reconocimientos')) return falla ? new Response('{}', { status: 503 }) : respuestaDe([{ id: 'r1', monedas: 3, creado: '2026-12-02T10:00:00Z' }]);
+        if (url.endsWith('/alumno/tareas') || url.endsWith('/alumno/progresos')) return respuestaDe([]);
+        return new Response('{}', { status: 503 });
+      }),
+    );
+    localStorage.setItem('alumno.sesion', JSON.stringify({ token: 'tok-r', ingresoId: 'i', estudianteId: 'rec-1', lugar: 'casa' }));
+    useAuthStore.setState({ activeStudentId: 'rec-1', alumnoToken: 'tok-r', supervision: false });
+
+    await refrescarDatosDelAlumno(true);
+    expect(useReconocimientosDelServidor.getState().porAlumno['rec-1']).toEqual([{ id: 'r1', monedas: 3, creado: '2026-12-02T10:00:00Z' }]);
+
+    falla = true;
+    await refrescarDatosDelAlumno(true);
+    expect(useReconocimientosDelServidor.getState().porAlumno['rec-1']).toHaveLength(1);
   });
 });

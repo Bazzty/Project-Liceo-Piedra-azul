@@ -55,10 +55,12 @@
     transition-duration: 0.01ms !important;
   }
 
-  /* Impresión (tarjetas de acceso): hoja carta y colores tal como se ven en pantalla */
+  /* Impresión (tarjetas, informes, claves): hoja carta y colores tal como se ven en pantalla.
+     Sin margen de página el navegador no tiene dónde poner su encabezado y pie (dirección y fecha);
+     el borde blanco lo da el padding del body, repetido en cada hoja con box-decoration-break. */
   @page {
     size: letter;
-    margin: 12mm;
+    margin: 0;
   }
   /* Control de un solo botón: lo que está marcado se ve de lejos */
   [data-barrido-activo='1'] {
@@ -76,6 +78,9 @@
     }
     body {
       background: #ffffff;
+      padding: 12mm;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
     }
   }
 

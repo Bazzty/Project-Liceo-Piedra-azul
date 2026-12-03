@@ -16,7 +16,7 @@ beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
   await Promise.all([db.alumnos.clear(), db.pendientes.clear(), db.tableros.clear(), db.progresos.clear()]);
-  useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, alumnoToken: null, ingresoId: null, lugarAlSalir: null, retomandoAlumno: false });
+  useAuthStore.setState({ user: null, role: null, sessionType: null, activeStudentId: null, alumnoToken: null, ingresoId: null, retomandoAlumno: false });
   fetchFalso.mockReset();
   // Todo lo que pide refrescar los datos responde sin datos útiles: aquí se mira la sesión.
   fetchFalso.mockImplementation(() => json(503));
@@ -70,7 +70,7 @@ describe('terminarSesionDelAlumno', () => {
 
     terminarSesionDelAlumno();
 
-    expect(useAuthStore.getState()).toMatchObject({ activeStudentId: null, alumnoToken: null, sessionType: null, lugarAlSalir: 'aula', role: 'docente' });
+    expect(useAuthStore.getState()).toMatchObject({ activeStudentId: null, alumnoToken: null, sessionType: null, role: 'docente' });
     expect(leerSesionAlumno()).toBeNull();
     await vi.waitFor(() => expect(fetchFalso.mock.calls.some(([url]) => url === '/api/v1/alumno/salir')).toBe(true));
     const salir = fetchFalso.mock.calls.find(([url]) => url === '/api/v1/alumno/salir');
@@ -82,7 +82,7 @@ describe('terminarSesionDelAlumno', () => {
 describe('retomarSesionAlumno', () => {
   it('con un token guardado, pregunta quién es y retoma la sesión', async () => {
     guardarSesionAlumno({ token: 'tok', ingresoId: 'ing', estudianteId: 'est-1', lugar: 'casa' });
-    fetchFalso.mockImplementation((url: string) => (url === '/api/v1/alumno/yo' ? json(200, { estudiante, ingreso_id: 'ing', lugar: 'casa', sesion_aula: null }) : json(503)));
+    fetchFalso.mockImplementation((url: string) => (url === '/api/v1/alumno/yo' ? json(200, { estudiante, ingreso_id: 'ing', lugar: 'casa' }) : json(503)));
 
     await retomarSesionAlumno();
 

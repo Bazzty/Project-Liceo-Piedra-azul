@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { borrarDibujo, dibujos, guardarDibujo, entrarDesdeAula, enviarRegistros, leerSesionAlumno, guardarSesionAlumno, loginConCodigo, tareas, alVencerLaSesionDelAlumno } from '@/api/alumno';
+import { borrarDibujo, dibujos, guardarDibujo, enviarRegistros, leerSesionAlumno, guardarSesionAlumno, loginConCodigo, tareas, alVencerLaSesionDelAlumno } from '@/api/alumno';
 
 const respuesta = (estado: number, cuerpo?: unknown) =>
   Promise.resolve(new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } }));
@@ -93,30 +93,6 @@ describe('con el token del niño', () => {
     expect(r).toMatchObject({ ok: false, sinSesion: true });
     expect(leerSesionAlumno()?.token).toBe('tok-nuevo');
   });
-
-  it('entrarDesdeAula usa el token de la docente, nunca el del niño', async () => {
-    sessionStorage.setItem('servidor.token', 'tok-docente');
-    guardarSesionAlumno({ token: 'tok-nino', ingresoId: 'i', estudianteId: 'otro', lugar: 'aula' });
-    fetchFalso.mockReturnValue(respuesta(201, ingreso));
-
-    const r = await entrarDesdeAula('ses-1', 'est-1');
-
-    expect(r).toMatchObject({ ok: true, token: 'tok-1' });
-    const [url, init] = fetchFalso.mock.calls[0];
-    expect(url).toBe('/api/v1/sesiones-aula/ses-1/ingresos');
-    expect(init.headers.Authorization).toBe('Bearer tok-docente');
-    expect(JSON.parse(init.body)).toEqual({ estudiante_id: 'est-1' });
-  });
-
-  it('entrarDesdeAula: 409 y 404 son «sin sesión»; sin token de docente, «docente»', async () => {
-    sessionStorage.setItem('servidor.token', 'tok-docente');
-    fetchFalso.mockReturnValueOnce(respuesta(409, { message: 'La sesión de aula ya terminó.' }));
-    expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'sin-sesion' });
-    fetchFalso.mockReturnValueOnce(respuesta(404, {}));
-    expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'sin-sesion' });
-    sessionStorage.clear();
-    expect(await entrarDesdeAula('ses-1', 'est-1')).toEqual({ ok: false, motivo: 'docente' });
-  });
 });
 
 describe('tiempo máximo de las peticiones', () => {
@@ -187,7 +163,7 @@ describe('dibujos del niño', () => {
   ])('guardarDibujo: %i → definitivo=%s', async (estado, definitivo) => {
     if (estado === 0) fetchFalso.mockRejectedValue(new TypeError('red'));
     else fetchFalso.mockReturnValue(respuesta(estado, { message: 'x' }));
-    expect(await guardarDibujo('ID1', 'x')).toEqual({ ok: false, definitivo });
+    expect(await guardarDibujo('ID1', 'x')).toMatchObject({ ok: false, definitivo });
   });
 
   it('guardarDibujo: sin sesión del niño ni token no hace ninguna petición', async () => {

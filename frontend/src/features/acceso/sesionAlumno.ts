@@ -4,26 +4,18 @@ import {
   type EstudianteAlumno,
   type IngresoDelAlumno,
   type LugarDeIngreso,
-  type SesionAulaServidor,
 } from '@/api/alumno';
 import { db } from '@/db/db';
 import type { Alumno, ApoyoId, VozId } from '@/types';
 import { THEMES_CONFIG } from '@/shared/config/themes';
 import { VOZ_POR_DEFECTO } from '@/shared/config/voces';
-import { useAuthStore, type SesionAulaLocal } from '@/shared/store/useAuthStore';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 import { usePlayerStore } from '@/shared/store/usePlayerStore';
 import { useThemeStore, type ThemeId } from '@/shared/store/useThemeStore';
 import { terminarSesionDelAlumno } from '@/sync/terminarSesionDelAlumno';
 import { refrescarDatosDelAlumno } from '@/sync/datosAlumno';
 
 export { terminarSesionDelAlumno };
-
-/** La sesión de aula del servidor, en la forma que guarda el store de este computador. */
-export const aSesionAulaLocal = (s: SesionAulaServidor): SesionAulaLocal => ({
-  id: s.id,
-  expiraAt: s.expira_at,
-  agenda: [s.agenda_primero, s.agenda_despues],
-});
 
 /**
  * Deja al niño en la base local con lo que mandó el servidor (nombre, inicial, color, personaje, voz y apoyos), para que
@@ -42,6 +34,7 @@ export async function guardarEstudianteLocal(e: EstudianteAlumno): Promise<void>
     vozId: (e.voz ?? undefined) as VozId | undefined,
     apoyos,
     calma: e.calma ?? null,
+    pausas: e.pausas ?? null,
   };
   const existente = await db.alumnos.get(e.id);
   if (existente) await db.alumnos.update(e.id, cambios);
@@ -57,16 +50,13 @@ export async function aplicarPreferencias(e: EstudianteAlumno): Promise<void> {
 }
 
 /**
- * El servidor ya reconoció al niño (con su código o desde el mosaico del aula): queda como alumno activo,
- * se trae lo suyo (progreso, tareas, tablero) y se le pone su color. Con `sesionAula` el computador refleja la clase.
+ * El servidor ya reconoció al niño con su código: queda como alumno activo,
+ * se trae lo suyo (progreso, tareas, tablero) y se le pone su color.
  */
-export async function entrarComoAlumno(ingreso: IngresoDelAlumno, lugar: LugarDeIngreso, sesionAula?: SesionAulaServidor | null): Promise<void> {
+export async function entrarComoAlumno(ingreso: IngresoDelAlumno, lugar: LugarDeIngreso): Promise<void> {
   await guardarEstudianteLocal(ingreso.estudiante);
   await aplicarPreferencias(ingreso.estudiante);
-  useAuthStore.getState().entrarAlumno(
-    { token: ingreso.token, ingresoId: ingreso.ingresoId, estudianteId: ingreso.estudiante.id, lugar },
-    sesionAula ? aSesionAulaLocal(sesionAula) : null,
-  );
+  useAuthStore.getState().entrarAlumno({ token: ingreso.token, ingresoId: ingreso.ingresoId, estudianteId: ingreso.estudiante.id, lugar });
   void refrescarDatosDelAlumno(true);
 }
 
@@ -90,14 +80,11 @@ export async function retomarSesionAlumno(): Promise<void> {
     await aplicarPreferencias(r.datos.estudiante);
   }
   const lugar: LugarDeIngreso = r.ok ? (['aula', 'liceo'].includes(r.datos.lugar) ? 'aula' : 'casa') : guardada.lugar;
-  useAuthStore.getState().entrarAlumno(
-    {
-      token: guardada.token,
-      ingresoId: r.ok ? String(r.datos.ingreso_id) : guardada.ingresoId,
-      estudianteId: guardada.estudianteId,
-      lugar,
-    },
-    r.ok && r.datos.sesion_aula ? aSesionAulaLocal(r.datos.sesion_aula) : null,
-  );
+  useAuthStore.getState().entrarAlumno({
+    token: guardada.token,
+    ingresoId: r.ok ? String(r.datos.ingreso_id) : guardada.ingresoId,
+    estudianteId: guardada.estudianteId,
+    lugar,
+  });
   void refrescarDatosDelAlumno(true);
 }

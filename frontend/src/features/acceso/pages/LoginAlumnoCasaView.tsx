@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Clock, School, Star, Volume2 } from 'lucide-react';
+import { BookOpen, Clock, Star, Volume2 } from 'lucide-react';
 import { loginConCodigo, type IngresoDelAlumno } from '@/api/alumno';
 import { ROUTES } from '@/app/routes';
 import { AccionesDiscretas } from '@/features/acceso/components/AccionesDiscretas';
@@ -277,13 +277,6 @@ export const LoginAlumnoCasaView: React.FC = () => {
                   puedeEntrar={codigo.length === LARGO_CODIGO && !consultando}
                   disabled={bloqueado || consultando}
                 />
-
-                <div className="flex flex-col items-center gap-1 border-t-2 border-borderCustom pt-3">
-                  <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.aulaEspera)}>
-                    <School className="w-4 h-4" aria-hidden />
-                    Estoy en el laboratorio
-                  </Button>
-                </div>
               </>
             )}
           </div>

@@ -61,3 +61,22 @@ it('la docente ve el osito del niño en su ficha', function () {
     expect($fila['osito']['compradas'])->toBe(['color-cafe', 'gorro-lana']);
     expect(Estudiante::find($alumno->id)->osito)->not->toBeNull();
 });
+
+it('no deja poner una prenda que no está comprada', function () {
+    [, , , $token] = actEscenario();
+
+    actComoAlumno($this, $token)->putJson('/api/v1/alumno/osito', ositoValido(['compradas' => ['color-cafe']]))->assertUnprocessable();
+    actComoAlumno($this, $token)->putJson('/api/v1/alumno/osito', ositoValido(['look' => ['color' => 'celeste'], 'compradas' => []]))->assertOk();
+});
+
+it('con la tienda en pausa no se compra nada nuevo, pero se puede cambiar la ropa ya comprada', function () {
+    [, , $alumno, $token] = actEscenario();
+    actComoAlumno($this, $token)->putJson('/api/v1/alumno/osito', ositoValido())->assertOk();
+    $alumno->forceFill(['tienda_pausada_hasta' => now()->addMinutes(30)])->save();
+
+    actComoAlumno($this, $token)->putJson('/api/v1/alumno/osito', ositoValido(['compradas' => ['color-cafe', 'gorro-lana', 'lentes-redondos']]))->assertStatus(423);
+    actComoAlumno($this, $token)->putJson('/api/v1/alumno/osito', ositoValido(['look' => ['color' => 'cafe']]))->assertOk();
+
+    $this->travel(31)->minutes();
+    actComoAlumno($this, $token)->putJson('/api/v1/alumno/osito', ositoValido(['compradas' => ['color-cafe', 'gorro-lana', 'lentes-redondos']]))->assertOk();
+});

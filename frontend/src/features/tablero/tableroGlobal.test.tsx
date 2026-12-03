@@ -67,7 +67,7 @@ describe('tableroDisponible', () => {
     expect(tableroDisponible(ruta)).toBe(true);
   });
 
-  it.each([ROUTES.inicio, ROUTES.profesorLogin, ROUTES.aulaEspera, ROUTES.aulaAlumnos])('no está en %s', (ruta) => {
+  it.each([ROUTES.inicio, ROUTES.profesorLogin])('no está en %s', (ruta) => {
     expect(tableroDisponible(ruta)).toBe(false);
   });
 });

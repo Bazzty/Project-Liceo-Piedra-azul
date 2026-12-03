@@ -49,7 +49,8 @@ class DibujoController extends Controller
                 $viejos = DB::table('dibujos')->where('estudiante_id', $alumno->id)->orderBy('created_at')->orderBy('id')->limit($sobran)->pluck('id');
                 DB::table('dibujos')->whereIn('id', $viejos)->delete();
             }
-            DB::table('dibujos')->insert([
+            // insertOrIgnore: un reintento simultáneo con el mismo id no debe dar 500 (el cliente lo trataría como fallo temporal)
+            DB::table('dibujos')->insertOrIgnore([
                 'id' => $datos['id'], 'estudiante_id' => $alumno->id, 'ingreso_id' => AlumnoAccesoController::ingresoDelToken($request),
                 'imagen' => $datos['imagen'], 'created_at' => now(),
             ]);

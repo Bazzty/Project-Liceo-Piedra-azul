@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Check, Volume2 } from 'lucide-react';
 import { actualizarAlumno, useAlumno } from '@/api';
-import { guardarOsito } from '@/api/alumno';
+import { guardarOsito, yo } from '@/api/alumno';
 import { ROUTES } from '@/app/routes';
 import { useMonedas } from '@/features/tienda/useMonedas';
 import { sonarToque } from '@/shared/audio/sonidos';
@@ -17,6 +17,7 @@ import {
   type CategoriaTienda,
 } from '@/shared/config/osito';
 import { useHablar } from '@/shared/hooks/useHablar';
+import { useEnPausa } from '@/shared/pausas';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import type { LookOsito, OsitoColorId, OsitoDelAlumno } from '@/types';
 
@@ -50,9 +51,10 @@ export const TiendaView: React.FC = () => {
   const alumno = useAlumno(activeStudentId);
   const monedas = useMonedas(activeStudentId);
   const [categoria, setCategoria] = useState<CategoriaTienda>('colores');
+  const enPausa = useEnPausa(activeStudentId, 'tienda');
 
-  // La docente puede apagar la tienda para un niño (Apoyos del PIE)
-  if (alumno?.apoyos?.sinTienda?.activo) return <Navigate to={ROUTES.menu} replace />;
+  // La docente puede apagar la tienda para un niño (Apoyos del PIE) o dejarla en pausa un rato
+  if (alumno?.apoyos?.sinTienda?.activo || enPausa) return <Navigate to={ROUTES.menu} replace />;
 
   const osito: OsitoDelAlumno = alumno?.osito ?? { look: LOOK_BASE, compradas: [] };
   const { look, compradas } = osito;
@@ -69,7 +71,9 @@ export const TiendaView: React.FC = () => {
       if (!alumnoToken) return; // supervisión: la docente solo prueba ropa, sin cuenta del niño
       const guardado = await guardarOsito(alumnoToken, nuevo);
       if (!guardado) {
-        await actualizarAlumno(id, { osito: anterior });
+        // Si otra tablet ya cambió el osito, el servidor manda: se baja su versión en vez de volver a la local desactualizada
+        const delServidor = await yo();
+        await actualizarAlumno(id, { osito: (delServidor.ok && delServidor.datos.estudiante.osito) || anterior });
         hablar('No pude guardar. Intenta otra vez.');
       }
     })();

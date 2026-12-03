@@ -10,7 +10,6 @@ use App\Http\Controllers\Api\V1\CurriculoController;
 use App\Http\Controllers\Api\V1\CursoController;
 use App\Http\Controllers\Api\V1\DibujoController;
 use App\Http\Controllers\Api\V1\EstudianteController;
-use App\Http\Controllers\Api\V1\SesionAulaController;
 use App\Http\Controllers\Api\V1\TemaController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use Illuminate\Support\Facades\Route;
@@ -62,10 +61,6 @@ Route::prefix('v1')->group(function () {
                 // Piden la contraseña: cupo corto para que no sirvan para adivinarla.
                 Route::post('/periodos/{periodo}/cerrar', [CursoController::class, 'cerrarPeriodo'])->middleware('throttle:confirmar-clave');
                 Route::post('/periodos/{periodo}/reabrir', [CursoController::class, 'reabrirPeriodo'])->middleware('throttle:confirmar-clave');
-                Route::post('/cursos/{curso}/sesion-aula', [SesionAulaController::class, 'abrir']);
-                Route::get('/cursos/{curso}/sesion-aula', [SesionAulaController::class, 'vigente']);
-                Route::post('/sesiones-aula/{sesion}/ingresos', [SesionAulaController::class, 'ingreso']);
-                Route::post('/sesiones-aula/{sesion}/cerrar', [SesionAulaController::class, 'cerrar']);
                 Route::post('/cursos/{curso}/fechas', [CursoController::class, 'crearFecha']);
                 Route::delete('/fechas/{fecha}', [CursoController::class, 'borrarFecha']);
             });
