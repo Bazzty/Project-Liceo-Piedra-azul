@@ -61,7 +61,7 @@ export const LoginProfesorView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-app text-primary lg:grid lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-app text-primary lg:grid lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
       <aside className="bg-rail text-rail-text px-6 py-8 lg:px-14 lg:py-12 flex flex-col justify-between gap-10">
         <div className="flex items-center gap-3">
           <MarcaPiedra className="w-11 h-11" />
@@ -129,7 +129,7 @@ export const LoginProfesorView: React.FC = () => {
                 type="button"
                 onClick={() => setVerClave(!verClave)}
                 aria-pressed={verClave}
-                className="min-h-10 px-3 rounded-control text-sm font-semibold text-brand cursor-pointer hover:bg-app"
+                className="min-h-11 min-w-16 px-3 rounded-control text-sm font-semibold text-brand cursor-pointer hover:bg-app"
               >
                 {verClave ? 'Ocultar' : 'Mostrar'}
               </button>

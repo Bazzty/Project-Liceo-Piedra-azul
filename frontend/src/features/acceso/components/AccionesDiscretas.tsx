@@ -27,7 +27,7 @@ export const AccionesDiscretas: React.FC = () => {
         </button>
         <button
           type="button"
-          className="inline-flex items-center gap-2 min-h-12 px-3 rounded-control text-secondary text-sm font-bold cursor-pointer underline-offset-4 hover:text-brand hover:underline"
+          className="inline-flex items-center justify-center gap-2 min-h-12 min-w-12 px-3 rounded-control text-secondary text-sm font-bold cursor-pointer underline-offset-4 hover:text-brand hover:underline"
           onClick={() => navigate(ROUTES.profesorLogin)}
         >
           <Lock className="w-4 h-4" aria-hidden />
