@@ -78,9 +78,11 @@ export default defineConfig({
   server: {
     watch: { usePolling: process.env.VITE_USE_POLLING === 'true' },
     proxy,
+    // Los nombres de la red local (leer.local, mi-mac.local) llegan al servidor de desarrollo, para las demos en tablet.
+    allowedHosts: ['.local'],
   },
   // `npm run preview` (la PWA compilada) también necesita llegar a la API.
-  preview: { proxy },
+  preview: { proxy, allowedHosts: ['.local'] },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
