@@ -1,6 +1,6 @@
 # 📚 Leer para Todos — Espacio Digital de Fomento Lector Inclusivo
 
-[![Licencia](https://img.shields.io/badge/Licencia-Educativa-blue.svg)]()
+[![Licencia](https://img.shields.io/badge/Licencia-Pendiente-lightgrey.svg)](docs/legal-y-privacidad.md)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-green.svg)]()
 [![WCAG 2.1 AA](https://img.shields.io/badge/Accesibilidad-WCAG%202.1%20AA-orange.svg)]()
 
@@ -138,3 +138,12 @@ Project-Liceo-Piedra-azul/
 `main` y `develop` están protegidas: no se hace push directo ni se mergea sin PR. Solo el responsable del repositorio puede mergear. Detalle de ramas y commits en [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Si ya clonaste el repositorio:** tras `git pull origin develop`, corre `npm install` en la raíz para activar el hook de commits.
+
+---
+
+# 🤝 Comunidad y seguridad
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): cómo contribuir.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): normas de convivencia.
+- [SECURITY.md](SECURITY.md): cómo reportar una vulnerabilidad (de forma privada).
+- Licencias de recursos y privacidad de datos: [docs/legal-y-privacidad.md](docs/legal-y-privacidad.md).
