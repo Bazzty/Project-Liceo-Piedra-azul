@@ -13,6 +13,21 @@
 
 ---
 
+## 👥 Equipo y contribuidores
+
+Ordenados por volumen de trabajo en el repositorio (commits en `develop`, sin contar bots).
+
+| # | Persona | Perfil | Commits | Aportes principales | Actividad |
+|---|---|---|---|---|---|
+| 1 | Bastián Contreras | [@Bazzty](https://github.com/Bazzty) | 42 | Responsable del repositorio. Backend Laravel, entorno Docker, CI, voz y cuento con IA, tablero de comunicación, panel docente, responsive | oct–dic 2026 |
+| 2 | Benjam1n | [@bwnjawn](https://github.com/bwnjawn) | 12 | Prototipo inicial: infraestructura de datos locales, módulo de acceso, «Aprender», tablero y API de ARASAAC; tablero de comunicación editable | oct–nov 2026 |
+| 3 | Angelo Vargas | [@AngeloVargas-jpg](https://github.com/AngeloVargas-jpg) | 1 | Vista docente | oct 2026 |
+| 4 | Seba Rehbein | [@SebaRehbein](https://github.com/SebaRehbein) | 1 | Sílabas antes que vocales, flechas grandes e instrucciones del osito | nov 2026 |
+
+Lista actualizada en [Contributors](https://github.com/Bazzty/Project-Liceo-Piedra-azul/graphs/contributors). ¿Contribuiste y no apareces? Abre un PR agregándote a esta tabla.
+
+---
+
 ## 🎯 Propósito del Proyecto
 
 **"Leer para Todos"** es una aplicación web progresiva (PWA) de fomento lector adaptada con Sistemas Aumentativos y Alternativos de Comunicación (SAAC). Diseñada para niños y niñas de Prekínder y Kínder con Necesidades Educativas Especiales (NEE) y Trastorno del Espectro Autista (TEA). 
