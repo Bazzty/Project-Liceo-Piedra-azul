@@ -19,10 +19,10 @@ Ordenados por volumen de trabajo en el repositorio (commits en `develop`, sin co
 
 | # | Persona | Perfil | Commits | Aportes principales | Actividad |
 |---|---|---|---|---|---|
-| 1 | Bastián Contreras | [@Bazzty](https://github.com/Bazzty) | 42 | Responsable del repositorio. Backend Laravel, entorno Docker, CI, voz y cuento con IA, tablero de comunicación, panel docente, responsive | oct–dic 2026 |
-| 2 | Benjam1n | [@bwnjawn](https://github.com/bwnjawn) | 12 | Prototipo inicial: infraestructura de datos locales, módulo de acceso, «Aprender», tablero y API de ARASAAC; tablero de comunicación editable | oct–nov 2026 |
-| 3 | Angelo Vargas | [@AngeloVargas-jpg](https://github.com/AngeloVargas-jpg) | 1 | Vista docente | oct 2026 |
-| 4 | Seba Rehbein | [@SebaRehbein](https://github.com/SebaRehbein) | 1 | Sílabas antes que vocales, flechas grandes e instrucciones del osito | nov 2026 |
+| 1 | <a href="https://github.com/Bazzty"><img src="https://github.com/Bazzty.png?size=80" width="60" height="60" alt="Foto de perfil de Bazzty"></a><br>Bastián Contreras | [@Bazzty](https://github.com/Bazzty) | 42 | Responsable del repositorio. Backend Laravel, entorno Docker, CI, voz y cuento con IA, tablero de comunicación, panel docente, responsive | oct–dic 2026 |
+| 2 | <a href="https://github.com/bwnjawn"><img src="https://github.com/bwnjawn.png?size=80" width="60" height="60" alt="Foto de perfil de bwnjawn"></a><br>Benjam1n | [@bwnjawn](https://github.com/bwnjawn) | 12 | Prototipo inicial: infraestructura de datos locales, módulo de acceso, «Aprender», tablero y API de ARASAAC; tablero de comunicación editable | oct–nov 2026 |
+| 3 | <a href="https://github.com/AngeloVargas-jpg"><img src="https://github.com/AngeloVargas-jpg.png?size=80" width="60" height="60" alt="Foto de perfil de AngeloVargas-jpg"></a><br>Angelo Vargas | [@AngeloVargas-jpg](https://github.com/AngeloVargas-jpg) | 1 | Vista docente | oct 2026 |
+| 4 | <a href="https://github.com/SebaRehbein"><img src="https://github.com/SebaRehbein.png?size=80" width="60" height="60" alt="Foto de perfil de SebaRehbein"></a><br>Seba Rehbein | [@SebaRehbein](https://github.com/SebaRehbein) | 1 | Sílabas antes que vocales, flechas grandes e instrucciones del osito | nov 2026 |
 
 Lista actualizada en [Contributors](https://github.com/Bazzty/Project-Liceo-Piedra-azul/graphs/contributors). ¿Contribuiste y no apareces? Abre un PR agregándote a esta tabla.
 
