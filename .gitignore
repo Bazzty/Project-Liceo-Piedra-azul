@@ -1,0 +1,26 @@
+# Dependencias y builds
+node_modules/
+dist/
+build/
+vendor/
+coverage/
+
+# Entorno
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Audios que genera la API de voz (se regeneran desde el texto)
+/backend/public/audio-generado/

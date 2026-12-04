@@ -1,0 +1,302 @@
+[
+  {
+    "archivo": "fonemas/na.mp3",
+    "texto": "Na."
+  },
+  {
+    "archivo": "fonemas/ne.mp3",
+    "texto": "Ne."
+  },
+  {
+    "archivo": "fonemas/ni.mp3",
+    "texto": "Ni."
+  },
+  {
+    "archivo": "fonemas/no.mp3",
+    "texto": "No."
+  },
+  {
+    "archivo": "fonemas/nu.mp3",
+    "texto": "Nu."
+  },
+  {
+    "archivo": "fonemas/ta.mp3",
+    "texto": "Ta."
+  },
+  {
+    "archivo": "fonemas/te.mp3",
+    "texto": "Te."
+  },
+  {
+    "archivo": "fonemas/ti.mp3",
+    "texto": "Ti."
+  },
+  {
+    "archivo": "fonemas/to.mp3",
+    "texto": "To."
+  },
+  {
+    "archivo": "fonemas/tu.mp3",
+    "texto": "Tu."
+  },
+  {
+    "archivo": "pictogramas/nido.mp3",
+    "texto": "Nido."
+  },
+  {
+    "archivo": "pictogramas/mano.mp3",
+    "texto": "Mano."
+  },
+  {
+    "archivo": "pictogramas/luna.mp3",
+    "texto": "Luna."
+  },
+  {
+    "archivo": "pictogramas/pato.mp3",
+    "texto": "Pato."
+  },
+  {
+    "archivo": "pictogramas/moto.mp3",
+    "texto": "Moto."
+  },
+  {
+    "archivo": "pictogramas/tapa.mp3",
+    "texto": "Tapa."
+  },
+  {
+    "archivo": "pictogramas/mapa.mp3",
+    "texto": "Mapa."
+  },
+  {
+    "archivo": "pictogramas/mimo.mp3",
+    "texto": "Mimo."
+  },
+  {
+    "archivo": "pictogramas/oso.mp3",
+    "texto": "Oso."
+  },
+  {
+    "archivo": "pictogramas/sol.mp3",
+    "texto": "Sol."
+  },
+  {
+    "archivo": "pictogramas/ala.mp3",
+    "texto": "Ala."
+  },
+  {
+    "archivo": "pictogramas/dos.mp3",
+    "texto": "Dos."
+  },
+  {
+    "archivo": "pictogramas/lodo.mp3",
+    "texto": "Lodo."
+  },
+  {
+    "archivo": "pictogramas/moda.mp3",
+    "texto": "Moda."
+  },
+  {
+    "archivo": "pictogramas/mono.mp3",
+    "texto": "Mono."
+  },
+  {
+    "archivo": "pictogramas/pino.mp3",
+    "texto": "Pino."
+  },
+  {
+    "archivo": "pictogramas/tela.mp3",
+    "texto": "Tela."
+  },
+  {
+    "archivo": "pictogramas/tomate.mp3",
+    "texto": "Tomate."
+  },
+  {
+    "archivo": "pictogramas/pelota.mp3",
+    "texto": "Pelota."
+  },
+  {
+    "archivo": "pictogramas/arbol.mp3",
+    "texto": "Árbol."
+  },
+  {
+    "archivo": "pictogramas/avion.mp3",
+    "texto": "Avión."
+  },
+  {
+    "archivo": "pictogramas/estrella.mp3",
+    "texto": "Estrella."
+  },
+  {
+    "archivo": "pictogramas/enano.mp3",
+    "texto": "Enano."
+  },
+  {
+    "archivo": "pictogramas/iglu.mp3",
+    "texto": "Iglú."
+  },
+  {
+    "archivo": "pictogramas/iman.mp3",
+    "texto": "Imán."
+  },
+  {
+    "archivo": "pictogramas/oveja.mp3",
+    "texto": "Oveja."
+  },
+  {
+    "archivo": "pictogramas/olla.mp3",
+    "texto": "Olla."
+  },
+  {
+    "archivo": "pictogramas/uno.mp3",
+    "texto": "Uno."
+  },
+  {
+    "archivo": "pictogramas/uniforme.mp3",
+    "texto": "Uniforme."
+  },
+  {
+    "archivo": "pictogramas/elefante.mp3",
+    "texto": "Elefante."
+  },
+  {
+    "archivo": "pictogramas/isla.mp3",
+    "texto": "Isla."
+  },
+  {
+    "archivo": "pictogramas/uva.mp3",
+    "texto": "Uva."
+  },
+  {
+    "archivo": "pictogramas/pan.mp3",
+    "texto": "Pan."
+  },
+  {
+    "archivo": "pictogramas/leche.mp3",
+    "texto": "Leche."
+  },
+  {
+    "archivo": "pictogramas/manzana.mp3",
+    "texto": "Manzana."
+  },
+  {
+    "archivo": "pictogramas/galleta.mp3",
+    "texto": "Galleta."
+  },
+  {
+    "archivo": "pictogramas/platano.mp3",
+    "texto": "Plátano."
+  },
+  {
+    "archivo": "pictogramas/ojo.mp3",
+    "texto": "Ojo."
+  },
+  {
+    "archivo": "pictogramas/oreja.mp3",
+    "texto": "Oreja."
+  },
+  {
+    "archivo": "pictogramas/boca.mp3",
+    "texto": "Boca."
+  },
+  {
+    "archivo": "pictogramas/pie.mp3",
+    "texto": "Pie."
+  },
+  {
+    "archivo": "pictogramas/nariz.mp3",
+    "texto": "Nariz."
+  },
+  {
+    "archivo": "pictogramas/gato.mp3",
+    "texto": "Gato."
+  },
+  {
+    "archivo": "pictogramas/perro.mp3",
+    "texto": "Perro."
+  },
+  {
+    "archivo": "pictogramas/pajaro.mp3",
+    "texto": "Pájaro."
+  },
+  {
+    "archivo": "pictogramas/pez.mp3",
+    "texto": "Pez."
+  },
+  {
+    "archivo": "pictogramas/vaca.mp3",
+    "texto": "Vaca."
+  },
+  {
+    "archivo": "pictogramas/caballo.mp3",
+    "texto": "Caballo."
+  },
+  {
+    "archivo": "cuentos/cuento-u1-p1.mp3",
+    "texto": "Mi mamá me mima."
+  },
+  {
+    "archivo": "cuentos/cuento-u1-p2.mp3",
+    "texto": "Papá ama a mamá."
+  },
+  {
+    "archivo": "cuentos/cuento-u1-p3.mp3",
+    "texto": "¡Mamá, papá y yo!"
+  },
+  {
+    "archivo": "cuentos/cuento-u2-p1.mp3",
+    "texto": "El oso sale."
+  },
+  {
+    "archivo": "cuentos/cuento-u2-p2.mp3",
+    "texto": "Sale el sol."
+  },
+  {
+    "archivo": "cuentos/cuento-u2-p3.mp3",
+    "texto": "Oso, sopa y sol."
+  },
+  {
+    "archivo": "cuentos/cuento-u3-p1.mp3",
+    "texto": "Los dos dados."
+  },
+  {
+    "archivo": "cuentos/cuento-u3-p2.mp3",
+    "texto": "Lola usa el dado."
+  },
+  {
+    "archivo": "cuentos/cuento-u3-p3.mp3",
+    "texto": "¡Dame el dado!"
+  },
+  {
+    "archivo": "cuentos/cuento-u4-p1.mp3",
+    "texto": "La luna sale."
+  },
+  {
+    "archivo": "cuentos/cuento-u4-p2.mp3",
+    "texto": "Un nido en el pino."
+  },
+  {
+    "archivo": "cuentos/cuento-u4-p3.mp3",
+    "texto": "Luna, nido y pino."
+  },
+  {
+    "archivo": "cuentos/cuento-u5-p1.mp3",
+    "texto": "Tito es un pato."
+  },
+  {
+    "archivo": "cuentos/cuento-u5-p2.mp3",
+    "texto": "Tito toma sopa."
+  },
+  {
+    "archivo": "cuentos/cuento-u5-p3.mp3",
+    "texto": "¡Tito tiene una pelota!"
+  },
+  {
+    "archivo": "interfaz/arma_palabra.mp3",
+    "texto": "Arma la palabra."
+  },
+  {
+    "archivo": "interfaz/cuantas_palabras.mp3",
+    "texto": "¿Cuántas palabras escuchaste?"
+  }
+]
