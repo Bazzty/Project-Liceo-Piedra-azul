@@ -1,4 +1,4 @@
-FROM php:8.4-fpm
+FROM php:8.6-fpm
 
 # UID y GID del usuario del equipo: así los archivos que crea el contenedor (logs, caché, vendor)
 # no quedan como root ni como otro usuario dentro de la carpeta del proyecto.

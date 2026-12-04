@@ -1,6 +1,6 @@
 # Imagen de producción de la API: el código va dentro de la imagen (sin volúmenes de código).
 # Contexto de build: la raíz del repositorio. Mismas extensiones y voz de respaldo que docker/php/Dockerfile.
-FROM php:8.4-fpm
+FROM php:8.6-fpm
 
 COPY --from=ghcr.io/mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
