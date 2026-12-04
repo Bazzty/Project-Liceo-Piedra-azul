@@ -147,3 +147,16 @@ Project-Liceo-Piedra-azul/
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): normas de convivencia.
 - [SECURITY.md](SECURITY.md): cómo reportar una vulnerabilidad (de forma privada).
 - Licencias de recursos y privacidad de datos: [docs/legal-y-privacidad.md](docs/legal-y-privacidad.md).
+
+---
+
+# 👥 Contribuidores
+
+| Persona | GitHub |
+|---|---|
+| Bastián Contreras | [@Bazzty](https://github.com/Bazzty) |
+| Benjamín Ojeda | [@bwnjawn](https://github.com/bwnjawn) |
+| Angelo Vargas | [@AngeloVargas-jpg](https://github.com/AngeloVargas-jpg) |
+| Sebastián Rehbein | [@SebaRehbein](https://github.com/SebaRehbein) |
+
+Lista completa: [Contributors](https://github.com/Bazzty/Project-Liceo-Piedra-azul/graphs/contributors).
