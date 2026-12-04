@@ -15,16 +15,23 @@
 
 ## 👥 Equipo y contribuidores
 
-Ordenados por volumen de trabajo en el repositorio (commits en `develop`, sin contar bots).
+Ordenados por volumen de trabajo en el repositorio (commits únicos en todas las ramas y PRs mergeados, sin contar bots; el trabajo en pareja figura como `Co-authored-by`).
 
-| # | Persona | Perfil | Commits | Aportes principales | Actividad |
-|---|---|---|---|---|---|
-| 1 | <a href="https://github.com/Bazzty"><img src="https://github.com/Bazzty.png?size=80" width="60" height="60" alt="Foto de perfil de Bazzty"></a><br>Bastián Contreras | [@Bazzty](https://github.com/Bazzty) | 42 | Responsable del repositorio. Backend Laravel, entorno Docker, CI, voz y cuento con IA, tablero de comunicación, panel docente, responsive | oct–dic 2026 |
-| 2 | <a href="https://github.com/bwnjawn"><img src="https://github.com/bwnjawn.png?size=80" width="60" height="60" alt="Foto de perfil de bwnjawn"></a><br>Benjam1n | [@bwnjawn](https://github.com/bwnjawn) | 12 | Prototipo inicial: infraestructura de datos locales, módulo de acceso, «Aprender», tablero y API de ARASAAC; tablero de comunicación editable | oct–nov 2026 |
-| 3 | <a href="https://github.com/AngeloVargas-jpg"><img src="https://github.com/AngeloVargas-jpg.png?size=80" width="60" height="60" alt="Foto de perfil de AngeloVargas-jpg"></a><br>Angelo Vargas | [@AngeloVargas-jpg](https://github.com/AngeloVargas-jpg) | 1 | Vista docente | oct 2026 |
-| 4 | <a href="https://github.com/SebaRehbein"><img src="https://github.com/SebaRehbein.png?size=80" width="60" height="60" alt="Foto de perfil de SebaRehbein"></a><br>Seba Rehbein | [@SebaRehbein](https://github.com/SebaRehbein) | 1 | Sílabas antes que vocales, flechas grandes e instrucciones del osito | nov 2026 |
+| # | Persona | Perfil | Commits | PRs mergeados |
+|---|---|---|---|---|
+| 1 | <a href="https://github.com/Bazzty"><img src="https://github.com/Bazzty.png?size=80" width="60" height="60" alt="Foto de perfil de Bazzty"></a><br>Bastián Contreras | [@Bazzty](https://github.com/Bazzty) | 143 | 40 |
+| 2 | <a href="https://github.com/bwnjawn"><img src="https://github.com/bwnjawn.png?size=80" width="60" height="60" alt="Foto de perfil de bwnjawn"></a><br>Benjam1n | [@bwnjawn](https://github.com/bwnjawn) | 35 | 2 |
+| 3 | <a href="https://github.com/SebaRehbein"><img src="https://github.com/SebaRehbein.png?size=80" width="60" height="60" alt="Foto de perfil de SebaRehbein"></a><br>Seba Rehbein | [@SebaRehbein](https://github.com/SebaRehbein) | 4 | 2 |
+| 4 | <a href="https://github.com/AngeloVargas-jpg"><img src="https://github.com/AngeloVargas-jpg.png?size=80" width="60" height="60" alt="Foto de perfil de AngeloVargas-jpg"></a><br>Angelo Vargas | [@AngeloVargas-jpg](https://github.com/AngeloVargas-jpg) | 2 | 1 |
 
-Lista actualizada en [Contributors](https://github.com/Bazzty/Project-Liceo-Piedra-azul/graphs/contributors). ¿Contribuiste y no apareces? Abre un PR agregándote a esta tabla.
+### Trabajo de cada persona
+
+- **Bastián Contreras (@Bazzty), responsable del repositorio** · oct–dic 2026. Migró el prototipo a `develop` y montó la base técnica: entorno Docker, API Laravel con PostgreSQL, CI (Pint, Larastan, Pest, Playwright y axe), CodeQL, hooks y normas de contribución. Construyó la voz del osito y los cuentos con IA (ElevenLabs y Piper), el backend de producción (alumno, actividades, tablero, revisión por servidor), la zona de calma, la agenda por niño, el panel docente y el responsive para tablets y móviles. Además coordinó las correcciones de QA y la preparación para el despliegue.
+- **Benjam1n (@bwnjawn)** · oct–nov 2026. Escribió el prototipo inicial: inicializó el proyecto, la infraestructura de datos locales, los componentes base, el módulo de acceso con mosaico de alumnos y personaje guía, el módulo «Aprender», el tablero de comunicación con la API de ARASAAC, los audios locales con IA y las vistas de login y administrador. Después diseñó y entregó el **tablero de comunicación editable** (PLPA-109): editor en el panel docente, plantillas por niño, carpetas, teclado con el sonido de cada letra, audios con la voz del proyecto, migraciones y sus pruebas.
+- **Seba Rehbein (@SebaRehbein)** · oct–dic 2026. Hizo que se lea en voz alta cada número del teclado de la tarjeta (PLPA-16) y corrigió el orden de sílabas antes que vocales, las flechas grandes y las instrucciones del osito (PLPA-106). Desarrolló la **tienda del osito** (PLPA-123): monedas por esfuerzo, colores y ropa para el osito y el apoyo PIE «Sin tienda». Colaboró en las confirmaciones propias, la tabla de cuentos y la barra lateral del panel docente (PLPA-117). Gran parte de su trabajo entró a `develop` dentro de PRs de integración como coautor.
+- **Angelo Vargas (@AngeloVargas-jpg)** · oct 2026. Trabajó la **vista docente** del prototipo, los cuentos, el personaje y la corrección de errores de audios. Coautor de la migración del prototipo a `develop` (PLPA-67).
+
+Lista automática: [Contributors](https://github.com/Bazzty/Project-Liceo-Piedra-azul/graphs/contributors). ¿Contribuiste y no apareces? Abre un PR agregándote a esta sección.
 
 ---
 
